@@ -61,6 +61,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.text.SimpleDateFormat
+import kotlinx.coroutines.launch
 import java.util.Date
 import java.util.Locale
 
@@ -96,6 +97,8 @@ fun Inicio(vm: MainViewModel, onAjustes: () -> Unit) {
     var menuOrdem by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) { vm.atualizar() }
+    val escopo = androidx.compose.runtime.rememberCoroutineScope()
+    var renomear by remember { mutableStateOf<PdfItem?>(null) }
 
     val abrirArquivo = rememberLauncherForActivityResult(AbrirComEscrita()) { uri ->
         uri?.let { vm.abrir(it, persistir = true) }
@@ -237,6 +240,7 @@ fun Inicio(vm: MainViewModel, onAjustes: () -> Unit) {
                             onAbrir = { vm.abrirItem(item) },
                             onFavorito = { vm.alternarFavorito(item) },
                             onRemover = { vm.remover(item) },
+                            onRenomear = { renomear = item },
                             onCompartilhar = {
                                 val envio = Intent(Intent.ACTION_SEND).apply {
                                     type = "application/pdf"
@@ -250,6 +254,46 @@ fun Inicio(vm: MainViewModel, onAjustes: () -> Unit) {
                 }
             }
         }
+    }
+
+    renomear?.let { alvo ->
+        var novoNome by remember(alvo) { mutableStateOf(alvo.nome.removeSuffix(".pdf").removeSuffix(".PDF")) }
+        fun confirmar() {
+            val limpo = novoNome.trim().replace("/", "")
+            if (limpo.isEmpty()) return
+            renomear = null
+            escopo.launch {
+                try {
+                    val novo = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        android.provider.DocumentsContract.renameDocument(ctx.contentResolver, Uri.parse(alvo.uri), "$limpo.pdf")
+                    }
+                    if (novo != null) {
+                        vm.renomearItem(alvo.uri, novo, "$limpo.pdf")
+                    } else {
+                        android.widget.Toast.makeText(ctx, "Não foi possível renomear", android.widget.Toast.LENGTH_SHORT).show()
+                    }
+                } catch (e: Exception) {
+                    android.widget.Toast.makeText(ctx, "Sem permissão para renomear este arquivo", android.widget.Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { renomear = null },
+            title = { Text("Renomear") },
+            text = {
+                androidx.compose.material3.OutlinedTextField(
+                    value = novoNome,
+                    onValueChange = { novoNome = it },
+                    singleLine = true,
+                )
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = { confirmar() }) { Text("Renomear", color = acento) }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { renomear = null }) { Text("Cancelar", color = acento) }
+            },
+        )
     }
 }
 
@@ -289,6 +333,7 @@ private fun LinhaPdf(
     onAbrir: () -> Unit,
     onFavorito: () -> Unit,
     onRemover: () -> Unit,
+    onRenomear: () -> Unit,
     onCompartilhar: () -> Unit,
 ) {
     var menu by remember { mutableStateOf(false) }
@@ -331,6 +376,7 @@ private fun LinhaPdf(
                         onClick = { menu = false; onFavorito() },
                     )
                     DropdownMenuItem(text = { Text("Compartilhar") }, onClick = { menu = false; onCompartilhar() })
+                    DropdownMenuItem(text = { Text("Renomear") }, onClick = { menu = false; onRenomear() })
                     if (podeRemover) {
                         DropdownMenuItem(text = { Text("Remover") }, onClick = { menu = false; onRemover() })
                     }

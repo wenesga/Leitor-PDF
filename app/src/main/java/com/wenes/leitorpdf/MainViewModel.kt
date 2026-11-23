@@ -171,6 +171,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         atualizar()
     }
 
+    /** Renomeado pela lista: troca o endereço e o nome guardados e relê as pastas. */
+    fun renomearItem(antigo: String, novo: Uri, nome: String) {
+        alterarItens { lista ->
+            lista.map { if (it.uri == antigo) it.copy(uri = novo.toString(), nome = nome) else it }
+        }
+        atualizar()
+    }
+
     fun fechar() {
         aberto.value = null
         viewModelScope.launch { ds.edit { it.remove(kUltimo) } }
