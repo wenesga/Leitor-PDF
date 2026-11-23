@@ -4,5 +4,5 @@
         <item name="android:windowBackground">@color/fundo_janela</item>
     </style>
     <color name="fundo_janela">#FFF8F9FA</color>
-    <color name="icone_fundo">#FFE53935</color>
+    <color name="icone_fundo">#FF33C48F</color>
 </resources>
