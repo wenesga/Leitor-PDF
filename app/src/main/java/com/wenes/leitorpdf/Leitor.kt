@@ -636,6 +636,14 @@ val comentario = f == Ferramenta.Comentario
         }
     }
 
+    val escuroTema = LocalEscuro.current
+    androidx.compose.runtime.DisposableEffect(noturno, escuroTema) {
+        val janela = (view.context as? android.app.Activity)?.window
+        val controle = janela?.let { androidx.core.view.WindowCompat.getInsetsController(it, view) }
+        controle?.isAppearanceLightStatusBars = !(noturno || escuroTema)
+        onDispose { controle?.isAppearanceLightStatusBars = !escuroTema }
+    }
+
     fun mudarZoom(fator: Float) {
         val base = if (zoomBase > 0f) zoomBase else 1f
         val centro = Offset(tamanhoPdf.width / 2f, tamanhoPdf.height / 2f)
@@ -694,11 +702,44 @@ val comentario = f == Ferramenta.Comentario
     val cinza = MaterialTheme.colorScheme.onSurfaceVariant
     val normal = MaterialTheme.colorScheme.onSurface
 
-    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    // Modo de leitura: o tom de papel cobre a tela toda (barra, fundo entre as páginas e a página).
+    val tomLeitura = remember {
+        ColorFilter.colorMatrix(
+            ColorMatrix(
+                floatArrayOf(
+                    // O branco vira #F4ECD8 e o preto continua preto.
+                    0.957f, 0f, 0f, 0f, 0f,
+                    0f, 0.925f, 0f, 0f, 0f,
+                    0f, 0f, 0.847f, 0f, 0f,
+                    0f, 0f, 0f, 1f, 0f,
+                ),
+            ),
+        )
+    }
+    val aplicaTomLeitura = Modifier.drawWithContent {
+        if (!leitura || noturno) {
+            drawContent()
+        } else {
+            drawIntoCanvas { canvas ->
+                val tinta = Paint().apply { colorFilter = tomLeitura }
+                canvas.saveLayer(androidx.compose.ui.geometry.Rect(0f, 0f, size.width, size.height), tinta)
+                drawContent()
+                canvas.restore()
+            }
+        }
+    }
+
+    Box(
+        Modifier.fillMaxSize().then(aplicaTomLeitura)
+            .background(if (noturno) Color.Black else MaterialTheme.colorScheme.background),
+    ) {
         if (!cheia) Row(
             Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 4.dp).height(56.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            // No modo noturno a barra fica sobre preto: letras e ícones claros.
+            val normal = if (noturno) Color(0xFFE8E8EA) else normal
+            val cinza = if (noturno) Color(0xFFB4B7BD) else cinza
             if (barra) {
                 Text(
                     "Salvar",
@@ -870,16 +911,6 @@ val comentario = f == Ferramenta.Comentario
                                 -1f, 0f, 0f, 0f, 255f,
                                 0f, -1f, 0f, 0f, 255f,
                                 0f, 0f, -1f, 0f, 255f,
-                                0f, 0f, 0f, 1f, 0f,
-                            ),
-                        ),
-                    )
-                    leitura -> ColorFilter.colorMatrix(
-                        ColorMatrix(
-                            floatArrayOf(
-                                0.95f, 0.04f, 0.01f, 0f, 0f,
-                                0.04f, 0.90f, 0.01f, 0f, -6f,
-                                0.02f, 0.06f, 0.70f, 0f, -22f,
                                 0f, 0f, 0f, 1f, 0f,
                             ),
                         ),
