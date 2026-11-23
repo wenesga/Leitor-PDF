@@ -47,7 +47,8 @@ val destaques = listOf(
     Destaque("Rosa", Color(0xFFD9638A), Color(0xFFFB7185)),
 )
 
-val VerdeBotao = Color(0xFF0E9F6E)
+/** O botão Pasta é sempre vermelho; só o Abrir segue a cor de destaque escolhida. */
+val VermelhoPasta = Color(0xFFE53935)
 
 /** Cor de destaque para texto, títulos, números, links e ícones. */
 val LocalAcento = staticCompositionLocalOf { Color(0xFFE53935) }

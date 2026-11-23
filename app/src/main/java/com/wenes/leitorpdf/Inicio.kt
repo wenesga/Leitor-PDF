@@ -184,7 +184,7 @@ fun Inicio(vm: MainViewModel, onAjustes: () -> Unit) {
                 BotaoGrande("Abrir", Icons.Rounded.FileOpen, MaterialTheme.colorScheme.primary, Modifier.weight(1f)) {
                     abrirArquivo.launch(arrayOf("application/pdf"))
                 }
-                BotaoGrande("Pasta", Icons.Rounded.FolderOpen, VerdeBotao, Modifier.weight(1f)) {
+                BotaoGrande("Pasta", Icons.Rounded.FolderOpen, VermelhoPasta, Modifier.weight(1f)) {
                     abrirPasta.launch(null)
                 }
             }

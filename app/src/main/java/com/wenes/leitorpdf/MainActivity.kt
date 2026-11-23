@@ -44,12 +44,14 @@ class MainActivity : ComponentActivity() {
         tratar(intent)
     }
 
-    /** "Abrir com" de outro app. */
+    /** "Abrir com" ou "Compartilhar" de outro app. */
     private fun tratar(i: Intent?) {
-        if (i?.action == Intent.ACTION_VIEW) {
-            val uri: Uri = i.data ?: return
-            vm.abrirExterno(uri)
+        val uri: Uri? = when (i?.action) {
+            Intent.ACTION_VIEW -> i.data
+            Intent.ACTION_SEND -> i.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
+            else -> null
         }
+        uri?.let { vm.abrirExterno(it) }
     }
 }
 
