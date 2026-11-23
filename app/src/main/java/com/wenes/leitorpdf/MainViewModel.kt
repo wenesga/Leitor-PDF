@@ -29,6 +29,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val ds = app.dataStore
     private val kItens = stringPreferencesKey("itens")
     private val kPastas = stringPreferencesKey("pastas")
+    private val kOcultos = stringPreferencesKey("ocultos")
     private val kTema = intPreferencesKey("tema")
     private val kFundo = intPreferencesKey("fundo")
     private val kDestaque = intPreferencesKey("destaque")
@@ -40,7 +41,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Nulo até ler o DataStore, para a tela não piscar com o tema errado. */
     val config: StateFlow<Config?> = ds.data.map {
         Config(
-            it[kTema] ?: 0, it[kFundo] ?: 2, it[kDestaque] ?: 1, it[kOrdem] ?: 0,
+            it[kTema] ?: 1, it[kFundo] ?: 2, it[kDestaque] ?: 5, it[kOrdem] ?: 0,
             it[kNoturno] ?: false, it[kLeitura] ?: false,
         )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
@@ -53,12 +54,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private val achados = MutableStateFlow<List<PdfItem>>(emptyList())
 
+    /** PDFs tirados da lista Todos (o arquivo no aparelho não é apagado). */
+    private val ocultos: StateFlow<Set<String>> = ds.data.map { it[kOcultos].paraTextos().toSet() }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
+
+    /** Aba da tela inicial; fica aqui para não voltar a Recentes depois de ler um PDF. */
+    val aba = MutableStateFlow(0)
+
     /** Tudo que o app conhece: PDFs das pastas escolhidas + os abertos avulsos. */
-    val todos: StateFlow<List<PdfItem>> = combine(itens, achados) { guardados, varridos ->
+    val todos: StateFlow<List<PdfItem>> = combine(itens, achados, ocultos) { guardados, varridos, tirados ->
         val porUri = guardados.associateBy { it.uri }
         val dasPastas = varridos.map { v -> porUri[v.uri]?.copy(nome = v.nome, tamanho = v.tamanho, data = v.data) ?: v }
         val uris = dasPastas.map { it.uri }.toSet()
-        dasPastas + guardados.filter { it.uri !in uris }
+        (dasPastas + guardados.filter { it.uri !in uris }).filter { it.uri !in tirados }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     /** Arquivo aberto no leitor (uri), ou nulo na tela inicial. */
@@ -121,7 +129,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 lista.com((atual ?: info).copy(nome = info.nome, tamanho = info.tamanho, abertoEm = agora))
             }
             aberto.value = info.uri
-            ds.edit { it[kUltimo] = info.uri }
+            ds.edit { p ->
+                p[kUltimo] = info.uri
+                // Abrir de novo um arquivo removido da lista traz ele de volta.
+                p[kOcultos] = p[kOcultos].paraTextos().filter { it != info.uri }.paraJsonTexto()
+            }
         }
     }
 
@@ -147,10 +159,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val nomeSeguro = info.nome.replace(Regex("[^\\p{L}\\p{N}._ -]"), "_").ifBlank { "arquivo.pdf" }
             val pasta = java.io.File(ctx.filesDir, "recebidos/" + uri.toString().hashCode().toUInt()).apply { mkdirs() }
             val arquivo = java.io.File(pasta, nomeSeguro)
-            if (!arquivo.exists()) {
+            // Copia de novo se o original mudou (tamanho ou data de modificação).
+            val modOrigem = lerModificado(ctx, uri)
+            val igual = arquivo.exists() &&
+                (info.tamanho <= 0 || arquivo.length() == info.tamanho) &&
+                (modOrigem <= 0 || arquivo.lastModified() == modOrigem)
+            if (!igual) {
                 ctx.contentResolver.openInputStream(uri)?.use { entrada ->
                     arquivo.outputStream().use { saida -> entrada.copyTo(saida) }
                 } ?: return uri
+                if (modOrigem > 0) arquivo.setLastModified(modOrigem)
             }
             androidx.core.content.FileProvider.getUriForFile(ctx, autoridade, arquivo)
         } catch (e: Exception) {
@@ -187,7 +205,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun alternarFavorito(item: PdfItem) =
         alterarItens { it.com(item.copy(favorito = !item.favorito)) }
 
-    fun remover(item: PdfItem) = alterarItens { l -> l.filter { it.uri != item.uri } }
+    fun remover(item: PdfItem) {
+        alterarItens { l -> l.filter { it.uri != item.uri } }
+        viewModelScope.launch {
+            ds.edit { p -> p[kOcultos] = (p[kOcultos].paraTextos() + item.uri).distinct().paraJsonTexto() }
+        }
+    }
 
     fun salvarPagina(uri: String, pagina: Int) = alterarItens { l ->
         l.map { if (it.uri == uri) it.copy(pagina = pagina) else it }

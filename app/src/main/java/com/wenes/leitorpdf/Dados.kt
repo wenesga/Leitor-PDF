@@ -20,9 +20,9 @@ data class PdfItem(
 )
 
 data class Config(
-    val tema: Int = 0,      // 0 sistema, 1 claro, 2 escuro
+    val tema: Int = 1,     // 0 sistema, 1 claro, 2 escuro
     val fundo: Int = 2,     // índice em [fundos]
-    val destaque: Int = 1,  // índice em [destaques]
+    val destaque: Int = 5,  // índice em [destaques]
     val ordem: Int = 0,     // 0 nome, 1 data, 2 tamanho
     val noturno: Boolean = false,
     val leitura: Boolean = false,

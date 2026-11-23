@@ -4,7 +4,14 @@ import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,6 +24,16 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -91,7 +108,7 @@ fun Inicio(vm: MainViewModel, onAjustes: () -> Unit) {
     val acento = LocalAcento.current
     val ordem = cfg?.ordem ?: 0
 
-    var aba by rememberSaveable { mutableIntStateOf(0) }
+    val aba by vm.aba.collectAsStateWithLifecycle()
     var buscando by rememberSaveable { mutableStateOf(false) }
     var busca by rememberSaveable { mutableStateOf("") }
     var menuOrdem by remember { mutableStateOf(false) }
@@ -106,7 +123,7 @@ fun Inicio(vm: MainViewModel, onAjustes: () -> Unit) {
     val abrirPasta = rememberLauncherForActivityResult(PastaComEscrita()) { uri ->
         uri?.let {
             vm.adicionarPasta(it)
-            aba = 2
+            vm.aba.value = 2
         }
     }
 
@@ -187,7 +204,7 @@ fun Inicio(vm: MainViewModel, onAjustes: () -> Unit) {
                 BotaoGrande("Abrir", Icons.Rounded.FileOpen, MaterialTheme.colorScheme.primary, Modifier.weight(1f)) {
                     abrirArquivo.launch(arrayOf("application/pdf"))
                 }
-                BotaoGrande("Pasta", Icons.Rounded.FolderOpen, VermelhoPasta, Modifier.weight(1f)) {
+                BotaoGrande("Pasta", Icons.Rounded.FolderOpen, if (cfg?.destaque == 1) Color(0xFF1F8F85) else VermelhoPasta, Modifier.weight(1f)) {
                     abrirPasta.launch(null)
                 }
             }
@@ -200,7 +217,7 @@ fun Inicio(vm: MainViewModel, onAjustes: () -> Unit) {
                 abas.forEachIndexed { i, nome ->
                     FilterChip(
                         selected = aba == i,
-                        onClick = { aba = i },
+                        onClick = { vm.aba.value = i },
                         label = {
                             Text(
                                 nome,
@@ -232,11 +249,17 @@ fun Inicio(vm: MainViewModel, onAjustes: () -> Unit) {
                     )
                 }
             } else {
-                LazyColumn(Modifier.fillMaxSize()) {
+                val colunas = if (LocalConfiguration.current.screenWidthDp >= 600) 3 else 2
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(colunas),
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
                     items(filtrada, key = { it.uri }) { item ->
-                        LinhaPdf(
+                        CartaoPdf(
                             item = item,
-                            podeRemover = aba != 2,
                             onAbrir = { vm.abrirItem(item) },
                             onFavorito = { vm.alternarFavorito(item) },
                             onRemover = { vm.remover(item) },
@@ -327,9 +350,8 @@ private fun BotaoGrande(
 }
 
 @Composable
-private fun LinhaPdf(
+private fun CartaoPdf(
     item: PdfItem,
-    podeRemover: Boolean,
     onAbrir: () -> Unit,
     onFavorito: () -> Unit,
     onRemover: () -> Unit,
@@ -337,55 +359,84 @@ private fun LinhaPdf(
     onCompartilhar: () -> Unit,
 ) {
     var menu by remember { mutableStateOf(false) }
-    Column {
-        Row(
-            Modifier.fillMaxWidth().clickable(onClick = onAbrir).padding(start = 20.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
+    val ctx = LocalContext.current
+    val miniatura by produceState<android.graphics.Bitmap?>(null, item.uri, item.tamanho, item.data) {
+        value = withContext(Dispatchers.IO) { Miniaturas.obter(ctx, item.uri) }
+    }
+    Column(
+        Modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .clickable(onClick = onAbrir)
+            .padding(8.dp),
+    ) {
+        Box(
+            Modifier.fillMaxWidth().aspectRatio(0.78f)
+                .clip(RoundedCornerShape(8.dp))
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+            contentAlignment = Alignment.Center,
         ) {
-            Box(
-                Modifier.size(width = 40.dp, height = 48.dp)
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(8.dp)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Box(Modifier.background(Color(0xFFE53935), RoundedCornerShape(4.dp)).padding(horizontal = 5.dp, vertical = 2.dp)) {
-                    Text("PDF", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            val m = miniatura
+            val proporcao = if (m != null) m.width.toFloat() / m.height else 0.78f
+            // Caixa do tamanho exato da página: coração e menu ficam dentro dela, não na área cinza.
+            Box(Modifier.fillMaxSize().wrapContentSize(Alignment.Center).aspectRatio(proporcao), contentAlignment = Alignment.Center) {
+            if (m != null) {
+                Image(
+                    bitmap = m.asImageBitmap(),
+                    contentDescription = null,
+                    contentScale = ContentScale.FillBounds,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else {
+                Box(Modifier.background(Color(0xFFE53935), RoundedCornerShape(4.dp)).padding(horizontal = 8.dp, vertical = 3.dp)) {
+                    Text("PDF", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 }
             }
-            Spacer(Modifier.width(16.dp))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    item.nome,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    style = MaterialTheme.typography.titleMedium,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    legenda(item),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodyMedium,
+            IconButton(
+                onClick = onFavorito,
+                modifier = Modifier.align(Alignment.TopEnd).size(28.dp),
+            ) {
+                Icon(
+                    if (item.favorito) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                    contentDescription = "Favoritar",
+                    tint = if (item.favorito) Color(0xFFE53935) else if (MaterialTheme.colorScheme.background.luminance() > 0.5f) Color(0xFF4A4A4A) else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp),
                 )
             }
-            Box {
-                IconButton(onClick = { menu = true }) {
+            Box(Modifier.align(Alignment.BottomEnd).padding(4.dp)) {
+                IconButton(
+                    onClick = { menu = true },
+                    modifier = Modifier.size(36.dp),
+                ) {
                     Icon(Icons.Rounded.MoreVert, contentDescription = "Menu", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    DropdownMenuItem(
-                        text = { Text(if (item.favorito) "Desfavoritar" else "Favoritar") },
-                        onClick = { menu = false; onFavorito() },
-                    )
                     DropdownMenuItem(text = { Text("Compartilhar") }, onClick = { menu = false; onCompartilhar() })
                     DropdownMenuItem(text = { Text("Renomear") }, onClick = { menu = false; onRenomear() })
-                    if (podeRemover) {
-                        DropdownMenuItem(text = { Text("Remover") }, onClick = { menu = false; onRemover() })
-                    }
+                    DropdownMenuItem(text = { Text("Remover") }, onClick = { menu = false; onRemover() })
                 }
             }
+            }
         }
-        HorizontalDivider(Modifier.padding(start = 76.dp, end = 20.dp), color = MaterialTheme.colorScheme.outlineVariant)
+        Column(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 6.dp)) {
+            Text(
+                item.nome,
+                color = MaterialTheme.colorScheme.onSurface,
+                style = MaterialTheme.typography.titleSmall,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                legenda(item),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
+
 
 private fun legenda(item: PdfItem): String {
     val data = if (item.data > 0) item.data else item.abertoEm
