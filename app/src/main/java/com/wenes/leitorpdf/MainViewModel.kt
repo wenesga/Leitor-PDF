@@ -1,0 +1,233 @@
+package com.wenes.leitorpdf
+
+import android.app.Application
+import android.content.Intent
+import android.net.Uri
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+private val android.content.Context.dataStore by preferencesDataStore("leitor")
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class MainViewModel(app: Application) : AndroidViewModel(app) {
+    private val ds = app.dataStore
+    private val kItens = stringPreferencesKey("itens")
+    private val kPastas = stringPreferencesKey("pastas")
+    private val kTema = intPreferencesKey("tema")
+    private val kFundo = intPreferencesKey("fundo")
+    private val kDestaque = intPreferencesKey("destaque")
+    private val kOrdem = intPreferencesKey("ordem")
+    private val kUltimo = stringPreferencesKey("ultimo")
+    private val kNoturno = booleanPreferencesKey("noturno")
+    private val kLeitura = booleanPreferencesKey("leitura")
+
+    /** Nulo até ler o DataStore, para a tela não piscar com o tema errado. */
+    val config: StateFlow<Config?> = ds.data.map {
+        Config(
+            it[kTema] ?: 0, it[kFundo] ?: 2, it[kDestaque] ?: 1, it[kOrdem] ?: 0,
+            it[kNoturno] ?: false, it[kLeitura] ?: false,
+        )
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    val itens: StateFlow<List<PdfItem>> = ds.data.map { it[kItens].paraItens() }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    val pastas: StateFlow<List<String>> = ds.data.map { it[kPastas].paraTextos() }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    private val achados = MutableStateFlow<List<PdfItem>>(emptyList())
+
+    /** Tudo que o app conhece: PDFs das pastas escolhidas + os abertos avulsos. */
+    val todos: StateFlow<List<PdfItem>> = combine(itens, achados) { guardados, varridos ->
+        val porUri = guardados.associateBy { it.uri }
+        val dasPastas = varridos.map { v -> porUri[v.uri]?.copy(nome = v.nome, tamanho = v.tamanho, data = v.data) ?: v }
+        val uris = dasPastas.map { it.uri }.toSet()
+        dasPastas + guardados.filter { it.uri !in uris }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    /** Arquivo aberto no leitor (uri), ou nulo na tela inicial. */
+    val aberto = MutableStateFlow<String?>(null)
+
+    init {
+        viewModelScope.launch {
+            pastas.collect { lista ->
+                achados.value = withContext(Dispatchers.IO) {
+                    lista.flatMap { varrerPasta(getApplication(), Uri.parse(it)) }
+                }
+            }
+        }
+    }
+
+    init {
+        // Reabre o PDF que estava aberto quando o app foi fechado (um "Abrir com" tem prioridade).
+        viewModelScope.launch {
+            val ultimo = ds.data.first()[kUltimo]
+            if (!ultimo.isNullOrEmpty() && aberto.value == null) aberto.value = ultimo
+        }
+    }
+
+    fun atualizar() {
+        viewModelScope.launch {
+            achados.value = withContext(Dispatchers.IO) {
+                pastas.value.flatMap { varrerPasta(getApplication(), Uri.parse(it)) }
+            }
+            // Tira dos Recentes o que não abre mais (apagado, movido ou sem permissão). Favoritos ficam.
+            val quebrados = withContext(Dispatchers.IO) {
+                itens.value.filter { !favoritoOuLegivel(it) }.map { it.uri }.toSet()
+            }
+            if (quebrados.isNotEmpty()) alterarItens { l -> l.filter { it.uri !in quebrados } }
+        }
+    }
+
+    private fun favoritoOuLegivel(item: PdfItem): Boolean {
+        if (item.favorito) return true
+        return try {
+            getApplication<Application>().contentResolver.openFileDescriptor(Uri.parse(item.uri), "r")?.use { true } ?: false
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun alterarItens(f: (List<PdfItem>) -> List<PdfItem>) {
+        viewModelScope.launch { ds.edit { p -> p[kItens] = f(p[kItens].paraItens()).paraJson() } }
+    }
+
+    private fun List<PdfItem>.com(item: PdfItem): List<PdfItem> =
+        if (any { it.uri == item.uri }) map { if (it.uri == item.uri) item else it } else this + item
+
+    fun abrir(uri: Uri, persistir: Boolean) {
+        if (persistir) guardarPermissao(uri)
+        viewModelScope.launch {
+            val info = withContext(Dispatchers.IO) { lerInfo(getApplication(), uri) }
+            val agora = System.currentTimeMillis()
+            alterarItens { lista ->
+                val atual = lista.firstOrNull { it.uri == info.uri }
+                lista.com((atual ?: info).copy(nome = info.nome, tamanho = info.tamanho, abertoEm = agora))
+            }
+            aberto.value = info.uri
+            ds.edit { it[kUltimo] = info.uri }
+        }
+    }
+
+    /**
+     * PDF vindo de outro app ("Abrir com"). Se o Android só deu permissão temporária, guarda uma cópia
+     * no próprio app: sem isso, o favorito ou o recente deixa de abrir depois de um tempo.
+     */
+    fun abrirExterno(uri: Uri) {
+        viewModelScope.launch {
+            val destino = withContext(Dispatchers.IO) { garantirAcesso(uri) }
+            abrir(destino, persistir = false)
+        }
+    }
+
+    private fun garantirAcesso(uri: Uri): Uri {
+        val ctx = getApplication<Application>()
+        val autoridade = "${ctx.packageName}.arquivos"
+        if (uri.authority == autoridade) return uri
+        guardarPermissao(uri)
+        if (ctx.contentResolver.persistedUriPermissions.any { it.uri == uri }) return uri
+        return try {
+            val info = lerInfo(ctx, uri)
+            val nomeSeguro = info.nome.replace(Regex("[^\\p{L}\\p{N}._ -]"), "_").ifBlank { "arquivo.pdf" }
+            val pasta = java.io.File(ctx.filesDir, "recebidos/" + uri.toString().hashCode().toUInt()).apply { mkdirs() }
+            val arquivo = java.io.File(pasta, nomeSeguro)
+            if (!arquivo.exists()) {
+                ctx.contentResolver.openInputStream(uri)?.use { entrada ->
+                    arquivo.outputStream().use { saida -> entrada.copyTo(saida) }
+                } ?: return uri
+            }
+            androidx.core.content.FileProvider.getUriForFile(ctx, autoridade, arquivo)
+        } catch (e: Exception) {
+            android.util.Log.e("LeitorPdf", "copiar recebido", e)
+            uri
+        }
+    }
+
+    fun abrirItem(item: PdfItem) = abrir(Uri.parse(item.uri), persistir = false)
+
+    /** O arquivo foi renomeado: troca o endereço e o nome guardados e continua no leitor. */
+    fun renomeado(antigo: String, novo: Uri, nome: String) {
+        alterarItens { lista ->
+            lista.map { if (it.uri == antigo) it.copy(uri = novo.toString(), nome = nome) else it }
+        }
+        aberto.value = novo.toString()
+        viewModelScope.launch { ds.edit { it[kUltimo] = novo.toString() } }
+        atualizar()
+    }
+
+    fun fechar() {
+        aberto.value = null
+        viewModelScope.launch { ds.edit { it.remove(kUltimo) } }
+    }
+
+    fun alternarFavorito(item: PdfItem) =
+        alterarItens { it.com(item.copy(favorito = !item.favorito)) }
+
+    fun remover(item: PdfItem) = alterarItens { l -> l.filter { it.uri != item.uri } }
+
+    fun salvarPagina(uri: String, pagina: Int) = alterarItens { l ->
+        l.map { if (it.uri == uri) it.copy(pagina = pagina) else it }
+    }
+
+    /** Guarda a permissão de leitura e, se o sistema der, de escrita (para renomear). */
+    private fun guardarPermissao(uri: Uri) {
+        val resolver = getApplication<Application>().contentResolver
+        try {
+            resolver.takePersistableUriPermission(
+                uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+            )
+        } catch (_: Exception) {
+            try {
+                resolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    fun adicionarPasta(uri: Uri) {
+        guardarPermissao(uri)
+        viewModelScope.launch {
+            ds.edit { p ->
+                val atual = p[kPastas].paraTextos()
+                if (uri.toString() !in atual) p[kPastas] = (atual + uri.toString()).paraJsonTexto()
+            }
+        }
+    }
+
+    fun removerPasta(uri: String) {
+        viewModelScope.launch {
+            ds.edit { p -> p[kPastas] = p[kPastas].paraTextos().filter { it != uri }.paraJsonTexto() }
+        }
+    }
+
+    fun definirTema(v: Int) { viewModelScope.launch { ds.edit { it[kTema] = v } } }
+    fun definirFundo(v: Int) { viewModelScope.launch { ds.edit { it[kFundo] = v } } }
+    fun definirDestaque(v: Int) { viewModelScope.launch { ds.edit { it[kDestaque] = v } } }
+    fun definirOrdem(v: Int) { viewModelScope.launch { ds.edit { it[kOrdem] = v } } }
+    fun definirNoturno(v: Boolean) { viewModelScope.launch { ds.edit { it[kNoturno] = v } } }
+    fun definirLeitura(v: Boolean) { viewModelScope.launch { ds.edit { it[kLeitura] = v } } }
+
+    /** Põe ou tira um marcador na página (0 é a primeira). */
+    fun alternarMarcador(uri: String, pagina: Int) = alterarItens { l ->
+        l.map {
+            if (it.uri != uri) it
+            else it.copy(marcadores = if (pagina in it.marcadores) it.marcadores - pagina else (it.marcadores + pagina).sorted())
+        }
+    }
+}

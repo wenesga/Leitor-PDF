@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Mantém a bolinha redonda mesmo que o componente estique a área da barra -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:width="36dp"
+        android:height="36dp"
+        android:drawable="@drawable/thumb_circulo"
+        android:gravity="center" />
+</layer-list>

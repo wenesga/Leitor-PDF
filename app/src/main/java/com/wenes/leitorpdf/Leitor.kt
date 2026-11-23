@@ -1,0 +1,1432 @@
+package com.wenes.leitorpdf
+
+import android.annotation.SuppressLint
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.PointF
+import android.graphics.RectF
+import android.net.Uri
+import android.os.Build
+import android.os.ext.SdkExtensions
+import android.widget.Toast
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.Redo
+import androidx.compose.material.icons.automirrored.rounded.Undo
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Bookmark
+import androidx.compose.material.icons.rounded.BookmarkAdd
+import androidx.compose.material.icons.rounded.BookmarkRemove
+import androidx.compose.material.icons.rounded.Bookmarks
+import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.DriveFileRenameOutline
+import androidx.compose.material.icons.rounded.MenuBook
+import androidx.compose.material.icons.rounded.Print
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.FitScreen
+import androidx.compose.material.icons.rounded.Fullscreen
+import androidx.compose.material.icons.rounded.FullscreenExit
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.ZoomIn
+import androidx.compose.material.icons.rounded.ZoomOut
+import androidx.compose.material.icons.rounded.FormatStrikethrough
+import androidx.compose.material.icons.rounded.FormatUnderlined
+import androidx.compose.material.icons.rounded.Highlight
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Numbers
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.StickyNote2
+import androidx.compose.material.icons.rounded.Title
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.StarBorder
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.vector.path
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.geometry.isSpecified
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.pdf.EditablePdfDocument
+import androidx.pdf.ExperimentalPdfApi
+import androidx.pdf.Highlight
+import androidx.pdf.MutableEditsDraft
+import androidx.pdf.PdfDocument
+import androidx.pdf.PdfPoint
+import androidx.pdf.PdfRect
+import androidx.pdf.RenderParams
+import androidx.pdf.SandboxedPdfLoader
+import androidx.pdf.annotation.content.HighlightAnnotation
+import androidx.pdf.annotation.content.PdfAnnotation
+import androidx.pdf.annotation.content.StampAnnotation
+import androidx.pdf.content.PdfPageTextContent
+import androidx.pdf.compose.PdfViewer
+import androidx.pdf.compose.PdfViewerState
+import androidx.pdf.compose.rememberPdfViewerState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+
+private class Achado(val pagina: Int, val retangulos: List<RectF>)
+
+/** Uma marcação já aplicada ao documento (para Desfazer, Refazer e Apagar). */
+private class Marca(
+    val ids: List<String>,
+    val pagina: Int,
+    /** Áreas da marcação na página (para achar qual apagar ao tocar). */
+    val formas: List<RectF>,
+    /** Cor usada para desenhar a marcação por cima da página enquanto se edita. */
+    val visual: Int,
+    val anotacoes: List<PdfAnnotation>,
+    /** Só para texto e comentário: a imagem desenhada por cima da página. */
+    val imagem: Bitmap? = null,
+)
+
+/** Marcador de ponta grossa (o ícone do Material para isso parece uma lanterna). */
+private val IconeMarcador: ImageVector = ImageVector.Builder(
+    defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f,
+).apply {
+    // corpo do marcador
+    path(fill = SolidColor(Color.Black)) {
+        moveTo(15.4f, 2.6f); lineTo(21.4f, 8.6f); lineTo(12.0f, 18.0f); lineTo(6.0f, 12.0f); close()
+    }
+    // ponta chanfrada
+    path(fill = SolidColor(Color.Black)) {
+        moveTo(5.0f, 13.0f); lineTo(11.0f, 19.0f); lineTo(9.2f, 20.8f); lineTo(3.2f, 14.8f); close()
+    }
+    // traço de marca-texto embaixo
+    path(fill = SolidColor(Color.Black)) {
+        moveTo(11.5f, 21.2f); lineTo(21.0f, 21.2f); lineTo(21.0f, 23.0f); lineTo(11.5f, 23.0f); close()
+    }
+}.build()
+
+/** Borracha: corpo inclinado dividido em duas partes, com uma linha embaixo. */
+private val IconeBorracha: ImageVector = ImageVector.Builder(
+    defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f,
+).apply {
+    path(fill = SolidColor(Color.Black)) {
+        moveTo(13.2f, 3.2f); lineTo(20.8f, 10.8f); lineTo(16.84f, 14.76f); lineTo(9.24f, 7.16f); close()
+    }
+    path(fill = SolidColor(Color.Black)) {
+        moveTo(8.18f, 8.22f); lineTo(15.78f, 15.82f); lineTo(12.0f, 19.6f); lineTo(4.4f, 12.0f); close()
+    }
+    path(fill = SolidColor(Color.Black)) {
+        moveTo(3.0f, 21.2f); lineTo(21.0f, 21.2f); lineTo(21.0f, 23.0f); lineTo(3.0f, 23.0f); close()
+    }
+}.build()
+
+enum class Ferramenta(val rotulo: String, val icone: ImageVector) {
+    Marcar("Marcar", IconeMarcador),
+    Sublinhar("Sublinhar", Icons.Rounded.FormatUnderlined),
+    Riscar("Riscar", Icons.Rounded.FormatStrikethrough),
+    Texto("Texto", Icons.Rounded.Title),
+    Comentario("Comentário", Icons.Rounded.StickyNote2),
+    Apagar("Borracha", IconeBorracha),
+}
+
+/** Cores do marca-texto. */
+private val coresMarcar = listOf(
+    Color(0xFFFFEB3B), Color(0xFF00E676), Color(0xFFFF1744), Color(0xFF00E5FF), Color(0xFFE040FB),
+)
+
+/** Cores do sublinhado e do riscado. */
+private val coresLinha = listOf(
+    Color(0xFFE53935), Color(0xFF424242), Color(0xFFFB8C00), Color(0xFF1E88E5), Color(0xFFFDD835),
+)
+
+/** Marcar, sublinhar e riscar mexem no PDF pela API de edição, que pede a extensão 18 do sistema. */
+fun edicaoSuportada(): Boolean =
+    SdkExtensions.getExtensionVersion(Build.VERSION_CODES.S) >= 18
+
+/** Retângulos das palavras entre os dois pontos (só dentro da mesma página). */
+@OptIn(ExperimentalPdfApi::class)
+private suspend fun retangulosDoTexto(d: PdfDocument, a: PdfPoint, b: PdfPoint): List<RectF> {
+    if (a.pageNum != b.pageNum) return emptyList()
+    val sel = d.getSelectionBounds(a.pageNum, PointF(a.x, a.y), PointF(b.x, b.y)) ?: return emptyList()
+    return sel.selectedContents.filterIsInstance<PdfPageTextContent>().flatMap { it.bounds }
+}
+
+/** Transforma os retângulos do texto na forma da ferramenta: bloco, linha embaixo ou linha no meio. */
+private fun formaDaFerramenta(f: Ferramenta, retangulos: List<RectF>): List<RectF> = retangulos.map { r ->
+    val alto = max(r.top, r.bottom)
+    val baixo = min(r.top, r.bottom)
+    val altura = alto - baixo
+    val espessura = max(0.9f, altura * 0.09f)
+    when (f) {
+        Ferramenta.Marcar -> RectF(r.left, baixo, r.right, alto)
+        Ferramenta.Sublinhar -> RectF(r.left, alto - espessura, r.right, alto)
+        Ferramenta.Riscar -> {
+            val meio = (alto + baixo) / 2f
+            RectF(r.left, meio - espessura / 2f, r.right, meio + espessura / 2f)
+        }
+        else -> RectF(r.left, baixo, r.right, alto)
+    }
+}
+
+@SuppressLint("NewApi")
+@OptIn(ExperimentalPdfApi::class, ExperimentalMaterial3Api::class)
+@Composable
+fun Leitor(
+    uri: String,
+    nome: String,
+    tamanho: Long,
+    data: Long,
+    abertoEm: Long,
+    favorito: Boolean,
+    paginaInicial: Int,
+    onPagina: (Int) -> Unit,
+    onFavorito: () -> Unit,
+    onSalvou: (Uri) -> Unit,
+    onRenomeado: (Uri, String) -> Unit,
+    onRemover: () -> Unit,
+    marcadores: List<Int>,
+    onMarcador: (Int) -> Unit,
+    noturno: Boolean,
+    leitura: Boolean,
+    onNoturno: (Boolean) -> Unit,
+    onLeitura: (Boolean) -> Unit,
+    onVoltar: () -> Unit,
+) {
+    val ctx = LocalContext.current
+    val escopo = rememberCoroutineScope()
+    val suportado = remember { SdkExtensions.getExtensionVersion(Build.VERSION_CODES.S) >= 13 }
+    val editorOk = remember { edicaoSuportada() }
+    var doc by remember { mutableStateOf<PdfDocument?>(null) }
+    var erro by remember { mutableStateOf<String?>(null) }
+    var recarga by remember { mutableIntStateOf(0) }
+    val estado = rememberPdfViewerState()
+    var restaurou by remember { mutableStateOf(false) }
+    var dialogoPagina by remember { mutableStateOf(false) }
+    var dialogoInfo by remember { mutableStateOf(false) }
+    var folhaMenu by remember { mutableStateOf(false) }
+    var pontoTexto by remember { mutableStateOf<PdfPoint?>(null) }
+    var folhaVisual by remember { mutableStateOf(false) }
+    var folhaMarcadores by remember { mutableStateOf(false) }
+    var cheia by remember { mutableStateOf(false) }
+    var zoomBase by remember { mutableStateOf(0f) }
+    var recolhida by remember { mutableStateOf(false) }
+    var confirmaLimpar by remember { mutableStateOf(false) }
+    var tamanhoPdf by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
+    var dialogoRenomear by remember { mutableStateOf(false) }
+    var modificado by remember { mutableStateOf(data) }
+
+    // Marcação
+    var barra by remember { mutableStateOf(false) }
+    var ferramenta by remember { mutableStateOf<Ferramenta?>(null) }
+    var indiceCor by remember { mutableIntStateOf(0) }
+    val desfazer = remember { mutableStateListOf<Marca>() }
+    val refazer = remember { mutableStateListOf<Marca>() }
+    val paleta = if (ferramenta == Ferramenta.Marcar || ferramenta == Ferramenta.Comentario) coresMarcar else coresLinha
+    val cor = paleta[indiceCor.coerceIn(paleta.indices)]
+    var confirmaSair by remember { mutableStateOf(false) }
+    var pendente by remember { mutableStateOf<EditablePdfDocument?>(null) }
+    val ocupado = remember { booleanArrayOf(false) }
+    val geracao = remember { intArrayOf(0) }
+
+    // Busca
+    var buscando by remember { mutableStateOf(false) }
+    var consulta by remember { mutableStateOf("") }
+    var achados by remember { mutableStateOf<List<Achado>>(emptyList()) }
+    var atual by remember { mutableIntStateOf(0) }
+    var buscou by remember { mutableStateOf(false) }
+    val foco = remember { FocusRequester() }
+    // Alfa baixo escurece o amarelo sobre o texto (fica verde-oliva), então os dois são bem opacos.
+    val corOutros = Color(0xE6FFF176).toArgb()
+    val corAtual = Color(0xFFFFD600).toArgb()
+
+    fun aviso(t: String) = Toast.makeText(ctx, t, Toast.LENGTH_SHORT).show()
+
+    /** O visualizador não redesenha na hora uma anotação nova: as marcações feitas aparecem como destaques. */
+    fun marcasVisuais(): List<Highlight> = desfazer.filter { it.imagem == null }.flatMap { m ->
+        m.formas.map { r -> Highlight(PdfRect(m.pagina, r.left, r.top, r.right, r.bottom), m.visual) }
+    }
+
+    fun pintarMarcas() {
+        estado.setHighlights(marcasVisuais())
+    }
+
+    /** O visualizador só redesenha as páginas quando algo mexe nelas: dá um empurrãozinho de 1 pixel e volta. */
+    fun atualizarVisor() {
+        escopo.launch {
+            delay(60)
+            estado.zoomScroll {
+                scrollBy(Offset(0f, 1f))
+                scrollBy(Offset(0f, -1f))
+            }
+        }
+    }
+
+    fun pintar(lista: List<Achado>, indice: Int) {
+        estado.setHighlights(
+            lista.flatMapIndexed { i, a ->
+                a.retangulos.map { r ->
+                    Highlight(PdfRect(a.pagina, r.left, r.top, r.right, r.bottom), if (i == indice) corAtual else corOutros)
+                }
+            },
+        )
+    }
+
+    suspend fun irPara(lista: List<Achado>, indice: Int) {
+        atual = indice
+        pintar(lista, indice)
+        val r = lista[indice].retangulos.first()
+        estado.scrollToPosition(PdfPoint(lista[indice].pagina, r.left, r.top))
+    }
+
+    fun buscar() {
+        val d = doc ?: return
+        if (consulta.isBlank()) return
+        escopo.launch {
+            val res = d.searchDocument(consulta, 0 until d.pageCount)
+            val lista = mutableListOf<Achado>()
+            for (k in 0 until res.size()) {
+                val pg = res.keyAt(k)
+                res.valueAt(k).forEach { m -> lista += Achado(pg, m.bounds) }
+            }
+            achados = lista
+            buscou = true
+            atual = 0
+            if (lista.isNotEmpty()) irPara(lista, 0) else estado.setHighlights(emptyList())
+        }
+    }
+
+    fun fecharBusca() {
+        buscando = false
+        consulta = ""
+        achados = emptyList()
+        buscou = false
+        pintarMarcas()
+    }
+
+    // ---- Marcação ----
+
+    fun corDaMarca(f: Ferramenta, preview: Boolean): Int {
+        val alfa = if (f == Ferramenta.Marcar && !preview) 0xA0 else 0xFF
+        return Color(cor.red, cor.green, cor.blue, alfa / 255f).toArgb()
+    }
+
+    fun previa(f: Ferramenta, a: PdfPoint, b: PdfPoint) {
+        val d = doc ?: return
+        if (ocupado[0]) return
+        ocupado[0] = true
+        val g = geracao[0]
+        escopo.launch {
+            try {
+                val formas = formaDaFerramenta(f, retangulosDoTexto(d, a, b))
+                if (g == geracao[0]) {
+                    estado.setHighlights(
+                        marcasVisuais() +
+                            formas.map { Highlight(PdfRect(a.pageNum, it.left, it.top, it.right, it.bottom), corDaMarca(f, true)) },
+                    )
+                }
+            } finally {
+                ocupado[0] = false
+            }
+        }
+    }
+
+    fun aplicar(f: Ferramenta, a: PdfPoint, b: PdfPoint) {
+        val d = doc ?: return
+        geracao[0]++
+        escopo.launch {
+            try {
+                val formas = formaDaFerramenta(f, retangulosDoTexto(d, a, b))
+                pintarMarcas()
+                val editavel = d as? EditablePdfDocument ?: return@launch
+                if (formas.isEmpty()) return@launch
+                val argb = corDaMarca(f, false)
+                val anotacao = HighlightAnnotation(a.pageNum, formas, argb)
+                val rascunho = MutableEditsDraft()
+                rascunho.insert(anotacao)
+                val ids = editavel.applyEdits(rascunho.toEditsDraft())
+                val visual = Color(argb).copy(alpha = 1f).toArgb()
+                desfazer.add(Marca(ids, a.pageNum, formas, visual, listOf(anotacao)))
+                refazer.clear()
+                pintarMarcas()
+            } catch (e: Exception) {
+                android.util.Log.e("LeitorPdf", "marcar", e)
+                pintarMarcas()
+                aviso("Não foi possível marcar")
+            }
+        }
+    }
+
+    fun desfazerUltima() {
+        val ultima = desfazer.lastOrNull() ?: return
+        val editavel = doc as? EditablePdfDocument ?: return
+        escopo.launch {
+            try {
+                val rascunho = MutableEditsDraft()
+                ultima.ids.forEach { rascunho.remove(it, ultima.pagina) }
+                editavel.applyEdits(rascunho.toEditsDraft())
+                desfazer.removeAt(desfazer.lastIndex)
+                refazer.add(ultima)
+                pintarMarcas()
+                atualizarVisor()
+            } catch (e: Exception) {
+                android.util.Log.e("LeitorPdf", "desfazer", e)
+                aviso("Não foi possível desfazer")
+            }
+        }
+    }
+
+    fun refazerUltima() {
+        val marca = refazer.lastOrNull() ?: return
+        val editavel = doc as? EditablePdfDocument ?: return
+        escopo.launch {
+            try {
+                val rascunho = MutableEditsDraft()
+                marca.anotacoes.forEach { rascunho.insert(it) }
+                val ids = editavel.applyEdits(rascunho.toEditsDraft())
+                refazer.removeAt(refazer.lastIndex)
+                desfazer.add(Marca(ids, marca.pagina, marca.formas, marca.visual, marca.anotacoes, marca.imagem))
+                pintarMarcas()
+                atualizarVisor()
+            } catch (e: Exception) {
+                android.util.Log.e("LeitorPdf", "refazer", e)
+                aviso("Não foi possível refazer")
+            }
+        }
+    }
+
+    fun adicionarTexto(f: Ferramenta, p: PdfPoint, texto: String) {
+        val d = doc ?: return
+        val editavel = d as? EditablePdfDocument ?: return
+        escopo.launch {
+            try {
+                val (imagem, largura, altura) = desenharTexto(texto, f == Ferramenta.Comentario, cor.toArgb())
+                val pagina = d.getPageInfo(p.pageNum)
+                val esquerda = p.x.coerceIn(0f, max(0f, pagina.width - largura))
+                // O comentário é um balão: o rabinho aponta para o ponto tocado, então o balão fica acima dele.
+                val topoDesejado = if (f == Ferramenta.Comentario) p.y - altura else p.y
+                val topo = topoDesejado.coerceIn(0f, max(0f, pagina.height - altura))
+                val caixa = RectF(esquerda, topo, esquerda + largura, topo + altura)
+val comentario = f == Ferramenta.Comentario
+                val objetos = objetosDeTexto(texto, comentario, cor.toArgb(), caixa.left, caixa.top)
+                val anotacoes = mutableListOf<PdfAnnotation>()
+                if (comentario) {
+                    // Fundo do balão: marcação de destaque na área do corpo (sem o rabinho).
+                    val corpo = RectF(caixa.left, caixa.top, caixa.right, caixa.bottom - 8f)
+                    anotacoes += HighlightAnnotation(p.pageNum, listOf(corpo), Color(cor.red, cor.green, cor.blue, 0.65f).toArgb())
+                }
+                anotacoes += StampAnnotation(p.pageNum, caixa, objetos)
+                val rascunho = MutableEditsDraft()
+                anotacoes.forEach { rascunho.insert(it) }
+                val ids = editavel.applyEdits(rascunho.toEditsDraft())
+                desfazer.add(Marca(ids, p.pageNum, listOf(caixa), 0, anotacoes, imagem))
+                refazer.clear()
+            } catch (e: Exception) {
+                android.util.Log.e("LeitorPdf", "texto", e)
+                aviso("Não foi possível adicionar")
+            }
+        }
+    }
+
+    /** Apaga de uma vez todas as marcações desta edição que ainda não foram salvas. */
+    fun limparTudo() {
+        if (desfazer.isEmpty()) return
+        val editavel = doc as? EditablePdfDocument ?: return
+        escopo.launch {
+            try {
+                val rascunho = MutableEditsDraft()
+                desfazer.forEach { m -> m.ids.forEach { rascunho.remove(it, m.pagina) } }
+                editavel.applyEdits(rascunho.toEditsDraft())
+                desfazer.clear()
+                refazer.clear()
+                pintarMarcas()
+                atualizarVisor()
+            } catch (e: Exception) {
+                android.util.Log.e("LeitorPdf", "limpar", e)
+                aviso("Não foi possível limpar")
+            }
+        }
+    }
+
+    /** Apaga a marcação que está sob o toque (só as feitas nesta edição). */
+    fun apagarEm(p: PdfPoint) {
+        val alvo = desfazer.lastOrNull { m ->
+            m.pagina == p.pageNum && m.formas.any { r ->
+                p.x in (min(r.left, r.right) - 4f)..(max(r.left, r.right) + 4f) &&
+                    p.y in (min(r.top, r.bottom) - 4f)..(max(r.top, r.bottom) + 4f)
+            }
+        } ?: return
+        val editavel = doc as? EditablePdfDocument ?: return
+        escopo.launch {
+            try {
+                val rascunho = MutableEditsDraft()
+                alvo.ids.forEach { rascunho.remove(it, alvo.pagina) }
+                editavel.applyEdits(rascunho.toEditsDraft())
+                desfazer.remove(alvo)
+                pintarMarcas()
+                atualizarVisor()
+            } catch (e: Exception) {
+                android.util.Log.e("LeitorPdf", "apagar", e)
+                aviso("Não foi possível apagar")
+            }
+        }
+    }
+
+    /** Sai do modo de marcação. As marcações ficam só na memória do documento aberto: recarrega o arquivo. */
+    fun fecharBarra() {
+        barra = false
+        recolhida = false
+        ferramenta = null
+        desfazer.clear()
+        refazer.clear()
+        estado.setHighlights(emptyList())
+        doc = null
+        erro = null
+        restaurou = false
+        recarga++
+    }
+
+    val sugestao = nome.removeSuffix(".pdf").removeSuffix(".PDF") + "-marcado.pdf"
+    val criar = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { destino ->
+        val editavel = pendente
+        pendente = null
+        if (destino == null || editavel == null) return@rememberLauncherForActivityResult
+        escopo.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    val pfd = ctx.contentResolver.openFileDescriptor(destino, "wt")
+                        ?: throw IllegalStateException("sem acesso ao destino")
+                    val handle = editavel.createWriteHandle()
+                    pfd.use { handle.writeTo(it) }
+                    handle.close()
+                }
+                aviso("Cópia salva")
+                barra = false
+                recolhida = false
+                ferramenta = null
+                desfazer.clear()
+                refazer.clear()
+                onSalvou(destino)
+            } catch (e: Exception) {
+                android.util.Log.e("LeitorPdf", "salvar", e)
+                aviso("Não foi possível salvar")
+            }
+        }
+    }
+
+    fun salvar() {
+        val editavel = doc as? EditablePdfDocument ?: return
+        if (desfazer.isEmpty()) {
+            fecharBarra()
+            return
+        }
+        pendente = editavel
+        criar.launch(sugestao)
+    }
+
+    fun tentarSairDaBarra() {
+        if (desfazer.isNotEmpty()) confirmaSair = true else fecharBarra()
+    }
+
+    val view = androidx.compose.ui.platform.LocalView.current
+    androidx.compose.runtime.DisposableEffect(cheia) {
+        val janela = (view.context as? android.app.Activity)?.window
+        val controle = janela?.let { androidx.core.view.WindowCompat.getInsetsController(it, view) }
+        if (cheia) {
+            controle?.systemBarsBehavior =
+                androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            controle?.hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+        } else {
+            controle?.show(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+        }
+        onDispose { controle?.show(androidx.core.view.WindowInsetsCompat.Type.systemBars()) }
+    }
+
+    // O componente conta o zoom a partir de outra base: mostramos 100% no ajuste inicial da página.
+    val zoomRelativo = if (zoomBase > 0f) estado.zoom / zoomBase else 1f
+
+    /** Muda o zoom mantendo o ponto [foco] (na tela) parado, e move a página por [mover] (pinça com dois dedos). */
+    fun zoomEm(novo: Float, foco: Offset, mover: Offset = Offset.Zero) {
+        escopo.launch {
+            estado.zoomScroll {
+                val ponto = estado.visibleOffsetToPdfPoint(foco)
+                zoomTo(novo)
+                val depois = ponto?.let { estado.pdfPointToVisibleOffset(it) }
+                val ajuste = if (depois != null && depois.isSpecified) depois - foco else Offset.Zero
+                scrollBy(ajuste - mover)
+            }
+        }
+    }
+
+    fun mudarZoom(fator: Float) {
+        val base = if (zoomBase > 0f) zoomBase else 1f
+        val centro = Offset(tamanhoPdf.width / 2f, tamanhoPdf.height / 2f)
+        zoomEm(base * fator.coerceIn(0.25f, 6f), centro)
+    }
+
+    BackHandler(enabled = cheia) { cheia = false }
+    BackHandler(enabled = buscando) { fecharBusca() }
+    BackHandler(enabled = barra && !buscando) { tentarSairDaBarra() }
+
+    LaunchedEffect(uri, recarga) {
+        if (!suportado) return@LaunchedEffect
+        if (modificado <= 0) {
+            modificado = withContext(Dispatchers.IO) { lerModificado(ctx, Uri.parse(uri)) }
+        }
+        // Tenta algumas vezes: um arquivo recém-criado pode demorar para ficar legível.
+        for (tentativa in 1..3) {
+            try {
+                // Por padrão o componente não desenha anotações (marca-texto etc.): liga a renderização.
+                val parametros = RenderParams(
+                    renderMode = RenderParams.RENDER_MODE_FOR_DISPLAY,
+                    renderFlags = RenderParams.FLAG_RENDER_HIGHLIGHT_ANNOTATIONS or
+                        RenderParams.FLAG_RENDER_TEXT_ANNOTATIONS or
+                        RenderParams.FLAG_RENDER_STAMP_ANNOTATIONS or
+                        RenderParams.FLAG_RENDER_FREETEXT,
+                )
+                val pfd = ctx.contentResolver.openFileDescriptor(Uri.parse(uri), "r")
+                    ?: throw java.io.IOException("sem acesso ao arquivo")
+                doc = pfd.use { SandboxedPdfLoader(ctx).openDocument(Uri.parse(uri), it, null, parametros) }
+                erro = null
+                return@LaunchedEffect
+            } catch (e: SecurityException) {
+                android.util.Log.e("LeitorPdf", "sem permissão ou senha", e)
+                erro = "Não foi possível abrir: PDF protegido por senha ou sem permissão."
+            } catch (e: java.io.FileNotFoundException) {
+                android.util.Log.e("LeitorPdf", "arquivo não encontrado", e)
+                erro = "Arquivo não encontrado. Ele pode ter sido apagado, movido ou perdido a permissão de acesso."
+            } catch (e: Exception) {
+                android.util.Log.e("LeitorPdf", "falha ao abrir (tentativa $tentativa)", e)
+                erro = "Não foi possível abrir este PDF."
+            }
+            delay(700)
+        }
+    }
+
+    LaunchedEffect(buscando) { if (buscando) foco.requestFocus() }
+
+    // Guarda a página atual quando a leitura para de mudar.
+    LaunchedEffect(estado.firstVisiblePage, restaurou) {
+        if (restaurou) {
+            delay(500)
+            onPagina(estado.firstVisiblePage)
+        }
+    }
+
+    val cinza = MaterialTheme.colorScheme.onSurfaceVariant
+    val normal = MaterialTheme.colorScheme.onSurface
+
+    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        if (!cheia) Row(
+            Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 4.dp).height(56.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (barra) {
+                Text(
+                    "Salvar",
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = LocalAcento.current,
+                    modifier = Modifier
+                        .clickable { salvar() }
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                )
+                Box(Modifier.weight(1f))
+                IconButton(enabled = desfazer.isNotEmpty(), onClick = { desfazerUltima() }) {
+                    Icon(
+                        Icons.AutoMirrored.Rounded.Undo, contentDescription = "Desfazer",
+                        tint = if (desfazer.isNotEmpty()) normal else cinza.copy(alpha = 0.4f),
+                    )
+                }
+                IconButton(enabled = refazer.isNotEmpty(), onClick = { refazerUltima() }) {
+                    Icon(
+                        Icons.AutoMirrored.Rounded.Redo, contentDescription = "Refazer",
+                        tint = if (refazer.isNotEmpty()) normal else cinza.copy(alpha = 0.4f),
+                    )
+                }
+            } else if (buscando) {
+                IconButton(onClick = { fecharBusca() }) {
+                    Icon(Icons.Rounded.Close, contentDescription = "Fechar", tint = normal)
+                }
+                TextField(
+                    value = consulta,
+                    onValueChange = { consulta = it; buscou = false },
+                    placeholder = { Text("Buscar") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { buscar() }),
+                    colors = TextFieldDefaults.colors(
+                        focusedContainerColor = Color.Transparent,
+                        unfocusedContainerColor = Color.Transparent,
+                        focusedIndicatorColor = Color.Transparent,
+                        unfocusedIndicatorColor = Color.Transparent,
+                    ),
+                    modifier = Modifier.weight(1f).focusRequester(foco),
+                )
+                if (buscou) {
+                    Text(
+                        if (achados.isEmpty()) "0" else "${atual + 1}/${achados.size}",
+                        color = cinza,
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                    IconButton(
+                        enabled = achados.isNotEmpty(),
+                        onClick = { escopo.launch { irPara(achados, (atual - 1 + achados.size) % achados.size) } },
+                    ) { Icon(Icons.Rounded.KeyboardArrowUp, contentDescription = "Anterior", tint = normal) }
+                    IconButton(
+                        enabled = achados.isNotEmpty(),
+                        onClick = { escopo.launch { irPara(achados, (atual + 1) % achados.size) } },
+                    ) { Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = "Próximo", tint = normal) }
+                } else {
+                    IconButton(onClick = { buscar() }) {
+                        Icon(Icons.Rounded.Search, contentDescription = "Buscar", tint = normal)
+                    }
+                }
+            } else {
+                IconButton(onClick = { if (barra) tentarSairDaBarra() else onVoltar() }) {
+                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Voltar", tint = normal)
+                }
+                Box(Modifier.weight(1f))
+                IconButton(onClick = { buscando = true }) {
+                    Icon(Icons.Rounded.Search, contentDescription = "Buscar", tint = cinza)
+                }
+                // Zoom
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = Color.Transparent,
+                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                ) {
+                    Row(Modifier.height(40.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            Modifier.size(40.dp).clickable { mudarZoom(zoomRelativo - 0.25f) },
+                            contentAlignment = Alignment.Center,
+                        ) { Icon(Icons.Rounded.ZoomOut, contentDescription = "Diminuir", tint = normal) }
+                        Text(
+                            "${(zoomRelativo * 100).roundToInt()}%",
+                            color = normal,
+                            style = MaterialTheme.typography.titleSmall,
+                            modifier = Modifier.widthIn(min = 44.dp),
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        )
+                        Box(
+                            Modifier.size(40.dp).clickable { mudarZoom(zoomRelativo + 0.25f) },
+                            contentAlignment = Alignment.Center,
+                        ) { Icon(Icons.Rounded.ZoomIn, contentDescription = "Aumentar", tint = normal) }
+                    }
+                }
+                IconButton(onClick = { folhaMenu = true }) {
+                    Icon(Icons.Rounded.MoreVert, contentDescription = "Menu", tint = cinza)
+                }
+            }
+        }
+
+        val corpo = if (cheia) Modifier.fillMaxSize() else Modifier.fillMaxSize().statusBarsPadding().padding(top = 56.dp)
+        when {
+            !suportado -> Mensagem("Este aparelho não tem o componente de PDF do Android (extensão 13).", corpo)
+            erro != null && doc == null -> Box(corpo, contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(erro!!, color = cinza, modifier = Modifier.padding(horizontal = 32.dp, vertical = 12.dp))
+                    TextButton(onClick = onRemover) { Text("Remover", color = LocalAcento.current) }
+                }
+            }
+            doc == null -> Mensagem("Abrindo…", corpo)
+            else -> {
+                // Com uma ferramenta ligada, um dedo só marca as palavras. Para rolar ou dar zoom,
+                // toque na ferramenta de novo para desligar.
+                val gestos = Modifier.pointerInput(ferramenta) {
+                    val f = ferramenta ?: return@pointerInput
+                    val porToque = f == Ferramenta.Texto || f == Ferramenta.Comentario || f == Ferramenta.Apagar
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                        down.consume()
+                        val inicio = estado.visibleOffsetToPdfPoint(down.position)
+                        var fim = inicio
+                        // 0 aguardando, 1 marcando, 2 pinça (dois dedos)
+                        var modo = 0
+                        var distAnterior = 0f
+                        var centroAnterior = Offset.Zero
+                        while (true) {
+                            val ev = awaitPointerEvent(PointerEventPass.Initial)
+                            val ativos = ev.changes.filter { it.pressed }
+                            if (ativos.size >= 2) {
+                                val dist = (ativos[0].position - ativos[1].position).getDistance()
+                                val centro = (ativos[0].position + ativos[1].position) / 2f
+                                if (modo != 2) {
+                                    modo = 2
+                                    pintarMarcas() // cancela a marcação que estava em andamento
+                                } else if (distAnterior > 0f) {
+                                    val fator = dist / distAnterior
+                                    val mover = centro - centroAnterior
+                                    val base = if (zoomBase > 0f) zoomBase else estado.zoom
+                                    val novo = (estado.zoom * fator).coerceIn(base * 0.25f, base * 6f)
+                                    zoomEm(novo, centro, mover)
+                                }
+                                distAnterior = dist
+                                centroAnterior = centro
+                                ev.changes.forEach { it.consume() }
+                                continue
+                            }
+                            if (modo == 2) {
+                                // sobrou um dedo depois da pinça: ignora até soltar
+                                ev.changes.forEach { it.consume() }
+                                if (ativos.isEmpty()) break else continue
+                            }
+                            val c = ev.changes.firstOrNull { it.id == down.id } ?: break
+                            c.consume()
+                            if (modo == 0 && (c.position - down.position).getDistance() > viewConfiguration.touchSlop) modo = 1
+                            estado.visibleOffsetToPdfPoint(c.position)?.let { fim = it }
+                            if (modo == 1 && !porToque && inicio != null) previa(f, inicio, fim ?: inicio)
+                            if (!c.pressed) break
+                        }
+                        if (modo == 2 || inicio == null) return@awaitEachGesture
+                        if (!porToque) {
+                            if (modo == 1) aplicar(f, inicio, fim ?: inicio)
+                        } else if (modo == 0) {
+                            if (f == Ferramenta.Apagar) apagarEm(inicio) else pontoTexto = inicio
+                        }
+                    }
+                }
+                val filtro: ColorFilter? = when {
+                    noturno -> ColorFilter.colorMatrix(
+                        ColorMatrix(
+                            floatArrayOf(
+                                -1f, 0f, 0f, 0f, 255f,
+                                0f, -1f, 0f, 0f, 255f,
+                                0f, 0f, -1f, 0f, 255f,
+                                0f, 0f, 0f, 1f, 0f,
+                            ),
+                        ),
+                    )
+                    leitura -> ColorFilter.colorMatrix(
+                        ColorMatrix(
+                            floatArrayOf(
+                                0.95f, 0.04f, 0.01f, 0f, 0f,
+                                0.04f, 0.90f, 0.01f, 0f, -6f,
+                                0.02f, 0.06f, 0.70f, 0f, -22f,
+                                0f, 0f, 0f, 1f, 0f,
+                            ),
+                        ),
+                    )
+                    else -> null
+                }
+                val aplicaFiltro = Modifier.drawWithContent {
+                    if (filtro == null) {
+                        drawContent()
+                    } else {
+                        drawIntoCanvas { canvas ->
+                            val tinta = Paint().apply { colorFilter = filtro }
+                            canvas.saveLayer(androidx.compose.ui.geometry.Rect(0f, 0f, size.width, size.height), tinta)
+                            drawContent()
+                            canvas.restore()
+                        }
+                    }
+                }
+                Box(corpo.then(aplicaFiltro).then(gestos).onSizeChanged { tamanhoPdf = it }) {
+                    PdfViewer(
+                        pdfDocument = doc,
+                        state = estado,
+                        modifier = Modifier.fillMaxSize(),
+                        // Barra de rolagem: a bolinha vermelha. O número que anda junto com ela fica fora da tela
+                        // (o número da página é o fixo, embaixo no centro).
+                        fastScrollConfig = androidx.pdf.compose.FastScrollConfiguration.withDrawableIdsAndDp(
+                            R.drawable.sem_indicador, R.drawable.thumb_rolagem, (-400).dp, 4.dp,
+                        ),
+                        onFirstContentLoad = {
+                            if (zoomBase <= 0f && estado.zoom > 0f) zoomBase = estado.zoom
+                            if (!restaurou) {
+                                restaurou = true
+                                if (paginaInicial > 0 && recarga == 0) escopo.launch { estado.scrollToPage(paginaInicial) }
+                            }
+                        },
+                    )
+                    // Texto e comentário: o visualizador não os redesenha na hora, então vão por cima.
+                    androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                        // Lê o estado do visualizador para redesenhar ao rolar ou dar zoom.
+                        @Suppress("UNUSED_VARIABLE") val acompanha =
+                            estado.zoom + estado.firstVisiblePage + estado.firstVisiblePageOffset.x + estado.firstVisiblePageOffset.y + estado.visiblePagesCount
+                        desfazer.forEach { m ->
+                            val imagem = m.imagem ?: return@forEach
+                            val r = m.formas.first()
+                            try {
+                                val a = estado.pdfPointToVisibleOffset(PdfPoint(m.pagina, r.left, r.top))
+                                val b = estado.pdfPointToVisibleOffset(PdfPoint(m.pagina, r.right, r.bottom))
+                                if (a.isSpecified && b.isSpecified) {
+                                    drawImage(
+                                        imagem.asImageBitmap(),
+                                        dstOffset = IntOffset(a.x.roundToInt(), a.y.roundToInt()),
+                                        dstSize = IntSize(
+                                            (b.x - a.x).roundToInt().coerceAtLeast(1),
+                                            (b.y - a.y).roundToInt().coerceAtLeast(1),
+                                        ),
+                                    )
+                                }
+                            } catch (_: Exception) {
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Número da página: fixo, embaixo no centro
+        if ((!barra || recolhida) && !buscando && doc != null) {
+            Row(
+                Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 24.dp)
+                    .shadow(4.dp, RoundedCornerShape(50))
+                    .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(50))
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Rounded.MenuBook, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+                Text(
+                    "${estado.firstVisiblePage + 1} / ${doc?.pageCount ?: 0}",
+                    color = Color.White,
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.padding(start = 8.dp),
+                )
+            }
+        }
+
+        // Lápis: bolinha vermelha flutuante no canto de baixo
+        if ((!barra || recolhida) && !buscando && !cheia && doc != null) {
+            Box(
+                Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(20.dp).size(60.dp)
+                    .shadow(6.dp, CircleShape)
+                    .background(MaterialTheme.colorScheme.primary, CircleShape)
+                    .clickable {
+                        if (editorOk) {
+                            barra = true
+                            recolhida = false
+                            ferramenta = Ferramenta.Marcar
+                        } else {
+                            aviso("Indisponível neste aparelho")
+                        }
+                    },
+                contentAlignment = Alignment.Center,
+            ) { Icon(Icons.Rounded.Edit, contentDescription = "Lápis", tint = Color.White, modifier = Modifier.size(28.dp)) }
+        }
+
+        if (cheia) {
+            IconButton(
+                onClick = { cheia = false },
+                modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(8.dp)
+                    .background(Color.Black.copy(alpha = 0.45f), CircleShape),
+            ) { Icon(Icons.Rounded.FullscreenExit, contentDescription = "Sair", tint = Color.White) }
+        }
+
+        if (barra && !recolhida) {
+            BarraDeMarcacao(
+                ferramenta = ferramenta,
+                paleta = paleta,
+                indiceCor = indiceCor,
+                onFerramenta = { f -> ferramenta = if (ferramenta == f) null else f },
+                onCor = { indiceCor = it },
+                onLimpar = { if (desfazer.isNotEmpty()) confirmaLimpar = true },
+                onRecolher = {
+                    recolhida = true
+                    ferramenta = null
+                    pintarMarcas()
+                },
+                modifier = Modifier.align(Alignment.BottomCenter),
+            )
+        }
+    }
+
+    if (folhaMenu) {
+        val acento = LocalAcento.current
+        ModalBottomSheet(
+            onDismissRequest = { folhaMenu = false },
+            sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        ) {
+            Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(bottom = 24.dp)) {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        Modifier.size(width = 44.dp, height = 52.dp)
+                            .background(MaterialTheme.colorScheme.surfaceContainerHighest, RoundedCornerShape(8.dp)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Box(Modifier.background(Color(0xFFE53935), RoundedCornerShape(4.dp)).padding(horizontal = 5.dp, vertical = 2.dp)) {
+                            Text("PDF", color = Color.White, style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
+                    Column(Modifier.padding(start = 16.dp)) {
+                        Text(
+                            nome, style = MaterialTheme.typography.titleMedium, color = normal, maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            buildString {
+                                append("PDF")
+                                if (tamanho > 0) append(" · ").append(tamanhoLegivel(tamanho))
+                                append(" · ").append(doc?.pageCount ?: 0).append(" págs.")
+                            },
+                            style = MaterialTheme.typography.bodyMedium, color = cinza,
+                        )
+                    }
+                }
+                // Ações rápidas
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                ) {
+                    @Composable
+                    fun Rapida(icone: ImageVector, rotulo: String, acao: () -> Unit) {
+                        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                            Box(
+                                Modifier.size(56.dp)
+                                    .background(acento.copy(alpha = 0.14f), RoundedCornerShape(16.dp))
+                                    .clickable { folhaMenu = false; acao() },
+                                contentAlignment = Alignment.Center,
+                            ) { Icon(icone, contentDescription = rotulo, tint = acento) }
+                        }
+                    }
+                    Rapida(Icons.Rounded.Share, "Compartilhar") {
+                        val envio = Intent(Intent.ACTION_SEND).apply {
+                            type = "application/pdf"
+                            putExtra(Intent.EXTRA_STREAM, Uri.parse(uri))
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        }
+                        ctx.startActivity(Intent.createChooser(envio, null))
+                    }
+                    Rapida(Icons.Rounded.Print, "Imprimir") { imprimirPdf(ctx, Uri.parse(uri), nome) }
+                    Rapida(Icons.Rounded.OpenInNew, "Abrir") {
+                        val ver = Intent(Intent.ACTION_VIEW).apply {
+                            setDataAndType(Uri.parse(uri), "application/pdf")
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        }
+                        try {
+                            ctx.startActivity(Intent.createChooser(ver, null))
+                        } catch (_: Exception) {
+                            aviso("Nenhum app para abrir")
+                        }
+                    }
+                    Rapida(Icons.Rounded.Info, "Informações") { dialogoInfo = true }
+                }
+                androidx.compose.material3.HorizontalDivider(Modifier.padding(horizontal = 24.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                @Composable
+                fun Item(icone: ImageVector, texto: String, acao: () -> Unit) {
+                    Row(
+                        Modifier.fillMaxWidth().clickable { folhaMenu = false; acao() }.padding(horizontal = 24.dp, vertical = 13.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(icone, contentDescription = null, tint = cinza)
+                        Text(texto, style = MaterialTheme.typography.bodyLarge, color = normal, modifier = Modifier.padding(start = 20.dp))
+                    }
+                }
+                val paginaAtual = estado.firstVisiblePage
+                val temMarcador = paginaAtual in marcadores
+                Item(
+                    if (temMarcador) Icons.Rounded.BookmarkRemove else Icons.Rounded.BookmarkAdd,
+                    if (temMarcador) "Remover marcador" else "Adicionar marcador",
+                ) { onMarcador(paginaAtual) }
+                Item(Icons.Rounded.Bookmarks, "Marcadores") { folhaMarcadores = true }
+                androidx.compose.material3.HorizontalDivider(Modifier.padding(horizontal = 24.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                Item(Icons.Rounded.Fullscreen, "Tela cheia") { cheia = true }
+                Item(Icons.Rounded.FitScreen, "Resetar zoom") { mudarZoom(1f) }
+                Item(Icons.Rounded.Visibility, "Visualização") { folhaVisual = true }
+                androidx.compose.material3.HorizontalDivider(Modifier.padding(horizontal = 24.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                Item(Icons.Rounded.Numbers, "Página") { dialogoPagina = true }
+                Item(
+                    if (favorito) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                    if (favorito) "Desfavoritar" else "Favoritar",
+                ) { onFavorito() }
+                androidx.compose.material3.HorizontalDivider(Modifier.padding(horizontal = 24.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                if (descreverLocal(Uri.parse(uri)) != "Downloads") {
+                    Item(Icons.Rounded.Download, "Salvar em Download") {
+                        escopo.launch {
+                            val ok = withContext(Dispatchers.IO) { salvarEmDownload(ctx, Uri.parse(uri), nome) }
+                            aviso(if (ok) "Salvo em Download" else "Não foi possível salvar")
+                        }
+                    }
+                }
+                Item(Icons.Rounded.DriveFileRenameOutline, "Renomear") { dialogoRenomear = true }
+            }
+        }
+    }
+
+    if (folhaVisual) {
+        ModalBottomSheet(
+            onDismissRequest = { folhaVisual = false },
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        ) {
+            Column(Modifier.padding(bottom = 32.dp)) {
+                Text(
+                    "Visualização",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = normal,
+                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+                )
+                @Composable
+                fun Opcao(icone: ImageVector, texto: String, ligado: Boolean, mudou: (Boolean) -> Unit) {
+                    Row(
+                        Modifier.fillMaxWidth().clickable { mudou(!ligado) }.padding(horizontal = 24.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(icone, contentDescription = null, tint = cinza)
+                        Text(texto, style = MaterialTheme.typography.bodyLarge, color = normal, modifier = Modifier.weight(1f).padding(start = 20.dp))
+                        androidx.compose.material3.Switch(checked = ligado, onCheckedChange = mudou)
+                    }
+                }
+                Opcao(Icons.Rounded.DarkMode, "Modo noturno", noturno, onNoturno)
+                Opcao(Icons.Rounded.MenuBook, "Modo de leitura", leitura, onLeitura)
+            }
+        }
+    }
+
+    if (folhaMarcadores) {
+        ModalBottomSheet(
+            onDismissRequest = { folhaMarcadores = false },
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        ) {
+            Column(Modifier.padding(bottom = 32.dp)) {
+                Text(
+                    "Marcadores",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = normal,
+                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+                )
+                if (marcadores.isEmpty()) {
+                    Text(
+                        "Nenhum marcador neste arquivo",
+                        color = cinza,
+                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
+                    )
+                }
+                marcadores.forEach { p ->
+                    Row(
+                        Modifier.fillMaxWidth()
+                            .clickable { folhaMarcadores = false; escopo.launch { estado.scrollToPage(p) } }
+                            .padding(start = 24.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(Icons.Rounded.Bookmark, contentDescription = null, tint = LocalAcento.current)
+                        Text(
+                            "Página ${p + 1}",
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = normal,
+                            modifier = Modifier.weight(1f).padding(start = 20.dp),
+                        )
+                        IconButton(onClick = { onMarcador(p) }) {
+                            Icon(Icons.Rounded.Close, contentDescription = "Remover", tint = cinza)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (dialogoRenomear) {
+        var novoNome by remember { mutableStateOf(nome.removeSuffix(".pdf").removeSuffix(".PDF")) }
+        fun renomear() {
+            val limpo = novoNome.trim().replace("/", "")
+            if (limpo.isEmpty()) return
+            dialogoRenomear = false
+            escopo.launch {
+                try {
+                    val novo = withContext(Dispatchers.IO) {
+                        android.provider.DocumentsContract.renameDocument(ctx.contentResolver, Uri.parse(uri), "$limpo.pdf")
+                    }
+                    if (novo != null) onRenomeado(novo, "$limpo.pdf") else aviso("Não foi possível renomear")
+                } catch (e: Exception) {
+                    android.util.Log.e("LeitorPdf", "renomear", e)
+                    aviso("Sem permissão para renomear este arquivo")
+                }
+            }
+        }
+        AlertDialog(
+            onDismissRequest = { dialogoRenomear = false },
+            title = { Text("Renomear") },
+            text = {
+                OutlinedTextField(
+                    value = novoNome,
+                    onValueChange = { novoNome = it },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { renomear() }),
+                )
+            },
+            confirmButton = { TextButton(onClick = { renomear() }) { Text("Renomear", color = LocalAcento.current) } },
+            dismissButton = { TextButton(onClick = { dialogoRenomear = false }) { Text("Cancelar", color = LocalAcento.current) } },
+        )
+    }
+
+    pontoTexto?.let { ponto ->
+        var texto by remember(ponto) { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { pontoTexto = null },
+            text = {
+                OutlinedTextField(
+                    value = texto,
+                    onValueChange = { texto = it },
+                    minLines = 2,
+                    modifier = Modifier.fillMaxWidth().focusRequester(remember { FocusRequester() }),
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val f = ferramenta ?: Ferramenta.Texto
+                    pontoTexto = null
+                    if (texto.isNotBlank()) adicionarTexto(f, ponto, texto.trim())
+                }) { Text("Adicionar", color = LocalAcento.current) }
+            },
+            dismissButton = { TextButton(onClick = { pontoTexto = null }) { Text("Cancelar", color = LocalAcento.current) } },
+        )
+    }
+
+    if (confirmaLimpar) {
+        AlertDialog(
+            onDismissRequest = { confirmaLimpar = false },
+            title = { Text("Limpar") },
+            text = { Text("Apagar todas as marcações que ainda não foram salvas?") },
+            confirmButton = {
+                TextButton(onClick = { confirmaLimpar = false; limparTudo() }) {
+                    Text("Apagar", color = LocalAcento.current)
+                }
+            },
+            dismissButton = { TextButton(onClick = { confirmaLimpar = false }) { Text("Cancelar", color = LocalAcento.current) } },
+        )
+    }
+
+    if (confirmaSair) {
+        AlertDialog(
+            onDismissRequest = { confirmaSair = false },
+            title = { Text("Descartar") },
+            text = { Text("As marcações ainda não foram salvas.") },
+            confirmButton = {
+                TextButton(onClick = { confirmaSair = false; fecharBarra() }) {
+                    Text("Descartar", color = LocalAcento.current)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmaSair = false }) { Text("Voltar", color = LocalAcento.current) }
+            },
+        )
+    }
+
+    if (dialogoPagina) {
+        var texto by remember { mutableStateOf("") }
+        val total = doc?.pageCount ?: 0
+        fun ir() {
+            val n = texto.toIntOrNull()
+            if (n != null && n in 1..max(total, 1)) {
+                escopo.launch { estado.scrollToPage(n - 1) }
+                dialogoPagina = false
+            }
+        }
+        AlertDialog(
+            onDismissRequest = { dialogoPagina = false },
+            title = { Text("Página") },
+            text = {
+                OutlinedTextField(
+                    value = texto,
+                    onValueChange = { texto = it.filter(Char::isDigit).take(5) },
+                    placeholder = { Text("1 a $total") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Go),
+                    keyboardActions = KeyboardActions(onGo = { ir() }),
+                )
+            },
+            confirmButton = { TextButton(onClick = { ir() }) { Text("Ir", color = LocalAcento.current) } },
+            dismissButton = { TextButton(onClick = { dialogoPagina = false }) { Text("Cancelar", color = LocalAcento.current) } },
+        )
+    }
+
+    if (dialogoInfo) {
+        val formato = remember { SimpleDateFormat("dd/MM/yyyy HH:mm", Locale("pt", "BR")) }
+        val linhas = buildList {
+            add("Nome" to nome)
+            add("Local" to descreverLocal(Uri.parse(uri)))
+            add("Páginas" to "${doc?.pageCount ?: 0}")
+            if (tamanho > 0) add("Tamanho" to tamanhoLegivel(tamanho))
+            if (modificado > 0) add("Modificado" to formato.format(Date(modificado)))
+            if (abertoEm > 0) add("Aberto em" to formato.format(Date(abertoEm)))
+        }
+        AlertDialog(
+            onDismissRequest = { dialogoInfo = false },
+            title = { Text("Informações") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    linhas.forEach { (rotulo, valor) ->
+                        Column {
+                            Text(rotulo, style = MaterialTheme.typography.labelMedium, color = cinza)
+                            Text(valor, style = MaterialTheme.typography.bodyLarge, color = normal)
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { dialogoInfo = false }) { Text("Fechar", color = LocalAcento.current) } },
+        )
+    }
+}
+
+@Composable
+private fun BarraDeMarcacao(
+    ferramenta: Ferramenta?,
+    paleta: List<Color>,
+    indiceCor: Int,
+    onFerramenta: (Ferramenta) -> Unit,
+    onCor: (Int) -> Unit,
+    onLimpar: () -> Unit,
+    onRecolher: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val cinza = MaterialTheme.colorScheme.onSurfaceVariant
+    Column(modifier.fillMaxWidth()) {
+        // Faixa escura com as cores, só enquanto uma ferramenta está ligada
+        if (ferramenta != null && ferramenta != Ferramenta.Apagar) {
+            Surface(
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp).fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                shadowElevation = 6.dp,
+            ) {
+                Row(
+                    Modifier.height(48.dp).padding(horizontal = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                ) {
+                    paleta.forEachIndexed { i, c ->
+                        Box(
+                            Modifier.size(26.dp).background(c, CircleShape).clickable { onCor(i) },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (i == indiceCor) {
+                                val claro = c.red * 0.299f + c.green * 0.587f + c.blue * 0.114f > 0.6f
+                                Icon(
+                                    Icons.Rounded.Check, contentDescription = null,
+                                    tint = if (claro) Color(0xFF141414) else Color.White,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        // Barra de ferramentas
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            color = MaterialTheme.colorScheme.surfaceContainer,
+            shadowElevation = 8.dp,
+        ) {
+            Row(
+                Modifier.navigationBarsPadding().height(64.dp).padding(horizontal = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceEvenly,
+            ) {
+                Ferramenta.entries.forEach { f ->
+                    val ativa = ferramenta == f
+                    Box(
+                        Modifier.size(44.dp)
+                            .background(
+                                if (ativa) MaterialTheme.colorScheme.surfaceContainerHighest else Color.Transparent,
+                                RoundedCornerShape(12.dp),
+                            )
+                            .clickable { onFerramenta(f) },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            f.icone, contentDescription = f.rotulo,
+                            tint = if (ativa) LocalAcento.current else cinza,
+                            modifier = Modifier.size(26.dp),
+                        )
+                    }
+                }
+                Box(Modifier.size(44.dp).clickable { onLimpar() }, contentAlignment = Alignment.Center) {
+                    Icon(Icons.Rounded.DeleteOutline, contentDescription = "Limpar", tint = cinza, modifier = Modifier.size(26.dp))
+                }
+                Box(Modifier.size(44.dp).clickable { onRecolher() }, contentAlignment = Alignment.Center) {
+                    Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = "Recolher", tint = cinza, modifier = Modifier.size(26.dp))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Mensagem(texto: String, modifier: Modifier) {
+    Box(modifier, contentAlignment = Alignment.Center) {
+        Text(texto, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(32.dp))
+    }
+}

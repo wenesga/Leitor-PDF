@@ -1,0 +1,127 @@
+package com.wenes.leitorpdf
+
+import android.content.Context
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalContext
+
+class Fundo(val rotulo: String, val cor: Color)
+
+val fundos = listOf(
+    Fundo("Preto", Color(0xFF000000)),
+    Fundo("Petróleo", Color(0xFF22272B)),
+    Fundo("Marinho", Color(0xFF171A26)),
+    Fundo("Vinho", Color(0xFF1A1113)),
+    Fundo("Grafite", Color(0xFF121416)),
+    Fundo("Verde", Color(0xFF0B1512)),
+    Fundo("Roxo", Color(0xFF14101D)),
+)
+
+/** [forte] vale para tudo que é preenchido (com texto branco). [claro] é o tom do texto e dos ícones no escuro. */
+class Destaque(
+    val rotulo: String,
+    val forte: Color,
+    val claro: Color,
+    val fonteEscuro: Color = forte,
+    val automatica: Boolean = false,
+)
+
+val destaques = listOf(
+    Destaque("Automática", Color.Unspecified, Color.Unspecified, automatica = true),
+    Destaque("Vermelho", Color(0xFFE53935), Color(0xFFFF7B72)),
+    Destaque("Azul", Color(0xFF3D7FEF), Color(0xFF60A5FA), fonteEscuro = Color(0xFF2F6FEB)),
+    Destaque("Verde", Color(0xFF0E9F6E), Color(0xFF4ADE80)),
+    Destaque("Roxo", Color(0xFF8E6BD6), Color(0xFFB794F6)),
+    Destaque("Turquesa", Color(0xFF1F8F85), Color(0xFF4DB6AC)),
+    Destaque("Laranja", Color(0xFFD9803A), Color(0xFFF4A261)),
+    Destaque("Rosa", Color(0xFFD9638A), Color(0xFFFB7185)),
+)
+
+val VerdeBotao = Color(0xFF0E9F6E)
+
+/** Cor de destaque para texto, títulos, números, links e ícones. */
+val LocalAcento = staticCompositionLocalOf { Color(0xFFE53935) }
+val LocalEscuro = staticCompositionLocalOf { false }
+
+/** Cores da bolinha de escolha: mostra o tom do modo atual. */
+fun corDaBolinha(d: Destaque, ctx: Context, escuro: Boolean): Color = when {
+    d.automatica -> if (escuro) dynamicDarkColorScheme(ctx).primary else dynamicLightColorScheme(ctx).primary
+    escuro -> d.claro
+    else -> d.forte
+}
+
+@Composable
+fun TemaApp(cfg: Config, content: @Composable () -> Unit) {
+    val ctx = LocalContext.current
+    val escuro = when (cfg.tema) {
+        1 -> false
+        2 -> true
+        else -> isSystemInDarkTheme()
+    }
+    val d = destaques[cfg.destaque.coerceIn(destaques.indices)]
+    val forte: Color
+    val texto: Color
+    if (d.automatica) {
+        forte = dynamicLightColorScheme(ctx).primary
+        texto = dynamicDarkColorScheme(ctx).primary
+    } else {
+        forte = if (escuro) d.fonteEscuro else d.forte
+        texto = d.claro
+    }
+    val fundo = fundos[cfg.fundo.coerceIn(fundos.indices)].cor
+    CompositionLocalProvider(
+        LocalAcento provides (if (escuro) texto else forte),
+        LocalEscuro provides escuro,
+    ) {
+        MaterialTheme(
+            colorScheme = if (escuro) esquemaEscuro(fundo, forte) else esquemaClaro(forte),
+            content = content,
+        )
+    }
+}
+
+private fun esquemaEscuro(bg: Color, forte: Color): ColorScheme {
+    fun c(f: Float) = lerp(bg, Color.White, f)
+    val texto = Color(0xFFE8E8EA)
+    return darkColorScheme(
+        primary = forte, onPrimary = Color.White,
+        primaryContainer = forte, onPrimaryContainer = Color.White,
+        secondary = forte, onSecondary = Color.White,
+        secondaryContainer = forte, onSecondaryContainer = Color.White,
+        tertiary = forte, onTertiary = Color.White,
+        background = bg, onBackground = texto,
+        surface = bg, onSurface = texto,
+        surfaceVariant = c(0.11f), onSurfaceVariant = Color(0xFFB4B7BD),
+        surfaceContainerLowest = bg, surfaceContainerLow = c(0.04f), surfaceContainer = c(0.07f),
+        surfaceContainerHigh = c(0.11f), surfaceContainerHighest = c(0.15f),
+        outline = c(0.35f), outlineVariant = c(0.20f),
+    )
+}
+
+private fun esquemaClaro(forte: Color): ColorScheme {
+    val texto = Color(0xFF1B1C1F)
+    return lightColorScheme(
+        primary = forte, onPrimary = Color.White,
+        primaryContainer = forte, onPrimaryContainer = Color.White,
+        secondary = forte, onSecondary = Color.White,
+        secondaryContainer = forte, onSecondaryContainer = Color.White,
+        tertiary = forte, onTertiary = Color.White,
+        background = Color(0xFFF8F9FA), onBackground = texto,
+        surface = Color(0xFFF8F9FA), onSurface = texto,
+        surfaceVariant = Color(0xFFE9EAEE), onSurfaceVariant = Color(0xFF5E6168),
+        surfaceContainerLowest = Color.White, surfaceContainerLow = Color(0xFFF3F4F6),
+        surfaceContainer = Color(0xFFEEEFF2), surfaceContainerHigh = Color(0xFFE9EAEE),
+        surfaceContainerHighest = Color(0xFFE2E3E8),
+        outline = Color(0xFF8C9097), outlineVariant = Color(0xFFD5D7DC),
+    )
+}

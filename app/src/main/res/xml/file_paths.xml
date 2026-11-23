@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!-- PDFs recebidos de outros apps, guardados aqui para continuarem abrindo depois -->
+    <files-path name="recebidos" path="recebidos/" />
+</paths>

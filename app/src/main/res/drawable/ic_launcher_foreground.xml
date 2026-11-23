@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- "PDF" em Montserrat ExtraBold, contorno extraído da fonte (licença OFL) -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M33.4 62.55H29V45.45H36.62Q39.5 45.45 41.16 46.94Q42.85 48.43 42.85 50.8Q42.85 53.17 41.16 54.68Q39.5 56.17 36.62 56.17H33.4ZM33.4 49.16V52.56H36.3Q37.26 52.56 37.83 52.11Q38.4 51.66 38.4 50.85Q38.4 50.04 37.84 49.6Q37.28 49.16 36.3 49.16ZM52.84 62.55H46.02V45.45H52.84Q56.99 45.45 59.65 47.84Q62.29 50.24 62.29 54Q62.29 57.81 59.65 60.18Q57.04 62.55 52.84 62.55ZM50.42 49.31V58.69H52.52Q55.01 58.69 56.38 57.47Q57.75 56.25 57.75 54Q57.75 51.75 56.38 50.53Q55.01 49.31 52.52 49.31ZM70.4 62.55H66.01V45.45H79V49.31H70.4V51.8H76.83V55.51H70.4Z" />
+</vector>
