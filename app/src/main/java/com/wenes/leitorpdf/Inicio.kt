@@ -7,12 +7,16 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.runtime.produceState
+import androidx.compose.foundation.border
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,6 +44,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Sort
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.FileOpen
 import androidx.compose.material.icons.rounded.FolderOpen
@@ -116,6 +121,10 @@ fun Inicio(vm: MainViewModel, onAjustes: () -> Unit) {
     LaunchedEffect(Unit) { vm.atualizar() }
     val escopo = androidx.compose.runtime.rememberCoroutineScope()
     var renomear by remember { mutableStateOf<PdfItem?>(null) }
+    var selecionados by remember { mutableStateOf(setOf<String>()) }
+    var confirmarRemocao by remember { mutableStateOf(false) }
+    val emSelecao = selecionados.isNotEmpty()
+    androidx.activity.compose.BackHandler(enabled = emSelecao) { selecionados = emptySet() }
 
     val abrirArquivo = rememberLauncherForActivityResult(AbrirComEscrita()) { uri ->
         uri?.let { vm.abrir(it, persistir = true) }
@@ -149,7 +158,21 @@ fun Inicio(vm: MainViewModel, onAjustes: () -> Unit) {
                 Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp).height(64.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (buscando) {
+                if (emSelecao) {
+                    IconButton(onClick = { selecionados = emptySet() }) {
+                        Icon(Icons.Rounded.Close, contentDescription = "Cancelar", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Text(
+                        "${selecionados.size}",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f),
+                    )
+                    androidx.compose.material3.TextButton(onClick = { confirmarRemocao = true }) {
+                        Text("Remover", color = acento)
+                    }
+                } else if (buscando) {
                     TextField(
                         value = busca,
                         onValueChange = { busca = it },
@@ -168,12 +191,27 @@ fun Inicio(vm: MainViewModel, onAjustes: () -> Unit) {
                         Icon(Icons.Rounded.Close, contentDescription = "Fechar", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 } else {
-                    Text(
-                        "PDF",
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.weight(1f),
-                    )
+                    Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                        // Ícone do app: fundo + camada de frente (o ícone adaptativo não abre direto no Compose).
+                        Box(
+                            Modifier.size(30.dp).clip(RoundedCornerShape(8.dp))
+                                .background(androidx.compose.ui.res.colorResource(R.color.icone_fundo)),
+                        ) {
+                            Image(
+                                painter = androidx.compose.ui.res.painterResource(R.drawable.ic_launcher_foreground),
+                                contentDescription = null,
+                                modifier = Modifier.fillMaxSize().graphicsLayer(scaleX = 1.3f, scaleY = 1.3f),
+                            )
+                        }
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            "Leitor PDF",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
                     IconButton(onClick = { buscando = true }) {
                         Icon(Icons.Rounded.Search, contentDescription = "Buscar", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
@@ -204,7 +242,7 @@ fun Inicio(vm: MainViewModel, onAjustes: () -> Unit) {
                 BotaoGrande("Abrir", Icons.Rounded.FileOpen, MaterialTheme.colorScheme.primary, Modifier.weight(1f)) {
                     abrirArquivo.launch(arrayOf("application/pdf"))
                 }
-                BotaoGrande("Pasta", Icons.Rounded.FolderOpen, if (cfg?.destaque == 1) Color(0xFF1F8F85) else VermelhoPasta, Modifier.weight(1f)) {
+                BotaoGrande("Pasta", Icons.Rounded.FolderOpen, if (cfg?.destaque in listOf(1, 6, 7)) Color(0xFF0E9F6E) else VermelhoPasta, Modifier.weight(1f)) {
                     abrirPasta.launch(null)
                 }
             }
@@ -227,7 +265,7 @@ fun Inicio(vm: MainViewModel, onAjustes: () -> Unit) {
                             )
                         },
                         modifier = Modifier.weight(1f).height(40.dp),
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(50),
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = MaterialTheme.colorScheme.primary,
                             selectedLabelColor = Color.White,
@@ -260,7 +298,12 @@ fun Inicio(vm: MainViewModel, onAjustes: () -> Unit) {
                     items(filtrada, key = { it.uri }) { item ->
                         CartaoPdf(
                             item = item,
-                            onAbrir = { vm.abrirItem(item) },
+                            selecionado = item.uri in selecionados,
+                            onAbrir = {
+                                if (emSelecao) selecionados = if (item.uri in selecionados) selecionados - item.uri else selecionados + item.uri
+                                else vm.abrirItem(item)
+                            },
+                            onSelecionar = { selecionados = selecionados + item.uri },
                             onFavorito = { vm.alternarFavorito(item) },
                             onRemover = { vm.remover(item) },
                             onRenomear = { renomear = item },
@@ -277,6 +320,24 @@ fun Inicio(vm: MainViewModel, onAjustes: () -> Unit) {
                 }
             }
         }
+    }
+
+    if (confirmarRemocao) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { confirmarRemocao = false },
+            title = { Text("Remover ${selecionados.size} da lista?") },
+            text = { Text("Os arquivos continuam no aparelho.") },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    vm.removerVarios(selecionados)
+                    selecionados = emptySet()
+                    confirmarRemocao = false
+                }) { Text("Remover", color = acento) }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { confirmarRemocao = false }) { Text("Cancelar", color = acento) }
+            },
+        )
     }
 
     renomear?.let { alvo ->
@@ -332,7 +393,7 @@ private fun BotaoGrande(
         onClick = onClick,
         color = cor,
         contentColor = Color.White,
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(12.dp),
         modifier = modifier.height(64.dp),
     ) {
         Row(
@@ -340,7 +401,7 @@ private fun BotaoGrande(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
-                Modifier.size(34.dp).background(Color.White.copy(alpha = 0.22f), RoundedCornerShape(10.dp)),
+                Modifier.size(34.dp).background(Color.White.copy(alpha = 0.22f), RoundedCornerShape(8.dp)),
                 contentAlignment = Alignment.Center,
             ) { Icon(icone, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp)) }
             Spacer(Modifier.width(12.dp))
@@ -350,8 +411,11 @@ private fun BotaoGrande(
 }
 
 @Composable
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 private fun CartaoPdf(
     item: PdfItem,
+    selecionado: Boolean,
+    onSelecionar: () -> Unit,
     onAbrir: () -> Unit,
     onFavorito: () -> Unit,
     onRemover: () -> Unit,
@@ -363,11 +427,19 @@ private fun CartaoPdf(
     val miniatura by produceState<android.graphics.Bitmap?>(null, item.uri, item.tamanho, item.data) {
         value = withContext(Dispatchers.IO) { Miniaturas.obter(ctx, item.uri) }
     }
+    val claro = MaterialTheme.colorScheme.background.luminance() > 0.5f
+    val forma = RoundedCornerShape(14.dp)
     Column(
         Modifier.fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
+            // Claro: sombra leve. Escuro: sombra some no fundo, então borda fina.
+            .then(
+                if (claro) Modifier.shadow(3.dp, forma)
+                else Modifier.border(1.dp, Color.White.copy(alpha = 0.10f), forma)
+            )
+            .then(if (selecionado) Modifier.border(3.dp, MaterialTheme.colorScheme.primary, forma) else Modifier)
+            .clip(forma)
             .background(MaterialTheme.colorScheme.surfaceContainer)
-            .clickable(onClick = onAbrir)
+            .combinedClickable(onClick = onAbrir, onLongClick = onSelecionar)
             .padding(8.dp),
     ) {
         Box(
@@ -392,15 +464,13 @@ private fun CartaoPdf(
                     Text("PDF", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 }
             }
-            IconButton(
-                onClick = onFavorito,
-                modifier = Modifier.align(Alignment.TopEnd).size(28.dp),
-            ) {
+            if (selecionado) {
                 Icon(
-                    if (item.favorito) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                    contentDescription = "Favoritar",
-                    tint = if (item.favorito) Color(0xFFE53935) else if (MaterialTheme.colorScheme.background.luminance() > 0.5f) Color(0xFF4A4A4A) else MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp),
+                    Icons.Rounded.CheckCircle,
+                    contentDescription = "Selecionado",
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.align(Alignment.TopStart).padding(4.dp).size(28.dp)
+                        .background(Color.White, RoundedCornerShape(50)),
                 )
             }
             Box(Modifier.align(Alignment.BottomEnd).padding(4.dp)) {
@@ -418,25 +488,43 @@ private fun CartaoPdf(
             }
             }
         }
-        Column(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 6.dp)) {
-            Text(
-                item.nome,
-                color = MaterialTheme.colorScheme.onSurface,
-                style = MaterialTheme.typography.titleSmall,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                legenda(item),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodySmall,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+        Row(
+            Modifier.fillMaxWidth().padding(start = 4.dp, top = 6.dp),
+            verticalAlignment = Alignment.Bottom,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    item.nome,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    style = MaterialTheme.typography.titleSmall,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    dataDoItem(item),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            IconButton(onClick = onFavorito, modifier = Modifier.size(32.dp)) {
+                Icon(
+                    if (item.favorito) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                    contentDescription = "Favoritar",
+                    tint = if (item.favorito) (if (claro) Color(0xFF1F8F85) else Color(0xFF4DB6AC)) else if (MaterialTheme.colorScheme.background.luminance() > 0.5f) Color(0xFF4A4A4A) else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
         }
     }
 }
 
+
+private fun dataDoItem(item: PdfItem): String {
+    val data = if (item.data > 0) item.data else item.abertoEm
+    return if (data > 0) SimpleDateFormat("dd/MM/yyyy", Locale("pt", "BR")).format(Date(data)) else ""
+}
 
 private fun legenda(item: PdfItem): String {
     val data = if (item.data > 0) item.data else item.abertoEm

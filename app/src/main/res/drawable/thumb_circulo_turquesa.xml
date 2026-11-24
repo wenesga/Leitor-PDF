@@ -4,9 +4,9 @@
     android:height="44dp"
     android:viewportWidth="44"
     android:viewportHeight="44">
-    <!-- Bolinha de rolagem com "=" no meio -->
+    <!-- Bolinha de rolagem com "=" no meio, na cor de destaque -->
     <path
-        android:fillColor="#E53935"
+        android:fillColor="#1F8F85"
         android:fillAlpha="0.92"
         android:pathData="M22,22m-22,0a22,22 0 1,0 44,0a22,22 0 1,0 -44,0" />
     <path

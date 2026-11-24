@@ -212,6 +212,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Tira vários da lista de uma vez (os arquivos continuam no aparelho). */
+    fun removerVarios(uris: Set<String>) {
+        alterarItens { l -> l.filter { it.uri !in uris } }
+        viewModelScope.launch {
+            ds.edit { p -> p[kOcultos] = (p[kOcultos].paraTextos() + uris).distinct().paraJsonTexto() }
+        }
+    }
+
     fun salvarPagina(uri: String, pagina: Int) = alterarItens { l ->
         l.map { if (it.uri == uri) it.copy(pagina = pagina) else it }
     }

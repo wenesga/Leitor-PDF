@@ -17,6 +17,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -267,6 +268,7 @@ fun Leitor(
     onMarcador: (Int) -> Unit,
     noturno: Boolean,
     leitura: Boolean,
+    destaque: Int,
     onNoturno: (Boolean) -> Unit,
     onLeitura: (Boolean) -> Unit,
     onVoltar: () -> Unit,
@@ -297,6 +299,20 @@ fun Leitor(
     // Marcação
     var barra by remember { mutableStateOf(false) }
     var ferramenta by remember { mutableStateOf<Ferramenta?>(null) }
+    // Seleção de texto própria (o componente de PDF não mostra alças)
+    var selTexto by remember { mutableStateOf<SelTexto?>(null) }
+    var zonasSel by remember { mutableStateOf(listOf<androidx.compose.ui.geometry.Rect>()) }
+    val selecaoDoComponente = estado.currentSelection
+    LaunchedEffect(selecaoDoComponente) {
+        val cs = selecaoDoComponente
+        if (cs is androidx.pdf.selection.model.TextSelection && ferramenta == null && cs.bounds.isNotEmpty()) {
+            val pagina = cs.bounds.first().pageNum
+            val retangulos = cs.bounds.filter { it.pageNum == pagina }.map { RectF(it.left, it.top, it.right, it.bottom) }
+            selTexto = selecaoDosRetangulos(pagina, retangulos, cs.text.toString())
+            estado.clearCurrentSelection()
+        }
+    }
+    LaunchedEffect(ferramenta) { if (ferramenta != null) selTexto = null }
     var indiceCor by remember { mutableIntStateOf(0) }
     val desfazer = remember { mutableStateListOf<Marca>() }
     val refazer = remember { mutableStateListOf<Marca>() }
@@ -929,7 +945,18 @@ val comentario = f == Ferramenta.Comentario
                         }
                     }
                 }
-                Box(corpo.then(aplicaFiltro).then(gestos).onSizeChanged { tamanhoPdf = it }) {
+                // Toque simples fora das alças e do menu fecha a seleção (sem consumir o toque).
+                val toqueFecha = Modifier.pointerInput(selTexto != null) {
+                    if (selTexto == null) return@pointerInput
+                    awaitEachGesture {
+                        val d = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                        val up = waitForUpOrCancellation(PointerEventPass.Initial)
+                        if (up != null && (up.position - d.position).getDistance() < viewConfiguration.touchSlop &&
+                            zonasSel.none { it.contains(d.position) }
+                        ) selTexto = null
+                    }
+                }
+                Box(corpo.then(aplicaFiltro).then(gestos).then(toqueFecha).onSizeChanged { tamanhoPdf = it }) {
                     PdfViewer(
                         pdfDocument = doc,
                         state = estado,
@@ -937,8 +964,22 @@ val comentario = f == Ferramenta.Comentario
                         // Barra de rolagem: a bolinha vermelha. O número que anda junto com ela fica fora da tela
                         // (o número da página é o fixo, embaixo no centro).
                         fastScrollConfig = androidx.pdf.compose.FastScrollConfiguration.withDrawableIdsAndDp(
-                            R.drawable.sem_indicador, R.drawable.thumb_rolagem, (-400).dp, 4.dp,
+                            R.drawable.sem_indicador,
+                            // Bolinha na cor de destaque (tom forte, por ser preenchida).
+                            when (destaque) {
+                                0 -> R.drawable.thumb_rolagem_auto
+                                1 -> R.drawable.thumb_rolagem_vermelho
+                                2 -> if (LocalEscuro.current) R.drawable.thumb_rolagem_azul_escuro else R.drawable.thumb_rolagem_azul
+                                3 -> R.drawable.thumb_rolagem_verde
+                                4 -> R.drawable.thumb_rolagem_roxo
+                                5 -> R.drawable.thumb_rolagem_turquesa
+                                6 -> R.drawable.thumb_rolagem_laranja
+                                else -> R.drawable.thumb_rolagem_rosa
+                            },
+                            (-400).dp, 4.dp,
                         ),
+                        // O menu é o nosso (Selecao.kt): esconde o do componente para não piscar antes.
+                        filterContextMenuComponents = { false },
                         onFirstContentLoad = {
                             if (zoomBase <= 0f && estado.zoom > 0f) zoomBase = estado.zoom
                             if (!restaurou) {
@@ -947,6 +988,19 @@ val comentario = f == Ferramenta.Comentario
                             }
                         },
                     )
+                    selTexto?.let { st ->
+                        doc?.let { d ->
+                            SelecaoTexto(
+                                sel = st,
+                                estado = estado,
+                                doc = d,
+                                cor = LocalAcento.current,
+                                onSel = { selTexto = it },
+                                onZonas = { zonasSel = it },
+                                onFechar = { selTexto = null },
+                            )
+                        }
+                    }
                     // Texto e comentário: o visualizador não os redesenha na hora, então vão por cima.
                     androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
                         // Lê o estado do visualizador para redesenhar ao rolar ou dar zoom.

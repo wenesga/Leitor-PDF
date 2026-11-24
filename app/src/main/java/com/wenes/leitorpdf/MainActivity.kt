@@ -84,6 +84,7 @@ private fun Raiz(vm: MainViewModel) {
                 onMarcador = { vm.alternarMarcador(atual, it) },
                 noturno = cfg?.noturno ?: false,
                 leitura = cfg?.leitura ?: false,
+                destaque = cfg?.destaque ?: 5,
                 onNoturno = { vm.definirNoturno(it) },
                 onLeitura = { vm.definirLeitura(it) },
                 onVoltar = { vm.fechar() },
