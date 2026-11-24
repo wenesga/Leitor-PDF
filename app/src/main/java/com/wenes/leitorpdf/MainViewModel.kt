@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -67,7 +68,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val dasPastas = varridos.map { v -> porUri[v.uri]?.copy(nome = v.nome, tamanho = v.tamanho, data = v.data) ?: v }
         val uris = dasPastas.map { it.uri }.toSet()
         (dasPastas + guardados.filter { it.uri !in uris }).filter { it.uri !in tirados }
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    }.flowOn(kotlinx.coroutines.Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     /** Arquivo aberto no leitor (uri), ou nulo na tela inicial. */
     val aberto = MutableStateFlow<String?>(null)
@@ -105,6 +106,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun favoritoOuLegivel(item: PdfItem): Boolean {
         if (item.favorito) return true
+        if (!ehLocal(getApplication(), Uri.parse(item.uri))) return true
         return try {
             getApplication<Application>().contentResolver.openFileDescriptor(Uri.parse(item.uri), "r")?.use { true } ?: false
         } catch (_: Exception) {

@@ -17,9 +17,41 @@ import java.security.MessageDigest
 object Miniaturas {
     private const val LARGURA = 420
     private val memoria = LruCache<String, Bitmap>(40)
+    // Poucas miniaturas ao mesmo tempo: pasta grande abre centenas de cartões de uma vez.
+    private val limite = java.util.concurrent.Semaphore(2)
+
+    private fun pastaDe(ctx: Context) = File(ctx.cacheDir, "miniaturas2").apply { mkdirs() }
+
+    private fun chaveDe(ctx: Context, uri: String): String {
+        val u = Uri.parse(uri)
+        return sha(uri + "|" + lerInfo(ctx, u).tamanho + "|" + lerModificado(ctx, u))
+    }
+
+    /** O PDF pediu senha ao gerar a miniatura (fica marcado para mostrar o cadeado). */
+    fun protegido(ctx: Context, uri: String): Boolean =
+        ehLocal(ctx, Uri.parse(uri)) && File(pastaDe(ctx), chaveDe(ctx, uri) + ".senha").exists()
 
     fun obter(ctx: Context, uri: String): Bitmap? {
         val u = Uri.parse(uri)
+        // Na nuvem (Drive) abrir o PDF baixa o arquivo inteiro: pede ao próprio provedor a imagem pequena
+        // que ele já tem pronta. Fica só na memória; sem ela, o cartão mostra o selo PDF.
+        if (!ehLocal(ctx, u)) {
+            memoria.get(uri)?.let { return it }
+            val img = try {
+                limite.acquire()
+                try {
+                    android.provider.DocumentsContract.getDocumentThumbnail(
+                        ctx.contentResolver, u, android.graphics.Point(LARGURA, LARGURA * 4 / 3), null,
+                    )
+                } finally {
+                    limite.release()
+                }
+            } catch (_: Exception) {
+                null
+            }
+            if (img != null) memoria.put(uri, img)
+            return img
+        }
         val tam = lerInfo(ctx, u).tamanho
         val mod = lerModificado(ctx, u)
         val chave = sha(uri + "|" + tam + "|" + mod)
@@ -29,7 +61,14 @@ object Miniaturas {
         if (arquivo.exists()) {
             BitmapFactory.decodeFile(arquivo.path)?.let { memoria.put(chave, it); return it }
         }
-        val bmp = renderizar(ctx, u) ?: return null
+        val bmp = try {
+            limite.acquire()
+            try { renderizar(ctx, u) } finally { limite.release() }
+        } catch (e: SecurityException) {
+            // PDF com senha: não há miniatura, e o cartão mostra um cadeado.
+            try { File(pasta, "$chave.senha").createNewFile() } catch (_: Exception) {}
+            null
+        } ?: return null
         try {
             arquivo.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
             // Remove miniaturas antigas do mesmo arquivo não é possível pela chave; limita o total.
@@ -53,6 +92,8 @@ object Miniaturas {
                 }
             }
         }
+    } catch (e: SecurityException) {
+        throw e
     } catch (e: Exception) {
         android.util.Log.e("LeitorPdf", "miniatura", e)
         null

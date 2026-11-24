@@ -12,8 +12,8 @@ android {
         // O androidx.pdf precisa do Android 13 ou mais novo.
         minSdk = 33
         targetSdk = 37
-        versionCode = 4
-        versionName = "1.2.0"
+        versionCode = 5
+        versionName = "1.3.0"
     }
 
     buildTypes {
@@ -56,4 +56,7 @@ dependencies {
     implementation(libs.androidx.pdf.compose)
     implementation(libs.androidx.pdf.core)
     implementation(libs.androidx.pdf.document.service)
+
+    // Grava texto e comentário de verdade (em vetor) no PDF salvo.
+    implementation("com.tom-roush:pdfbox-android:2.0.27.0")
 }

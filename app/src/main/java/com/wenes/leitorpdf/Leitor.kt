@@ -101,6 +101,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
@@ -163,8 +164,8 @@ private class Marca(
     /** Cor usada para desenhar a marcação por cima da página enquanto se edita. */
     val visual: Int,
     val anotacoes: List<PdfAnnotation>,
-    /** Só para texto e comentário: a imagem desenhada por cima da página. */
-    val imagem: Bitmap? = null,
+    /** Só para texto e comentário: fica só na tela e entra no PDF ao salvar. */
+    val caixa: Caixa? = null,
 )
 
 /** Marcador de ponta grossa (o ícone do Material para isso parece uma lanterna). */
@@ -286,6 +287,11 @@ fun Leitor(
     var dialogoInfo by remember { mutableStateOf(false) }
     var folhaMenu by remember { mutableStateOf(false) }
     var pontoTexto by remember { mutableStateOf<PdfPoint?>(null) }
+    var selCaixa by remember { mutableStateOf<Marca?>(null) }
+    var senha by remember { mutableStateOf<String?>(null) }
+    var pedirSenha by remember { mutableStateOf(false) }
+    var senhaErrada by remember { mutableStateOf(false) }
+    var editandoCaixa by remember { mutableStateOf<Marca?>(null) }
     var folhaVisual by remember { mutableStateOf(false) }
     var folhaMarcadores by remember { mutableStateOf(false) }
     var cheia by remember { mutableStateOf(false) }
@@ -337,7 +343,7 @@ fun Leitor(
     fun aviso(t: String) = Toast.makeText(ctx, t, Toast.LENGTH_SHORT).show()
 
     /** O visualizador não redesenha na hora uma anotação nova: as marcações feitas aparecem como destaques. */
-    fun marcasVisuais(): List<Highlight> = desfazer.filter { it.imagem == null }.flatMap { m ->
+    fun marcasVisuais(): List<Highlight> = desfazer.filter { it.caixa == null }.flatMap { m ->
         m.formas.map { r -> Highlight(PdfRect(m.pagina, r.left, r.top, r.right, r.bottom), m.visual) }
     }
 
@@ -456,9 +462,12 @@ fun Leitor(
         val editavel = doc as? EditablePdfDocument ?: return
         escopo.launch {
             try {
-                val rascunho = MutableEditsDraft()
-                ultima.ids.forEach { rascunho.remove(it, ultima.pagina) }
-                editavel.applyEdits(rascunho.toEditsDraft())
+                if (ultima.ids.isNotEmpty()) {
+                    val rascunho = MutableEditsDraft()
+                    ultima.ids.forEach { rascunho.remove(it, ultima.pagina) }
+                    editavel.applyEdits(rascunho.toEditsDraft())
+                }
+                if (selCaixa === ultima) selCaixa = null
                 desfazer.removeAt(desfazer.lastIndex)
                 refazer.add(ultima)
                 pintarMarcas()
@@ -475,11 +484,14 @@ fun Leitor(
         val editavel = doc as? EditablePdfDocument ?: return
         escopo.launch {
             try {
-                val rascunho = MutableEditsDraft()
-                marca.anotacoes.forEach { rascunho.insert(it) }
-                val ids = editavel.applyEdits(rascunho.toEditsDraft())
+                var ids = emptyList<String>()
+                if (marca.anotacoes.isNotEmpty()) {
+                    val rascunho = MutableEditsDraft()
+                    marca.anotacoes.forEach { rascunho.insert(it) }
+                    ids = editavel.applyEdits(rascunho.toEditsDraft())
+                }
                 refazer.removeAt(refazer.lastIndex)
-                desfazer.add(Marca(ids, marca.pagina, marca.formas, marca.visual, marca.anotacoes, marca.imagem))
+                desfazer.add(Marca(ids, marca.pagina, marca.formas, marca.visual, marca.anotacoes, marca.caixa))
                 pintarMarcas()
                 atualizarVisor()
             } catch (e: Exception) {
@@ -489,36 +501,48 @@ fun Leitor(
         }
     }
 
+    fun caixaDaMarca(c: Caixa): Marca {
+        val (w, h) = medirCaixa(c)
+        return Marca(emptyList(), c.pagina, listOf(RectF(c.x, c.y, c.x + w, c.y + h)), 0, emptyList(), c)
+    }
+
+    /** Texto e comentário ficam só na tela (podem ser movidos e redimensionados) e entram no PDF ao salvar. */
     fun adicionarTexto(f: Ferramenta, p: PdfPoint, texto: String) {
         val d = doc ?: return
-        val editavel = d as? EditablePdfDocument ?: return
+        val comentario = f == Ferramenta.Comentario
         escopo.launch {
             try {
-                val (imagem, largura, altura) = desenharTexto(texto, f == Ferramenta.Comentario, cor.toArgb())
                 val pagina = d.getPageInfo(p.pageNum)
+                val (largura, altura) = medirCaixa(Caixa(p.pageNum, 0f, 0f, texto, comentario, cor.toArgb()))
                 val esquerda = p.x.coerceIn(0f, max(0f, pagina.width - largura))
                 // O comentário é um balão: o rabinho aponta para o ponto tocado, então o balão fica acima dele.
-                val topoDesejado = if (f == Ferramenta.Comentario) p.y - altura else p.y
+                val topoDesejado = if (comentario) p.y - altura else p.y
                 val topo = topoDesejado.coerceIn(0f, max(0f, pagina.height - altura))
-                val caixa = RectF(esquerda, topo, esquerda + largura, topo + altura)
-val comentario = f == Ferramenta.Comentario
-                val objetos = objetosDeTexto(texto, comentario, cor.toArgb(), caixa.left, caixa.top)
-                val anotacoes = mutableListOf<PdfAnnotation>()
-                if (comentario) {
-                    // Fundo do balão: marcação de destaque na área do corpo (sem o rabinho).
-                    val corpo = RectF(caixa.left, caixa.top, caixa.right, caixa.bottom - 8f)
-                    anotacoes += HighlightAnnotation(p.pageNum, listOf(corpo), Color(cor.red, cor.green, cor.blue, 0.65f).toArgb())
-                }
-                anotacoes += StampAnnotation(p.pageNum, caixa, objetos)
-                val rascunho = MutableEditsDraft()
-                anotacoes.forEach { rascunho.insert(it) }
-                val ids = editavel.applyEdits(rascunho.toEditsDraft())
-                desfazer.add(Marca(ids, p.pageNum, listOf(caixa), 0, anotacoes, imagem))
+                val marca = caixaDaMarca(Caixa(p.pageNum, esquerda, topo, texto, comentario, cor.toArgb()))
+                desfazer.add(marca)
                 refazer.clear()
+                selCaixa = marca
             } catch (e: Exception) {
                 android.util.Log.e("LeitorPdf", "texto", e)
                 aviso("Não foi possível adicionar")
             }
+        }
+    }
+
+    /** Troca a caixa [antiga] por uma nova (mover, redimensionar, editar), mantendo a ordem do Desfazer. */
+    fun trocarCaixa(antiga: Marca, nova: Caixa): Marca? {
+        val i = desfazer.indexOf(antiga)
+        if (i < 0) return null
+        val marca = caixaDaMarca(nova)
+        desfazer[i] = marca
+        if (selCaixa === antiga) selCaixa = marca
+        return marca
+    }
+
+    /** Caixa de texto sob o ponto (a de cima primeiro). */
+    fun caixaEm(p: PdfPoint): Marca? = desfazer.lastOrNull { m ->
+        m.caixa != null && m.pagina == p.pageNum && m.formas.first().let { r ->
+            p.x in (r.left - 6f)..(r.right + 6f) && p.y in (r.top - 6f)..(r.bottom + 6f)
         }
     }
 
@@ -530,7 +554,8 @@ val comentario = f == Ferramenta.Comentario
             try {
                 val rascunho = MutableEditsDraft()
                 desfazer.forEach { m -> m.ids.forEach { rascunho.remove(it, m.pagina) } }
-                editavel.applyEdits(rascunho.toEditsDraft())
+                if (desfazer.any { it.ids.isNotEmpty() }) editavel.applyEdits(rascunho.toEditsDraft())
+                selCaixa = null
                 desfazer.clear()
                 refazer.clear()
                 pintarMarcas()
@@ -551,12 +576,16 @@ val comentario = f == Ferramenta.Comentario
             }
         } ?: return
         val editavel = doc as? EditablePdfDocument ?: return
+        // Sai da lista na hora: ao arrastar a borracha, a mesma marca não pode ser apagada duas vezes.
+        if (selCaixa === alvo) selCaixa = null
+        desfazer.remove(alvo)
         escopo.launch {
             try {
-                val rascunho = MutableEditsDraft()
-                alvo.ids.forEach { rascunho.remove(it, alvo.pagina) }
-                editavel.applyEdits(rascunho.toEditsDraft())
-                desfazer.remove(alvo)
+                if (alvo.ids.isNotEmpty()) {
+                    val rascunho = MutableEditsDraft()
+                    alvo.ids.forEach { rascunho.remove(it, alvo.pagina) }
+                    editavel.applyEdits(rascunho.toEditsDraft())
+                }
                 pintarMarcas()
                 atualizarVisor()
             } catch (e: Exception) {
@@ -571,6 +600,7 @@ val comentario = f == Ferramenta.Comentario
         barra = false
         recolhida = false
         ferramenta = null
+        selCaixa = null
         desfazer.clear()
         refazer.clear()
         estado.setHighlights(emptyList())
@@ -587,17 +617,31 @@ val comentario = f == Ferramenta.Comentario
         if (destino == null || editavel == null) return@rememberLauncherForActivityResult
         escopo.launch {
             try {
+                // Textos e comentários só entram no PDF agora, escritos como texto de verdade (PdfBox).
+                val caixas = desfazer.mapNotNull { it.caixa }
                 withContext(Dispatchers.IO) {
-                    val pfd = ctx.contentResolver.openFileDescriptor(destino, "wt")
+                    val temp = java.io.File(ctx.cacheDir, "salvar.pdf")
+                    android.os.ParcelFileDescriptor.open(
+                        temp,
+                        android.os.ParcelFileDescriptor.MODE_READ_WRITE or android.os.ParcelFileDescriptor.MODE_CREATE or
+                            android.os.ParcelFileDescriptor.MODE_TRUNCATE,
+                    ).use { pfd ->
+                        val handle = editavel.createWriteHandle()
+                        handle.writeTo(pfd)
+                        handle.close()
+                    }
+                    val saida = ctx.contentResolver.openOutputStream(destino, "wt")
                         ?: throw IllegalStateException("sem acesso ao destino")
-                    val handle = editavel.createWriteHandle()
-                    pfd.use { handle.writeTo(it) }
-                    handle.close()
+                    saida.use { out ->
+                        if (caixas.isEmpty()) temp.inputStream().use { it.copyTo(out) } else gravarCaixas(ctx, temp, caixas, out, senha)
+                    }
+                    temp.delete()
                 }
                 aviso("Cópia salva")
                 barra = false
                 recolhida = false
                 ferramenta = null
+                selCaixa = null
                 desfazer.clear()
                 refazer.clear()
                 onSalvou(destino)
@@ -670,7 +714,7 @@ val comentario = f == Ferramenta.Comentario
     BackHandler(enabled = buscando) { fecharBusca() }
     BackHandler(enabled = barra && !buscando) { tentarSairDaBarra() }
 
-    LaunchedEffect(uri, recarga) {
+    LaunchedEffect(uri, recarga, senha) {
         if (!suportado) return@LaunchedEffect
         if (modificado <= 0) {
             modificado = withContext(Dispatchers.IO) { lerModificado(ctx, Uri.parse(uri)) }
@@ -688,12 +732,18 @@ val comentario = f == Ferramenta.Comentario
                 )
                 val pfd = ctx.contentResolver.openFileDescriptor(Uri.parse(uri), "r")
                     ?: throw java.io.IOException("sem acesso ao arquivo")
-                doc = pfd.use { SandboxedPdfLoader(ctx).openDocument(Uri.parse(uri), it, null, parametros) }
+                doc = pfd.use { SandboxedPdfLoader(ctx).openDocument(Uri.parse(uri), it, senha, parametros) }
+                erro = null
+                return@LaunchedEffect
+            } catch (e: androidx.pdf.PdfPasswordException) {
+                // Pede a senha numa janela; se já havia uma senha, ela estava errada.
+                senhaErrada = senha != null
+                pedirSenha = true
                 erro = null
                 return@LaunchedEffect
             } catch (e: SecurityException) {
-                android.util.Log.e("LeitorPdf", "sem permissão ou senha", e)
-                erro = "Não foi possível abrir: PDF protegido por senha ou sem permissão."
+                android.util.Log.e("LeitorPdf", "sem permissão", e)
+                erro = "Não foi possível abrir: sem permissão para abrir este PDF."
             } catch (e: java.io.FileNotFoundException) {
                 android.util.Log.e("LeitorPdf", "arquivo não encontrado", e)
                 erro = "Arquivo não encontrado. Ele pode ter sido apagado, movido ou perdido a permissão de acesso."
@@ -757,13 +807,19 @@ val comentario = f == Ferramenta.Comentario
             val normal = if (noturno) Color(0xFFE8E8EA) else normal
             val cinza = if (noturno) Color(0xFFB4B7BD) else cinza
             if (barra) {
+                // Sai da edição (se houver marcações não salvas, pergunta antes).
+                IconButton(onClick = { tentarSairDaBarra() }) {
+                    Icon(Icons.Rounded.Close, contentDescription = "Fechar", tint = normal)
+                }
                 Text(
                     "Salvar",
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = LocalAcento.current,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = Color.White,
                     modifier = Modifier
+                        .padding(start = 12.dp)
+                        .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(50))
                         .clickable { salvar() }
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                        .padding(horizontal = 18.dp, vertical = 3.dp),
                 )
                 Box(Modifier.weight(1f))
                 IconButton(enabled = desfazer.isNotEmpty(), onClick = { desfazerUltima() }) {
@@ -874,6 +930,53 @@ val comentario = f == Ferramenta.Comentario
                         val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                         down.consume()
                         val inicio = estado.visibleOffsetToPdfPoint(down.position)
+                        // Texto e comentário já colocados: arrastar move, a alça do canto muda o tamanho,
+                        // tocar na caixa selecionada edita o texto.
+                        if ((f == Ferramenta.Texto || f == Ferramenta.Comentario) && inicio != null) {
+                            val sel = selCaixa
+                            var alvo: Marca? = null
+                            var redim = false
+                            if (sel != null && sel.pagina == inicio.pageNum) {
+                                val r = sel.formas.first()
+                                val canto = estado.pdfPointToVisibleOffset(PdfPoint(sel.pagina, r.right, r.bottom))
+                                if (canto.isSpecified && (canto - down.position).getDistance() < 28.dp.toPx()) {
+                                    alvo = sel
+                                    redim = true
+                                }
+                            }
+                            if (alvo == null) alvo = caixaEm(inicio)
+                            if (alvo != null) {
+                                val orig = alvo.caixa!!
+                                val larg0 = alvo.formas.first().width()
+                                var atualM: Marca = alvo
+                                var mexeu = false
+                                selCaixa = alvo
+                                while (true) {
+                                    val ev = awaitPointerEvent(PointerEventPass.Initial)
+                                    val c = ev.changes.firstOrNull { it.id == down.id } ?: break
+                                    c.consume()
+                                    if (!mexeu && (c.position - down.position).getDistance() > viewConfiguration.touchSlop) mexeu = true
+                                    if (mexeu) {
+                                        val pos = estado.visibleOffsetToPdfPoint(c.position)
+                                        if (pos != null && pos.pageNum == orig.pagina) {
+                                            val nova = if (redim) {
+                                                val e = (orig.escala * (pos.x - orig.x) / larg0).coerceIn(0.4f, 6f)
+                                                Caixa(orig.pagina, orig.x, orig.y, orig.texto, orig.comentario, orig.cor, e)
+                                            } else {
+                                                Caixa(
+                                                    orig.pagina, orig.x + (pos.x - inicio.x), orig.y + (pos.y - inicio.y),
+                                                    orig.texto, orig.comentario, orig.cor, orig.escala,
+                                                )
+                                            }
+                                            trocarCaixa(atualM, nova)?.let { atualM = it }
+                                        }
+                                    }
+                                    if (!c.pressed) break
+                                }
+                                if (!mexeu && !redim && sel === alvo) editandoCaixa = atualM
+                                return@awaitEachGesture
+                            }
+                        }
                         var fim = inicio
                         // 0 aguardando, 1 marcando, 2 pinça (dois dedos)
                         var modo = 0
@@ -910,13 +1013,19 @@ val comentario = f == Ferramenta.Comentario
                             if (modo == 0 && (c.position - down.position).getDistance() > viewConfiguration.touchSlop) modo = 1
                             estado.visibleOffsetToPdfPoint(c.position)?.let { fim = it }
                             if (modo == 1 && !porToque && inicio != null) previa(f, inicio, fim ?: inicio)
+                            if (modo == 1 && f == Ferramenta.Apagar) {
+                                inicio?.let { apagarEm(it) }
+                                estado.visibleOffsetToPdfPoint(c.position)?.let { apagarEm(it) }
+                            }
                             if (!c.pressed) break
                         }
                         if (modo == 2 || inicio == null) return@awaitEachGesture
                         if (!porToque) {
                             if (modo == 1) aplicar(f, inicio, fim ?: inicio)
                         } else if (modo == 0) {
-                            if (f == Ferramenta.Apagar) apagarEm(inicio) else pontoTexto = inicio
+                            if (f == Ferramenta.Apagar) apagarEm(inicio)
+                            else if (selCaixa != null) selCaixa = null
+                            else pontoTexto = inicio
                         }
                     }
                 }
@@ -1002,25 +1111,29 @@ val comentario = f == Ferramenta.Comentario
                         }
                     }
                     // Texto e comentário: o visualizador não os redesenha na hora, então vão por cima.
+                    val acentoCaixa = MaterialTheme.colorScheme.primary
                     androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
                         // Lê o estado do visualizador para redesenhar ao rolar ou dar zoom.
                         @Suppress("UNUSED_VARIABLE") val acompanha =
                             estado.zoom + estado.firstVisiblePage + estado.firstVisiblePageOffset.x + estado.firstVisiblePageOffset.y + estado.visiblePagesCount
                         desfazer.forEach { m ->
-                            val imagem = m.imagem ?: return@forEach
+                            val c = m.caixa ?: return@forEach
                             val r = m.formas.first()
                             try {
                                 val a = estado.pdfPointToVisibleOffset(PdfPoint(m.pagina, r.left, r.top))
                                 val b = estado.pdfPointToVisibleOffset(PdfPoint(m.pagina, r.right, r.bottom))
-                                if (a.isSpecified && b.isSpecified) {
-                                    drawImage(
-                                        imagem.asImageBitmap(),
-                                        dstOffset = IntOffset(a.x.roundToInt(), a.y.roundToInt()),
-                                        dstSize = IntSize(
-                                            (b.x - a.x).roundToInt().coerceAtLeast(1),
-                                            (b.y - a.y).roundToInt().coerceAtLeast(1),
-                                        ),
-                                    )
+                                if (a.isSpecified && b.isSpecified && r.width() > 0f) {
+                                    // Desenhado em vetor a cada quadro: fica nítido em qualquer zoom.
+                                    desenharCaixa(drawContext.canvas.nativeCanvas, c, a.x, a.y, (b.x - a.x) / r.width())
+                                    if (m === selCaixa) {
+                                        drawRect(
+                                            acentoCaixa, topLeft = a,
+                                            size = androidx.compose.ui.geometry.Size(b.x - a.x, b.y - a.y),
+                                            style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()),
+                                        )
+                                        drawCircle(Color.White, 11.dp.toPx(), center = b)
+                                        drawCircle(acentoCaixa, 8.dp.toPx(), center = b)
+                                    }
                                 }
                             } catch (_: Exception) {
                             }
@@ -1033,17 +1146,17 @@ val comentario = f == Ferramenta.Comentario
         // Número da página: fixo, embaixo no centro
         if ((!barra || recolhida) && !buscando && doc != null) {
             Row(
-                Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 24.dp)
-                    .shadow(4.dp, RoundedCornerShape(50))
+                Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 20.dp)
+                    .shadow(6.dp, RoundedCornerShape(50))
                     .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(50))
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                    .height(40.dp).padding(horizontal = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(Icons.Rounded.MenuBook, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+                Icon(Icons.Rounded.MenuBook, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
                 Text(
                     "${estado.firstVisiblePage + 1} / ${doc?.pageCount ?: 0}",
                     color = Color.White,
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleSmall,
                     modifier = Modifier.padding(start = 8.dp),
                 )
             }
@@ -1052,7 +1165,7 @@ val comentario = f == Ferramenta.Comentario
         // Lápis: bolinha vermelha flutuante no canto de baixo
         if ((!barra || recolhida) && !buscando && !cheia && doc != null) {
             Box(
-                Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(20.dp).size(60.dp)
+                Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(20.dp).size(40.dp)
                     .shadow(6.dp, CircleShape)
                     .background(MaterialTheme.colorScheme.primary, CircleShape)
                     .clickable {
@@ -1065,7 +1178,7 @@ val comentario = f == Ferramenta.Comentario
                         }
                     },
                 contentAlignment = Alignment.Center,
-            ) { Icon(Icons.Rounded.Edit, contentDescription = "Lápis", tint = Color.White, modifier = Modifier.size(28.dp)) }
+            ) { Icon(Icons.Rounded.Edit, contentDescription = "Lápis", tint = Color.White, modifier = Modifier.size(20.dp)) }
         }
 
         if (cheia) {
@@ -1313,6 +1426,60 @@ val comentario = f == Ferramenta.Comentario
             },
             confirmButton = { TextButton(onClick = { renomear() }) { Text("Renomear", color = LocalAcento.current) } },
             dismissButton = { TextButton(onClick = { dialogoRenomear = false }) { Text("Cancelar", color = LocalAcento.current) } },
+        )
+    }
+
+    if (pedirSenha) {
+        var texto by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { pedirSenha = false; erro = "PDF protegido por senha." },
+            title = { Text("Senha") },
+            text = {
+                OutlinedTextField(
+                    value = texto,
+                    onValueChange = { texto = it },
+                    singleLine = true,
+                    isError = senhaErrada,
+                    supportingText = { if (senhaErrada) Text("Senha incorreta") },
+                    visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Password, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { if (texto.isNotEmpty()) { pedirSenha = false; senha = texto } }),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { if (texto.isNotEmpty()) { pedirSenha = false; senha = texto } }) {
+                    Text("Abrir", color = LocalAcento.current)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pedirSenha = false; erro = "PDF protegido por senha." }) {
+                    Text("Cancelar", color = LocalAcento.current)
+                }
+            },
+        )
+    }
+
+    editandoCaixa?.let { marca ->
+        val c = marca.caixa ?: return@let
+        var texto by remember(marca) { mutableStateOf(c.texto) }
+        AlertDialog(
+            onDismissRequest = { editandoCaixa = null },
+            text = {
+                OutlinedTextField(
+                    value = texto,
+                    onValueChange = { texto = it },
+                    minLines = 2,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    editandoCaixa = null
+                    if (texto.isNotBlank()) trocarCaixa(marca, Caixa(c.pagina, c.x, c.y, texto.trim(), c.comentario, c.cor, c.escala))
+                }) { Text("Alterar", color = LocalAcento.current) }
+            },
+            dismissButton = { TextButton(onClick = { editandoCaixa = null }) { Text("Cancelar", color = LocalAcento.current) } },
         )
     }
 

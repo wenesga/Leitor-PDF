@@ -4,7 +4,6 @@ import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
-import androidx.pdf.annotation.content.getPathInputsFromPath
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -237,100 +236,168 @@ fun salvarEmDownload(ctx: Context, uri: Uri, nome: String): Boolean = try {
 /** Altura do rabinho do balão de comentário, em pontos do PDF. */
 private const val RABINHO = 8f
 
-/**
- * Desenha um texto, ou um comentário (balão com rabinho), numa imagem transparente usada só para mostrar
- * na tela enquanto se edita. Devolve a imagem e o tamanho em pontos do PDF (3 pixels por ponto).
- */
-fun desenharTexto(texto: String, comentario: Boolean, cor: Int): Triple<android.graphics.Bitmap, Float, Float> {
-    val escala = 3f
+/** Texto ou comentário colocado na página. Fica só na tela até salvar; [escala] muda o tamanho. */
+class Caixa(
+    val pagina: Int,
+    val x: Float,
+    val y: Float,
+    val texto: String,
+    val comentario: Boolean,
+    val cor: Int,
+    val escala: Float = 1f,
+)
+
+// O texto é medido e desenhado 10 vezes maior e reduzido depois: as letras ficam nítidas em qualquer zoom.
+private const val K = 10f
+
+private fun layoutDaCaixa(c: Caixa): Pair<android.text.StaticLayout, android.text.TextPaint> {
     val pincel = android.text.TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-        textSize = 12f * escala
-        color = if (comentario) 0xFF1A1A1A.toInt() else cor
+        textSize = 12f * K * c.escala
+        color = if (c.comentario) 0xFF1A1A1A.toInt() else c.cor
     }
-    val margem = if (comentario) 6f * escala else 0f
-    val rabo = if (comentario) RABINHO * escala else 0f
-    val layout = android.text.StaticLayout.Builder.obtain(texto, 0, texto.length, pincel, (220f * escala).toInt()).build()
+    val layout = android.text.StaticLayout.Builder.obtain(
+        c.texto, 0, c.texto.length, pincel, (220f * K * c.escala).toInt(),
+    ).build()
+    return layout to pincel
+}
+
+private fun larguraDoTexto(l: android.text.StaticLayout): Float {
     var largura = 0f
-    for (i in 0 until layout.lineCount) largura = maxOf(largura, layout.getLineWidth(i))
-    val w = kotlin.math.ceil(largura + 2 * margem).toInt().coerceAtLeast(1)
-    val corpo = (layout.height + 2 * margem).toInt().coerceAtLeast(1)
-    val imagem = android.graphics.Bitmap.createBitmap(w, corpo + rabo.toInt(), android.graphics.Bitmap.Config.ARGB_8888)
-    val tela = android.graphics.Canvas(imagem)
-    if (comentario) {
+    for (i in 0 until l.lineCount) largura = maxOf(largura, l.getLineWidth(i))
+    return largura
+}
+
+/** Largura e altura da caixa, em pontos do PDF (o balão inclui o rabinho). */
+fun medirCaixa(c: Caixa): Pair<Float, Float> {
+    val (layout, _) = layoutDaCaixa(c)
+    val margem = if (c.comentario) 6f * K * c.escala else 0f
+    val rabo = if (c.comentario) RABINHO * K * c.escala else 0f
+    val w = kotlin.math.ceil(larguraDoTexto(layout) + 2 * margem)
+    return (w / K).coerceAtLeast(1f) to ((layout.height + 2 * margem + rabo) / K)
+}
+
+/** Desenha a caixa na tela com o canto de cima à esquerda em ([esq], [topo]); [pxPorPonto] é o zoom atual. */
+fun desenharCaixa(tela: android.graphics.Canvas, c: Caixa, esq: Float, topo: Float, pxPorPonto: Float) {
+    val (layout, _) = layoutDaCaixa(c)
+    val e = c.escala
+    val margem = if (c.comentario) 6f * K * e else 0f
+    val rabo = if (c.comentario) RABINHO * K * e else 0f
+    val w = kotlin.math.ceil(larguraDoTexto(layout) + 2 * margem)
+    val corpo = layout.height + 2 * margem
+    tela.save()
+    tela.translate(esq, topo)
+    tela.scale(pxPorPonto / K, pxPorPonto / K)
+    if (c.comentario) {
         val enchimento = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-            this.color = (cor and 0x00FFFFFF) or (0xA6 shl 24)
+            color = (c.cor and 0x00FFFFFF) or (0xA6 shl 24)
         }
-        val forma = android.graphics.Path().apply {
-            addRoundRect(0f, 0f, w.toFloat(), corpo.toFloat(), 4f * escala, 4f * escala, android.graphics.Path.Direction.CW)
-        }
+        tela.drawRoundRect(0f, 0f, w, corpo, 4f * K * e, 4f * K * e, enchimento)
         val rabinho = android.graphics.Path().apply {
-            moveTo(8f * escala, corpo.toFloat())
-            lineTo(5f * escala, corpo + rabo)
-            lineTo(16f * escala, corpo.toFloat())
+            moveTo(8f * K * e, corpo)
+            lineTo(5f * K * e, corpo + rabo)
+            lineTo(16f * K * e, corpo)
             close()
         }
-        tela.drawPath(forma, enchimento)
         tela.drawPath(rabinho, enchimento)
     }
     tela.translate(margem, margem)
     layout.draw(tela)
-    return Triple(imagem, w / escala, (corpo + rabo) / escala)
+    tela.restore()
 }
 
-/**
- * Texto ou comentário como traços do PDF (o componente só aceita caminhos nos carimbos, não imagens).
- * As letras viram contornos com um traço da espessura de uma haste, o que as deixa cheias.
- * O comentário é um balão: fundo preenchido com linhas finas, borda e um rabinho embaixo.
- */
-@androidx.pdf.ExperimentalPdfApi
-fun objetosDeTexto(
-    texto: String,
-    comentario: Boolean,
-    cor: Int,
-    esquerda: Float,
-    topo: Float,
-): List<androidx.pdf.annotation.content.PdfObject> {
-    // O contorno é calculado 10 vezes maior e reduzido depois: o conversor de caminhos usa uma tolerância fixa,
-    // então assim as curvas das letras ficam bem mais suaves e o espaçamento sai certo.
-    val k = 10f
-    val pincel = android.text.TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { textSize = 12f * k }
-    val margem = if (comentario) 6f else 0f
-    val layout = android.text.StaticLayout.Builder.obtain(texto, 0, texto.length, pincel, (220f * k).toInt()).build()
-    var largura = 0f
-    for (i in 0 until layout.lineCount) largura = maxOf(largura, layout.getLineWidth(i))
-    val larguraTotal = kotlin.math.ceil(largura / k + 2 * margem)
-    val alturaCorpo = layout.height / k + 2 * margem
 
-    val objetos = mutableListOf<androidx.pdf.annotation.content.PdfObject>()
-    if (comentario) {
-        // Rabinho do balão: um triângulo cheio, do mesmo amarelo do fundo. Contornos fechados são preenchidos
-        // com a cor do traço, então não há borda. O fundo é uma marcação de destaque feita fora daqui.
-        val baixo = topo + alturaCorpo
-        val rabo = android.graphics.Path().apply {
-            moveTo(esquerda + 8f, baixo - 0.5f)
-            lineTo(esquerda + 5f, baixo + RABINHO)
-            lineTo(esquerda + 16f, baixo - 0.5f)
-            close()
+/**
+ * Grava as caixas no PDF como texto de verdade (a PdfBox escreve na página, em vetor): nítido em qualquer zoom.
+ * [entrada] é o PDF já salvo pelo editor (com marca-texto, sublinhado e riscado); o resultado vai para [saida].
+ */
+fun gravarCaixas(ctx: Context, entrada: java.io.File, caixas: List<Caixa>, saida: java.io.OutputStream, senha: String? = null) {
+    com.tom_roush.pdfbox.android.PDFBoxResourceLoader.init(ctx)
+    com.tom_roush.pdfbox.pdmodel.PDDocument.load(entrada, senha ?: "").use { doc ->
+        val fonte = com.tom_roush.pdfbox.pdmodel.font.PDType1Font.HELVETICA
+        caixas.groupBy { it.pagina }.forEach { (n, lista) ->
+            val pagina = doc.getPage(n)
+            val area = pagina.cropBox
+            // Os pontos da caixa contam do canto de cima à esquerda; o PDF conta de baixo.
+            fun px(x: Float) = area.lowerLeftX + x
+            fun py(y: Float) = area.upperRightY - y
+            com.tom_roush.pdfbox.pdmodel.PDPageContentStream(
+                doc, pagina, com.tom_roush.pdfbox.pdmodel.PDPageContentStream.AppendMode.APPEND, true, true,
+            ).use { cs ->
+                lista.forEach { c ->
+                    val e = c.escala
+                    val (layout, _) = layoutDaCaixa(c)
+                    val margem = if (c.comentario) 6f * e else 0f
+                    if (c.comentario) {
+                        val w = medirCaixa(c).first
+                        val corpo = layout.height / K + 2 * margem
+                        val gs = com.tom_roush.pdfbox.pdmodel.graphics.state.PDExtendedGraphicsState()
+                        gs.nonStrokingAlphaConstant = 0.65f
+                        cs.saveGraphicsState()
+                        cs.setGraphicsStateParameters(gs)
+                        cs.setNonStrokingColor((c.cor shr 16) and 0xFF, (c.cor shr 8) and 0xFF, c.cor and 0xFF)
+                        val r = 4f * e
+                        val x0 = px(c.x)
+                        val x1 = px(c.x + w)
+                        val yTopo = py(c.y)
+                        val yBase = py(c.y + corpo)
+                        cs.moveTo(x0 + r, yBase)
+                        cs.lineTo(x1 - r, yBase)
+                        cs.curveTo(x1, yBase, x1, yBase, x1, yBase + r)
+                        cs.lineTo(x1, yTopo - r)
+                        cs.curveTo(x1, yTopo, x1, yTopo, x1 - r, yTopo)
+                        cs.lineTo(x0 + r, yTopo)
+                        cs.curveTo(x0, yTopo, x0, yTopo, x0, yTopo - r)
+                        cs.lineTo(x0, yBase + r)
+                        cs.curveTo(x0, yBase, x0, yBase, x0 + r, yBase)
+                        cs.fill()
+                        cs.moveTo(px(c.x + 8f * e), yBase + 0.5f)
+                        cs.lineTo(px(c.x + 5f * e), py(c.y + corpo + RABINHO * e))
+                        cs.lineTo(px(c.x + 16f * e), yBase + 0.5f)
+                        cs.closePath()
+                        cs.fill()
+                        cs.restoreGraphicsState()
+                    }
+                    val corTexto = if (c.comentario) 0x1A1A1A else c.cor
+                    cs.setNonStrokingColor((corTexto shr 16) and 0xFF, (corTexto shr 8) and 0xFF, corTexto and 0xFF)
+                    for (i in 0 until layout.lineCount) {
+                        val linha = c.texto.substring(layout.getLineStart(i), layout.getLineEnd(i)).trimEnd('\n', '\r')
+                        if (linha.isBlank()) continue
+                        // A fonte padrão do PDF só tem letras do alfabeto latino: o resto vira "?".
+                        val seguro = buildString {
+                            linha.forEach { ch ->
+                                try { fonte.encode(ch.toString()); append(ch) } catch (_: Exception) { append('?') }
+                            }
+                        }
+                        cs.beginText()
+                        cs.setFont(fonte, 12f * e)
+                        cs.newLineAtOffset(px(c.x + margem), py(c.y + margem + layout.getLineBaseline(i) / K))
+                        cs.showText(seguro)
+                        cs.endText()
+                    }
+                }
+            }
         }
-        objetos += androidx.pdf.annotation.content.PathPdfObject(
-            brushColor = (cor and 0x00FFFFFF) or (0xA6 shl 24), brushWidth = 0.2f, inputs = rabo.getPathInputsFromPath(),
+        // PDF aberto com senha: regrava protegido com a mesma senha.
+        if (senha != null) {
+            val politica = com.tom_roush.pdfbox.pdmodel.encryption.StandardProtectionPolicy(
+                senha, senha, com.tom_roush.pdfbox.pdmodel.encryption.AccessPermission(),
+            )
+            politica.encryptionKeyLength = 128
+            politica.isPreferAES = true
+            doc.protect(politica)
+        }
+        doc.save(saida)
+    }
+}
+
+/** Arquivo guardado no aparelho (a nuvem, como o Drive, baixa o arquivo inteiro só para abrir). */
+fun ehLocal(ctx: Context, uri: Uri): Boolean {
+    val autoridade = uri.authority ?: return true
+    return autoridade.startsWith(ctx.packageName) ||
+        autoridade in setOf(
+            "com.android.externalstorage.documents",
+            "com.android.providers.downloads.documents",
+            "com.android.providers.media.documents",
+            "media",
         )
-    }
-    val caminho = android.graphics.Path()
-    for (i in 0 until layout.lineCount) {
-        pincel.getTextPath(
-            texto, layout.getLineStart(i), layout.getLineEnd(i), 0f, layout.getLineBaseline(i).toFloat(), caminho,
-        )
-    }
-    val origemX = esquerda + margem
-    val origemY = topo + margem
-    val contorno = caminho.getPathInputsFromPath().map {
-        androidx.pdf.annotation.content.PathPdfObject.PathInput(origemX + it.x / k, origemY + it.y / k, it.command)
-    }
-    objetos += androidx.pdf.annotation.content.PathPdfObject(
-        brushColor = if (comentario) 0xFF1A1A1A.toInt() else cor,
-        brushWidth = 0.9f,
-        inputs = contorno,
-    )
-    return objetos
 }

@@ -48,6 +48,7 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.FileOpen
 import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
@@ -391,21 +392,23 @@ private fun BotaoGrande(
 ) {
     Surface(
         onClick = onClick,
-        color = cor,
+        color = Color.Transparent,
         contentColor = Color.White,
         shape = RoundedCornerShape(12.dp),
-        modifier = modifier.height(64.dp),
+        modifier = modifier.height(54.dp),
     ) {
         Row(
-            Modifier.padding(horizontal = 16.dp),
+            Modifier.fillMaxSize()
+                .background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(cor, androidx.compose.ui.graphics.lerp(cor, Color.White, 0.16f))))
+                .padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
-                Modifier.size(34.dp).background(Color.White.copy(alpha = 0.22f), RoundedCornerShape(8.dp)),
+                Modifier.size(30.dp).background(Color.White.copy(alpha = 0.22f), RoundedCornerShape(8.dp)),
                 contentAlignment = Alignment.Center,
-            ) { Icon(icone, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp)) }
+            ) { Icon(icone, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp)) }
             Spacer(Modifier.width(12.dp))
-            Text(texto, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            Text(texto, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1)
         }
     }
 }
@@ -424,9 +427,16 @@ private fun CartaoPdf(
 ) {
     var menu by remember { mutableStateOf(false) }
     val ctx = LocalContext.current
-    val miniatura by produceState<android.graphics.Bitmap?>(null, item.uri, item.tamanho, item.data) {
-        value = withContext(Dispatchers.IO) { Miniaturas.obter(ctx, item.uri) }
+    // Miniatura e "pede senha" saem juntas: o registro de senha só existe depois de tentar gerar a miniatura.
+    val resultado by produceState<Pair<android.graphics.Bitmap?, Boolean>>(null to false, item.uri, item.tamanho, item.data) {
+        value = withContext(Dispatchers.IO) {
+            val b = Miniaturas.obter(ctx, item.uri)
+            b to (b == null && Miniaturas.protegido(ctx, item.uri))
+        }
     }
+    val miniatura = resultado.first
+    // PDF com senha não tem miniatura: o cartão mostra um cadeado no canto.
+    val protegido = resultado.second
     val claro = MaterialTheme.colorScheme.background.luminance() > 0.5f
     val forma = RoundedCornerShape(14.dp)
     Column(
@@ -463,6 +473,16 @@ private fun CartaoPdf(
                 Box(Modifier.background(Color(0xFFE53935), RoundedCornerShape(4.dp)).padding(horizontal = 8.dp, vertical = 3.dp)) {
                     Text("PDF", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 }
+            }
+            if (protegido && !selecionado) {
+                Icon(
+                    Icons.Rounded.Lock,
+                    contentDescription = "Protegido por senha",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.align(Alignment.TopStart).padding(6.dp)
+                        .background(MaterialTheme.colorScheme.surfaceContainer, androidx.compose.foundation.shape.CircleShape)
+                        .padding(5.dp).size(16.dp),
+                )
             }
             if (selecionado) {
                 Icon(
@@ -512,7 +532,7 @@ private fun CartaoPdf(
                 Icon(
                     if (item.favorito) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
                     contentDescription = "Favoritar",
-                    tint = if (item.favorito) (if (claro) Color(0xFF1F8F85) else Color(0xFF4DB6AC)) else if (MaterialTheme.colorScheme.background.luminance() > 0.5f) Color(0xFF4A4A4A) else MaterialTheme.colorScheme.onSurfaceVariant,
+                    tint = if (item.favorito) LocalAcento.current else if (MaterialTheme.colorScheme.background.luminance() > 0.5f) Color(0xFF4A4A4A) else MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(22.dp),
                 )
             }
