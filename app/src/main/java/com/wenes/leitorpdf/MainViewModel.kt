@@ -139,6 +139,23 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Vários arquivos escolhidos de uma vez: entram em Recentes, sem abrir nenhum. */
+    fun adicionarVarios(uris: List<Uri>) {
+        uris.forEach { guardarPermissao(it) }
+        viewModelScope.launch {
+            val infos = withContext(Dispatchers.IO) { uris.map { lerInfo(getApplication(), it) } }
+            val agora = System.currentTimeMillis()
+            alterarItens { lista ->
+                infos.foldIndexed(lista) { i, acc, info ->
+                    val atual = acc.firstOrNull { it.uri == info.uri }
+                    acc.com((atual ?: info).copy(nome = info.nome, tamanho = info.tamanho, abertoEm = agora - i))
+                }
+            }
+            val novos = infos.map { it.uri }.toSet()
+            ds.edit { p -> p[kOcultos] = p[kOcultos].paraTextos().filter { it !in novos }.paraJsonTexto() }
+        }
+    }
+
     /**
      * PDF vindo de outro app ("Abrir com"). Se o Android só deu permissão temporária, guarda uma cópia
      * no próprio app: sem isso, o favorito ou o recente deixa de abrir depois de um tempo.

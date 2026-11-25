@@ -100,6 +100,12 @@ class AbrirComEscrita : ActivityResultContracts.OpenDocument() {
         super.createIntent(context, input).addFlags(FLAGS_ACESSO)
 }
 
+/** Escolher vários arquivos pedindo também escrita. */
+class AbrirVariosComEscrita : ActivityResultContracts.OpenMultipleDocuments() {
+    override fun createIntent(context: android.content.Context, input: Array<String>): Intent =
+        super.createIntent(context, input).addFlags(FLAGS_ACESSO)
+}
+
 /** Escolher pasta pedindo também escrita. */
 class PastaComEscrita : ActivityResultContracts.OpenDocumentTree() {
     override fun createIntent(context: android.content.Context, input: Uri?): Intent =
@@ -128,8 +134,15 @@ fun Inicio(vm: MainViewModel, onAjustes: () -> Unit) {
     val emSelecao = selecionados.isNotEmpty()
     androidx.activity.compose.BackHandler(enabled = emSelecao) { selecionados = emptySet() }
 
-    val abrirArquivo = rememberLauncherForActivityResult(AbrirComEscrita()) { uri ->
-        uri?.let { vm.abrir(it, persistir = true) }
+    val abrirArquivo = rememberLauncherForActivityResult(AbrirVariosComEscrita()) { uris ->
+        when {
+            uris.isEmpty() -> {}
+            uris.size == 1 -> vm.abrir(uris[0], persistir = true)
+            else -> {
+                vm.adicionarVarios(uris)
+                vm.aba.value = 0
+            }
+        }
     }
     // Sem permissão de escrita no original: guarda uma cópia com o novo nome na pasta do app, em Documentos.
     fun copiarParaApp(alvo: PdfItem, nomeNovo: String) {

@@ -12,8 +12,8 @@ android {
         // O androidx.pdf precisa do Android 13 ou mais novo.
         minSdk = 33
         targetSdk = 37
-        versionCode = 8
-        versionName = "1.5.1"
+        versionCode = 9
+        versionName = "1.5.2"
     }
 
     buildTypes {
