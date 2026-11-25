@@ -46,6 +46,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.FileOpen
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Lock
@@ -130,6 +131,20 @@ fun Inicio(vm: MainViewModel, onAjustes: () -> Unit) {
     val abrirArquivo = rememberLauncherForActivityResult(AbrirComEscrita()) { uri ->
         uri?.let { vm.abrir(it, persistir = true) }
     }
+    // Sem permissão de escrita no original: guarda uma cópia com o novo nome na pasta do app, em Documentos.
+    fun copiarParaApp(alvo: PdfItem, nomeNovo: String) {
+        escopo.launch {
+            val novo = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                copiarParaPastaDoApp(ctx, Uri.parse(alvo.uri), nomeNovo)
+            }
+            if (novo != null) {
+                android.widget.Toast.makeText(ctx, "Salvo em Documentos/Leitor PDF", android.widget.Toast.LENGTH_SHORT).show()
+                vm.renomearItem(alvo.uri, novo, nomeNovo)
+            } else {
+                android.widget.Toast.makeText(ctx, "Não foi possível salvar", android.widget.Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
     val abrirPasta = rememberLauncherForActivityResult(PastaComEscrita()) { uri ->
         uri?.let {
             vm.adicionarPasta(it)
@@ -170,8 +185,8 @@ fun Inicio(vm: MainViewModel, onAjustes: () -> Unit) {
                         color = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.weight(1f),
                     )
-                    androidx.compose.material3.TextButton(onClick = { confirmarRemocao = true }) {
-                        Text("Remover", color = acento)
+                    IconButton(onClick = { confirmarRemocao = true }) {
+                        Icon(Icons.Rounded.Delete, contentDescription = "Remover", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 } else if (buscando) {
                     TextField(
@@ -350,15 +365,15 @@ fun Inicio(vm: MainViewModel, onAjustes: () -> Unit) {
             escopo.launch {
                 try {
                     val novo = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                        android.provider.DocumentsContract.renameDocument(ctx.contentResolver, Uri.parse(alvo.uri), "$limpo.pdf")
+                        renomearArquivo(ctx, Uri.parse(alvo.uri), "$limpo.pdf")
                     }
                     if (novo != null) {
                         vm.renomearItem(alvo.uri, novo, "$limpo.pdf")
                     } else {
-                        android.widget.Toast.makeText(ctx, "Não foi possível renomear", android.widget.Toast.LENGTH_SHORT).show()
+                        copiarParaApp(alvo, "$limpo.pdf")
                     }
                 } catch (e: Exception) {
-                    android.widget.Toast.makeText(ctx, "Sem permissão para renomear este arquivo", android.widget.Toast.LENGTH_SHORT).show()
+                    copiarParaApp(alvo, "$limpo.pdf")
                 }
             }
         }

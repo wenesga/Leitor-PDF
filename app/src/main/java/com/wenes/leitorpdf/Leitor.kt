@@ -655,6 +655,19 @@ fun Leitor(
         }
     }
 
+    // Sem permissão de escrita no original (WhatsApp, Drive etc.): guarda uma cópia na pasta do app, em Documentos.
+    fun copiarParaApp(nomeNovo: String, trocar: Boolean) {
+        escopo.launch {
+            val novo = withContext(Dispatchers.IO) { copiarParaPastaDoApp(ctx, Uri.parse(uri), nomeNovo) }
+            if (novo != null) {
+                aviso("Salvo em Documentos/Leitor PDF")
+                if (trocar) onRenomeado(novo, nomeNovo)
+            } else {
+                aviso("Não foi possível salvar")
+            }
+        }
+    }
+
     fun salvar() {
         val editavel = doc as? EditablePdfDocument ?: return
         if (desfazer.isEmpty()) {
@@ -1331,7 +1344,7 @@ fun Leitor(
                     Item(Icons.Rounded.Download, "Salvar em Download") {
                         escopo.launch {
                             val ok = withContext(Dispatchers.IO) { salvarEmDownload(ctx, Uri.parse(uri), nome) }
-                            aviso(if (ok) "Salvo em Download" else "Não foi possível salvar")
+                            if (ok) aviso("Salvo em Download") else copiarParaApp(nome, trocar = false)
                         }
                     }
                 }
@@ -1420,12 +1433,12 @@ fun Leitor(
             escopo.launch {
                 try {
                     val novo = withContext(Dispatchers.IO) {
-                        android.provider.DocumentsContract.renameDocument(ctx.contentResolver, Uri.parse(uri), "$limpo.pdf")
+                        renomearArquivo(ctx, Uri.parse(uri), "$limpo.pdf")
                     }
-                    if (novo != null) onRenomeado(novo, "$limpo.pdf") else aviso("Não foi possível renomear")
+                    if (novo != null) onRenomeado(novo, "$limpo.pdf") else copiarParaApp("$limpo.pdf", trocar = true)
                 } catch (e: Exception) {
                     android.util.Log.e("LeitorPdf", "renomear", e)
-                    aviso("Sem permissão para renomear este arquivo")
+                    copiarParaApp("$limpo.pdf", trocar = true)
                 }
             }
         }

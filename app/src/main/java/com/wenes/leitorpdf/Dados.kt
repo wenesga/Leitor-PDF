@@ -401,3 +401,48 @@ fun ehLocal(ctx: Context, uri: Uri): Boolean {
             "media",
         )
 }
+
+/** Copia um arquivo para outro endereço; serve quando não há permissão de escrita no original. */
+fun copiarArquivo(ctx: Context, origem: Uri, destino: Uri): Boolean = try {
+    val entrada = ctx.contentResolver.openInputStream(origem)
+    val saida = ctx.contentResolver.openOutputStream(destino, "wt")
+    if (entrada == null || saida == null) {
+        entrada?.close()
+        saida?.close()
+        false
+    } else {
+        entrada.use { i -> saida.use { o -> i.copyTo(o) } }
+        true
+    }
+} catch (e: Exception) {
+    android.util.Log.e("LeitorPdf", "copiar", e)
+    false
+}
+
+/** Copia para a pasta própria do app (Documentos/Leitor PDF). Não exige permissão e o app pode renomear depois. */
+fun copiarParaPastaDoApp(ctx: Context, origem: Uri, nome: String): Uri? = try {
+    val valores = android.content.ContentValues().apply {
+        put(android.provider.MediaStore.Files.FileColumns.DISPLAY_NAME, nome)
+        put(android.provider.MediaStore.Files.FileColumns.MIME_TYPE, "application/pdf")
+        put(android.provider.MediaStore.Files.FileColumns.RELATIVE_PATH, android.os.Environment.DIRECTORY_DOCUMENTS + "/Leitor PDF")
+    }
+    val destino = ctx.contentResolver.insert(android.provider.MediaStore.Files.getContentUri("external"), valores)
+    if (destino != null && copiarArquivo(ctx, origem, destino)) destino else {
+        destino?.let { ctx.contentResolver.delete(it, null, null) }
+        null
+    }
+} catch (e: Exception) {
+    android.util.Log.e("LeitorPdf", "copiar para pasta do app", e)
+    null
+}
+
+/** Renomeia pelo documento (SAF) ou, se for arquivo do próprio app em Documentos, pelo MediaStore. */
+fun renomearArquivo(ctx: Context, uri: Uri, novoNome: String): Uri? =
+    if (uri.authority == android.provider.MediaStore.AUTHORITY) {
+        val v = android.content.ContentValues().apply {
+            put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, novoNome)
+        }
+        if (ctx.contentResolver.update(uri, v, null, null) > 0) uri else null
+    } else {
+        android.provider.DocumentsContract.renameDocument(ctx.contentResolver, uri, novoNome)
+    }
