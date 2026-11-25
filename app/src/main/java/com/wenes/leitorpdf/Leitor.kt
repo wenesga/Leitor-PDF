@@ -42,6 +42,7 @@ import androidx.compose.material.icons.automirrored.rounded.Redo
 import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Slideshow
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.BookmarkAdd
 import androidx.compose.material.icons.rounded.BookmarkRemove
@@ -144,6 +145,7 @@ import androidx.pdf.compose.PdfViewerState
 import androidx.pdf.compose.rememberPdfViewerState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
@@ -288,6 +290,7 @@ fun Leitor(
     var folhaMenu by remember { mutableStateOf(false) }
     var pontoTexto by remember { mutableStateOf<PdfPoint?>(null) }
     var selCaixa by remember { mutableStateOf<Marca?>(null) }
+    var apresentando by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var senha by remember { mutableStateOf<String?>(null) }
     var pedirSenha by remember { mutableStateOf(false) }
     var senhaErrada by remember { mutableStateOf(false) }
@@ -1205,6 +1208,19 @@ fun Leitor(
                 modifier = Modifier.align(Alignment.BottomCenter),
             )
         }
+
+        // Modo slide: cobre a tela toda. Ao sair, o leitor volta na pÃ¡gina em que a apresentaÃ§Ã£o parou.
+        val docSlide = doc
+        if (apresentando && docSlide != null) {
+            Apresentacao(docSlide, estado.firstVisiblePage) { pagina ->
+                apresentando = false
+                cheia = false
+                escopo.launch {
+                    kotlinx.coroutines.delay(700)
+                    estado.scrollToPage(pagina)
+                }
+            }
+        }
     }
 
     if (folhaMenu) {
@@ -1301,6 +1317,7 @@ fun Leitor(
                 Item(Icons.Rounded.Bookmarks, "Marcadores") { folhaMarcadores = true }
                 androidx.compose.material3.HorizontalDivider(Modifier.padding(horizontal = 24.dp), color = MaterialTheme.colorScheme.outlineVariant)
                 Item(Icons.Rounded.Fullscreen, "Tela cheia") { cheia = true }
+                Item(Icons.Rounded.Slideshow, "Apresentar") { cheia = true; apresentando = true }
                 Item(Icons.Rounded.FitScreen, "Resetar zoom") { mudarZoom(1f) }
                 Item(Icons.Rounded.Visibility, "Visualização") { folhaVisual = true }
                 androidx.compose.material3.HorizontalDivider(Modifier.padding(horizontal = 24.dp), color = MaterialTheme.colorScheme.outlineVariant)
