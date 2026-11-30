@@ -354,7 +354,11 @@ fun Inicio(vm: MainViewModel, onAjustes: () -> Unit) {
             }
 
             // Abas
-            Segmentado(abas, pager.targetPage, Modifier.padding(horizontal = 20.dp, vertical = 14.dp)) { vm.aba.value = it }
+            // O indicador segue o dedo: posição contínua do pager (página + fração do arrasto).
+            Segmentado(
+                abas, pager.targetPage, Modifier.padding(horizontal = 20.dp, vertical = 14.dp),
+                posicao = { pager.currentPage + pager.currentPageOffsetFraction },
+            ) { vm.aba.value = it }
 
             androidx.compose.foundation.pager.HorizontalPager(
                 state = pager,

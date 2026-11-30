@@ -16,6 +16,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.animation.core.animate
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
@@ -52,22 +54,46 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 
-/** Seletor em faixa: fundo próprio, opção escolhida em `primary`. */
+/**
+ * Seletor em faixa: fundo próprio e um indicador `primary` que **desliza** até a opção escolhida.
+ * [posicao] (opcional) dá a posição contínua do indicador, em índices (1,5 = entre a 2ª e a 3ª opção):
+ * quem desliza as páginas passa a posição do pager, e o indicador acompanha o dedo.
+ * Sem [posicao], ele anda sozinho até [escolhida].
+ */
 @Composable
-fun Segmentado(opcoes: List<String>, escolhida: Int, modifier: Modifier = Modifier, aoEscolher: (Int) -> Unit) {
+fun Segmentado(
+    opcoes: List<String>,
+    escolhida: Int,
+    modifier: Modifier = Modifier,
+    posicao: (() -> Float)? = null,
+    aoEscolher: (Int) -> Unit,
+) {
+    val animada by androidx.compose.animation.core.animateFloatAsState(
+        escolhida.toFloat(), tween(320, easing = FastOutSlowInEasing), label = "faixa",
+    )
+    val ultimo = (opcoes.size - 1).coerceAtLeast(0).toFloat()
+    fun pos(): Float = (posicao?.invoke() ?: animada).coerceIn(0f, ultimo)
+    val destaque = MaterialTheme.colorScheme.primary
     Row(
         modifier.fillMaxWidth()
             .background(MaterialTheme.colorScheme.surfaceContainerLowest, RoundedCornerShape(12.dp))
-            .padding(6.dp),
+            .padding(6.dp)
+            .drawBehind {
+                // Um indicador só, na posição contínua: nada de pular de uma opção para a outra.
+                val largura = size.width / opcoes.size
+                drawRoundRect(
+                    destaque,
+                    topLeft = Offset(pos() * largura, 0f),
+                    size = androidx.compose.ui.geometry.Size(largura, size.height),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(8.dp.toPx()),
+                )
+            },
     ) {
         opcoes.forEachIndexed { i, nome ->
-            val ativa = i == escolhida
-            val fundo by animateColorAsState(
-                if (ativa) MaterialTheme.colorScheme.primary else androidx.compose.ui.graphics.Color.Transparent,
-                tween(320, easing = FastOutSlowInEasing), label = "faixa",
-            )
+            // O texto troca de cor conforme o indicador chega perto da opção.
+            val perto = (1f - kotlin.math.abs(pos() - i)).coerceIn(0f, 1f)
             Box(
-                Modifier.weight(1f).background(fundo, RoundedCornerShape(8.dp))
+                Modifier.weight(1f).clip(RoundedCornerShape(8.dp))
                     .clickable { aoEscolher(i) }.padding(vertical = 10.dp),
                 contentAlignment = Alignment.Center,
             ) {
@@ -75,7 +101,9 @@ fun Segmentado(opcoes: List<String>, escolhida: Int, modifier: Modifier = Modifi
                     nome,
                     style = MaterialTheme.typography.labelLarge,
                     maxLines = 1, softWrap = false, textAlign = TextAlign.Center,
-                    color = if (ativa) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = androidx.compose.ui.graphics.lerp(
+                        MaterialTheme.colorScheme.onSurfaceVariant, MaterialTheme.colorScheme.onPrimary, perto,
+                    ),
                 )
             }
         }
