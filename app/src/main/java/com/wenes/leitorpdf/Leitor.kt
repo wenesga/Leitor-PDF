@@ -900,34 +900,46 @@ fun Leitor(
                     Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Voltar", tint = normal)
                 }
                 Box(Modifier.weight(1f))
-                IconButton(onClick = { buscando = true }) {
+                IconButton(onClick = { buscando = true }, modifier = Modifier.size(40.dp)) {
                     Icon(Icons.Rounded.Search, contentDescription = "Buscar", tint = cinza)
+                }
+                IconButton(onClick = { folhaVisual = true }, modifier = Modifier.size(40.dp)) {
+                    Icon(Icons.Rounded.Visibility, contentDescription = "Visualização", tint = cinza)
+                }
+                IconButton(onClick = { cheia = true; apresentando = true }, modifier = Modifier.size(40.dp)) {
+                    Icon(Icons.Rounded.Slideshow, contentDescription = "Apresentar", tint = cinza)
                 }
                 // Zoom
                 Surface(
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(12.dp),
                     color = Color.Transparent,
                     border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    modifier = Modifier.padding(horizontal = 2.dp),
                 ) {
-                    Row(Modifier.height(40.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.height(36.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(
-                            Modifier.size(40.dp).clickable { mudarZoom(zoomRelativo - 0.25f) },
+                            Modifier.size(32.dp).clickable { mudarZoom(zoomRelativo - 0.25f) },
                             contentAlignment = Alignment.Center,
-                        ) { Icon(Icons.Rounded.ZoomOut, contentDescription = "Diminuir", tint = normal) }
+                        ) { Icon(Icons.Rounded.ZoomOut, contentDescription = "Diminuir", tint = normal, modifier = Modifier.size(20.dp)) }
                         Text(
                             "${(zoomRelativo * 100).roundToInt()}%",
                             color = normal,
-                            style = MaterialTheme.typography.titleSmall,
-                            modifier = Modifier.widthIn(min = 44.dp),
+                            style = MaterialTheme.typography.labelMedium,
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier.widthIn(min = 34.dp),
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                         )
                         Box(
-                            Modifier.size(40.dp).clickable { mudarZoom(zoomRelativo + 0.25f) },
+                            Modifier.size(32.dp).clickable { mudarZoom(zoomRelativo + 0.25f) },
                             contentAlignment = Alignment.Center,
-                        ) { Icon(Icons.Rounded.ZoomIn, contentDescription = "Aumentar", tint = normal) }
+                        ) { Icon(Icons.Rounded.ZoomIn, contentDescription = "Aumentar", tint = normal, modifier = Modifier.size(20.dp)) }
                     }
                 }
-                IconButton(onClick = { folhaMenu = true }) {
+                IconButton(onClick = { cheia = true }, modifier = Modifier.size(40.dp)) {
+                    Icon(Icons.Rounded.Fullscreen, contentDescription = "Tela cheia", tint = cinza)
+                }
+                IconButton(onClick = { folhaMenu = true }, modifier = Modifier.size(40.dp)) {
                     Icon(Icons.Rounded.MoreVert, contentDescription = "Menu", tint = cinza)
                 }
             }
@@ -1231,9 +1243,6 @@ fun Leitor(
                         )
                     }
                 }
-                Bolinha(Icons.Rounded.Fullscreen, "Tela cheia") { cheia = true }
-                Bolinha(Icons.Rounded.Slideshow, "Apresentar") { cheia = true; apresentando = true }
-                Bolinha(Icons.Rounded.Visibility, "Visualização") { folhaVisual = true }
                 Bolinha(Icons.Rounded.Edit, "Lápis", forte = true) {
                     if (editorOk) {
                         barra = true
