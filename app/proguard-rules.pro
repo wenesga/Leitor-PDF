@@ -9,3 +9,8 @@
 -keep class com.tom_roush.pdfbox.** { *; }
 -dontwarn com.tom_roush.pdfbox.**
 -dontwarn com.gemalto.jp2.**
+
+# Escanear documento (ML Kit / Play Services): usa reflexão e componentes.
+-keep class com.google.mlkit.** { *; }
+-keep class com.google.android.gms.internal.mlkit_vision_** { *; }
+-dontwarn com.google.mlkit.**

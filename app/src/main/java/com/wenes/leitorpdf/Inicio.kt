@@ -46,6 +46,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.DocumentScanner
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.FileOpen
@@ -159,6 +160,35 @@ fun Inicio(vm: MainViewModel, onAjustes: () -> Unit) {
                 android.widget.Toast.makeText(ctx, "Não foi possível salvar", android.widget.Toast.LENGTH_SHORT).show()
             }
         }
+    }
+    // Escanear: o ML Kit abre a câmera, corta e devolve um PDF; guardamos em Documentos/Leitor PDF e abrimos.
+    val escanear = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { r ->
+        if (r.resultCode == android.app.Activity.RESULT_OK) {
+            val pdf = com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult.fromActivityResultIntent(r.data)?.pdf?.uri
+            if (pdf != null) escopo.launch {
+                val nome = "Scan " + SimpleDateFormat("dd-MM HH'h'mm", Locale.US).format(Date()) + ".pdf"
+                val novo = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { copiarParaPastaDoApp(ctx, pdf, nome) }
+                if (novo != null) vm.abrir(novo, persistir = false)
+                else android.widget.Toast.makeText(ctx, "Não foi possível salvar", android.widget.Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+    fun iniciarScan() {
+        var a: android.content.Context = ctx
+        while (a is android.content.ContextWrapper && a !is android.app.Activity) a = a.baseContext
+        val atividade = a as? android.app.Activity ?: return
+        val opcoes = com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions.Builder()
+            .setGalleryImportAllowed(true)
+            .setPageLimit(30)
+            .setResultFormats(com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions.RESULT_FORMAT_PDF)
+            .setScannerMode(com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions.SCANNER_MODE_FULL)
+            .build()
+        com.google.mlkit.vision.documentscanner.GmsDocumentScanning.getClient(opcoes)
+            .getStartScanIntent(atividade)
+            .addOnSuccessListener { escanear.launch(androidx.activity.result.IntentSenderRequest.Builder(it).build()) }
+            .addOnFailureListener {
+                android.widget.Toast.makeText(ctx, "Escanear indisponível neste aparelho", android.widget.Toast.LENGTH_SHORT).show()
+            }
     }
     val abrirPasta = rememberLauncherForActivityResult(PastaComEscrita()) { uri ->
         uri?.let {
@@ -281,13 +311,16 @@ fun Inicio(vm: MainViewModel, onAjustes: () -> Unit) {
             // Botões grandes
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 20.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 BotaoGrande("Abrir", Icons.Rounded.FileOpen, MaterialTheme.colorScheme.primary, Modifier.weight(1f)) {
                     abrirArquivo.launch(arrayOf("application/pdf"))
                 }
                 BotaoGrande("Pasta", Icons.Rounded.FolderOpen, if (cfg?.destaque in listOf(1, 6)) Color(0xFF0E9F6E) else VermelhoPasta, Modifier.weight(1f)) {
                     abrirPasta.launch(null)
+                }
+                BotaoGrande("Escanear", Icons.Rounded.DocumentScanner, Color(0xFF44484F), Modifier.weight(1f)) {
+                    iniciarScan()
                 }
             }
 
@@ -410,18 +443,17 @@ private fun BotaoGrande(
         shape = RoundedCornerShape(8.dp),
         modifier = modifier.height(48.dp),
     ) {
+        // Três botões na linha: ícone ao lado do nome, com fonte um pouco menor para o nome caber inteiro.
         Row(
             Modifier.fillMaxSize()
                 .background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(cor, androidx.compose.ui.graphics.lerp(cor, Color.White, 0.16f))))
-                .padding(horizontal = 16.dp),
+                .padding(horizontal = 6.dp),
+            horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(
-                Modifier.size(30.dp).background(Color.White.copy(alpha = 0.22f), RoundedCornerShape(8.dp)),
-                contentAlignment = Alignment.Center,
-            ) { Icon(icone, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp)) }
-            Spacer(Modifier.width(12.dp))
-            Text(texto, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            Icon(icone, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(3.dp))
+            Text(texto, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
         }
     }
 }

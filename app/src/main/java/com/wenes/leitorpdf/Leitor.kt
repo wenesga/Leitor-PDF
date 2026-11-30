@@ -768,7 +768,7 @@ fun Leitor(
                 erro = "Não foi possível abrir: sem permissão para abrir este PDF."
             } catch (e: java.io.FileNotFoundException) {
                 android.util.Log.e("LeitorPdf", "arquivo não encontrado", e)
-                erro = "Arquivo não encontrado. Ele pode ter sido apagado, movido ou perdido a permissão de acesso."
+                erro = "Arquivo indisponível"
             } catch (e: Exception) {
                 android.util.Log.e("LeitorPdf", "falha ao abrir (tentativa $tentativa)", e)
                 erro = "Não foi possível abrir este PDF."
@@ -937,8 +937,29 @@ fun Leitor(
             !suportado -> Mensagem("Este aparelho não tem o componente de PDF do Android (extensão 13).", corpo)
             erro != null && doc == null -> Box(corpo, contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(erro!!, color = cinza, modifier = Modifier.padding(horizontal = 32.dp, vertical = 12.dp))
-                    TextButton(onClick = onRemover) { Text("Remover", color = LocalAcento.current) }
+                    Text(erro!!, color = cinza, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(horizontal = 32.dp, vertical = 12.dp))
+                    Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Surface(
+                            onClick = { erro = null; recarga++ },
+                            shape = RoundedCornerShape(8.dp),
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.height(48.dp),
+                        ) {
+                            Box(Modifier.padding(horizontal = 20.dp), contentAlignment = Alignment.Center) {
+                                Text("Tentar de novo", color = Color.White, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                            }
+                        }
+                        Surface(
+                            onClick = onRemover,
+                            shape = RoundedCornerShape(8.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                            modifier = Modifier.height(48.dp),
+                        ) {
+                            Box(Modifier.padding(horizontal = 20.dp), contentAlignment = Alignment.Center) {
+                                Text("Remover", color = MaterialTheme.colorScheme.error, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                            }
+                        }
+                    }
                 }
             }
             doc == null -> Mensagem("Abrindo…", corpo)

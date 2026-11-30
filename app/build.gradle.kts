@@ -59,4 +59,5 @@ dependencies {
 
     // Grava texto e comentário de verdade (em vetor) no PDF salvo.
     implementation("com.tom-roush:pdfbox-android:2.0.27.0")
+    implementation(libs.mlkit.document.scanner)
 }
