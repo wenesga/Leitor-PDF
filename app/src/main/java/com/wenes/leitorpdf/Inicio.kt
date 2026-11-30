@@ -16,6 +16,14 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import kotlin.math.max
+import kotlin.math.min
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -367,9 +375,62 @@ fun Inicio(vm: MainViewModel, onAjustes: () -> Unit) {
                 }
             } else {
                 val colunas = if (LocalConfiguration.current.screenWidthDp >= 600) 3 else 2
+                val gradeEstado = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
                 LazyVerticalGrid(
+                    state = gradeEstado,
                     columns = GridCells.Fixed(colunas),
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.fillMaxSize().pointerInput(filtrada) {
+                        // Segurar e arrastar marca em faixa; já em seleção, arrastar também marca (ou desmarca).
+                        awaitEachGesture {
+                            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                            fun indiceEm(p: Offset): Int? = gradeEstado.layoutInfo.visibleItemsInfo.firstOrNull {
+                                p.x >= it.offset.x && p.x < it.offset.x + it.size.width &&
+                                    p.y >= it.offset.y && p.y < it.offset.y + it.size.height
+                            }?.index
+                            val inicio = indiceEm(down.position) ?: return@awaitEachGesture
+                            var arrastando = false
+                            if (selecionados.isEmpty()) {
+                                val pressao = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+                                    while (true) {
+                                        val ev = awaitPointerEvent(PointerEventPass.Initial)
+                                        val c = ev.changes.firstOrNull { it.id == down.id } ?: return@withTimeoutOrNull false
+                                        if (!c.pressed || (c.position - down.position).getDistance() > viewConfiguration.touchSlop) {
+                                            return@withTimeoutOrNull false
+                                        }
+                                    }
+                                    @Suppress("UNREACHABLE_CODE")
+                                    true
+                                }
+                                if (pressao != null) return@awaitEachGesture
+                                arrastando = true
+                            }
+                            val base = selecionados
+                            val adicionar = filtrada[inicio].uri !in base
+                            if (arrastando) selecionados = base + filtrada[inicio].uri
+                            var ultimo = inicio
+                            val borda = 72.dp.toPx()
+                            while (true) {
+                                val ev = awaitPointerEvent(PointerEventPass.Initial)
+                                val c = ev.changes.firstOrNull { it.id == down.id } ?: break
+                                if (!c.pressed) {
+                                    if (arrastando) c.consume()
+                                    break
+                                }
+                                if (!arrastando && (c.position - down.position).getDistance() > viewConfiguration.touchSlop) arrastando = true
+                                if (!arrastando) continue
+                                c.consume()
+                                val idx = indiceEm(c.position) ?: ultimo
+                                ultimo = idx
+                                val faixa = filtrada.subList(min(inicio, idx), max(inicio, idx) + 1).map { it.uri }.toSet()
+                                selecionados = if (adicionar) base + faixa else base - faixa
+                                // Perto da borda, a tela rola sozinha.
+                                when {
+                                    c.position.y < borda -> gradeEstado.dispatchRawDelta(-24f)
+                                    c.position.y > size.height - borda -> gradeEstado.dispatchRawDelta(24f)
+                                }
+                            }
+                        }
+                    },
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),

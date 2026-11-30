@@ -1205,23 +1205,45 @@ fun Leitor(
             }
         }
 
-        // Lápis: bolinha vermelha flutuante no canto de baixo
+        // Ações rápidas e lápis: bolinhas flutuantes no canto de baixo
         if ((!barra || recolhida) && !buscando && !cheia && doc != null) {
-            Box(
-                Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(20.dp).size(40.dp)
-                    .shadow(6.dp, CircleShape)
-                    .background(MaterialTheme.colorScheme.primary, CircleShape)
-                    .clickable {
-                        if (editorOk) {
-                            barra = true
-                            recolhida = false
-                            ferramenta = Ferramenta.Marcar
-                        } else {
-                            aviso("Indisponível neste aparelho")
-                        }
-                    },
-                contentAlignment = Alignment.Center,
-            ) { Icon(Icons.Rounded.Edit, contentDescription = "Lápis", tint = Color.White, modifier = Modifier.size(20.dp)) }
+            Column(
+                Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                @Composable
+                fun Bolinha(icone: ImageVector, descricao: String, forte: Boolean = false, acao: () -> Unit) {
+                    Box(
+                        Modifier.size(40.dp)
+                            .shadow(6.dp, CircleShape)
+                            .background(
+                                if (forte) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
+                                CircleShape,
+                            )
+                            .clip(CircleShape)
+                            .clickable(onClick = acao),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            icone, contentDescription = descricao,
+                            tint = if (forte) Color.White else normal, modifier = Modifier.size(20.dp),
+                        )
+                    }
+                }
+                Bolinha(Icons.Rounded.Fullscreen, "Tela cheia") { cheia = true }
+                Bolinha(Icons.Rounded.Slideshow, "Apresentar") { cheia = true; apresentando = true }
+                Bolinha(Icons.Rounded.Visibility, "Visualização") { folhaVisual = true }
+                Bolinha(Icons.Rounded.Edit, "Lápis", forte = true) {
+                    if (editorOk) {
+                        barra = true
+                        recolhida = false
+                        ferramenta = Ferramenta.Marcar
+                    } else {
+                        aviso("Indisponível neste aparelho")
+                    }
+                }
+            }
         }
 
         if (cheia) {
