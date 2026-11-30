@@ -25,6 +25,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -37,6 +39,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Redo
 import androidx.compose.material.icons.automirrored.rounded.Undo
@@ -82,7 +85,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -102,6 +104,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.SolidColor
@@ -287,6 +290,7 @@ fun Leitor(
     var restaurou by remember { mutableStateOf(false) }
     var dialogoPagina by remember { mutableStateOf(false) }
     var dialogoInfo by remember { mutableStateOf(false) }
+    var dialogoSenha by remember { mutableStateOf(false) }
     var folhaMenu by remember { mutableStateOf(false) }
     var pontoTexto by remember { mutableStateOf<PdfPoint?>(null) }
     var selCaixa by remember { mutableStateOf<Marca?>(null) }
@@ -746,8 +750,10 @@ fun Leitor(
                         RenderParams.FLAG_RENDER_STAMP_ANNOTATIONS or
                         RenderParams.FLAG_RENDER_FREETEXT,
                 )
-                val pfd = ctx.contentResolver.openFileDescriptor(Uri.parse(uri), "r")
-                    ?: throw java.io.IOException("sem acesso ao arquivo")
+                // Fora da thread principal: arquivo na nuvem sem internet trava aqui e dava "não está respondendo".
+                val pfd = withContext(Dispatchers.IO) {
+                    ctx.contentResolver.openFileDescriptor(Uri.parse(uri), "r")
+                } ?: throw java.io.IOException("sem acesso ao arquivo")
                 doc = pfd.use { SandboxedPdfLoader(ctx).openDocument(Uri.parse(uri), it, senha, parametros) }
                 erro = null
                 return@LaunchedEffect
@@ -1098,8 +1104,7 @@ fun Leitor(
                                 3 -> R.drawable.thumb_rolagem_verde
                                 4 -> R.drawable.thumb_rolagem_roxo
                                 5 -> R.drawable.thumb_rolagem_turquesa
-                                6 -> R.drawable.thumb_rolagem_laranja
-                                else -> R.drawable.thumb_rolagem_rosa
+                                else -> R.drawable.thumb_rolagem_laranja
                             },
                             (-400).dp, 4.dp,
                         ),
@@ -1238,57 +1243,84 @@ fun Leitor(
 
     if (folhaMenu) {
         val acento = LocalAcento.current
-        ModalBottomSheet(
-            onDismissRequest = { folhaMenu = false },
-            sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ) {
-            Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(bottom = 24.dp)) {
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Box(
-                        Modifier.size(width = 44.dp, height = 52.dp)
-                            .background(MaterialTheme.colorScheme.surfaceContainerHighest, RoundedCornerShape(8.dp)),
-                        contentAlignment = Alignment.Center,
+        FolhaDeBaixo(fechar = { folhaMenu = false }) { sair ->
+            Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
+                val forma = RoundedCornerShape(16.dp)
+                @Composable
+                fun Cartao(conteudo: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+                    Column(
+                        Modifier.fillMaxWidth()
+                            .shadow(3.dp, forma)
+                            .clip(forma)
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                        content = conteudo,
+                    )
+                }
+                @Composable
+                fun Secao(titulo: String) {
+                    Text(titulo, style = MaterialTheme.typography.titleSmall, color = normal, modifier = Modifier.padding(top = 18.dp, bottom = 8.dp))
+                }
+                @Composable
+                fun Item(icone: ImageVector, texto: String, divisor: Boolean = true, seta: Boolean = false, acao: () -> Unit) {
+                    if (divisor) androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    Row(
+                        Modifier.fillMaxWidth().clickable { sair { acao() } }.padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Box(Modifier.background(Color(0xFFE53935), RoundedCornerShape(4.dp)).padding(horizontal = 5.dp, vertical = 2.dp)) {
-                            Text("PDF", color = Color.White, style = MaterialTheme.typography.labelSmall)
-                        }
-                    }
-                    Column(Modifier.padding(start = 16.dp)) {
-                        Text(
-                            nome, style = MaterialTheme.typography.titleMedium, color = normal, maxLines = 1,
-                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                        )
-                        Text(
-                            buildString {
-                                append("PDF")
-                                if (tamanho > 0) append(" · ").append(tamanhoLegivel(tamanho))
-                                append(" · ").append(doc?.pageCount ?: 0).append(" págs.")
-                            },
-                            style = MaterialTheme.typography.bodyMedium, color = cinza,
-                        )
+                        Icon(icone, contentDescription = null, tint = cinza)
+                        Text(texto, style = MaterialTheme.typography.bodyLarge, color = normal, modifier = Modifier.weight(1f).padding(start = 16.dp))
+                        if (seta) Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = cinza)
                     }
                 }
-                // Ações rápidas
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                ) {
-                    @Composable
-                    fun Rapida(icone: ImageVector, rotulo: String, acao: () -> Unit) {
-                        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                            Box(
-                                Modifier.size(56.dp)
-                                    .background(acento.copy(alpha = 0.14f), RoundedCornerShape(16.dp))
-                                    .clickable { folhaMenu = false; acao() },
-                                contentAlignment = Alignment.Center,
-                            ) { Icon(icone, contentDescription = rotulo, tint = acento) }
+
+                // Cabeçalho do arquivo
+                Cartao {
+                    Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            Modifier.size(width = 44.dp, height = 52.dp)
+                                .background(MaterialTheme.colorScheme.surfaceContainerHighest, RoundedCornerShape(8.dp)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Box(Modifier.background(Color(0xFFE53935), RoundedCornerShape(4.dp)).padding(horizontal = 5.dp, vertical = 2.dp)) {
+                                Text("PDF", color = Color.White, style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                        Column(Modifier.padding(start = 16.dp)) {
+                            Text(
+                                nome, style = MaterialTheme.typography.titleMedium, color = normal, maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                buildString {
+                                    append("PDF")
+                                    if (tamanho > 0) append(" · ").append(tamanhoLegivel(tamanho))
+                                    append(" · ").append(doc?.pageCount ?: 0).append(" págs.")
+                                },
+                                style = MaterialTheme.typography.bodyMedium, color = cinza,
+                            )
                         }
                     }
-                    Rapida(Icons.Rounded.Share, "Compartilhar") {
+                }
+
+                // Ações rápidas: ícone e nome, cada uma num botão de cantos de 8 dp
+                Row(Modifier.fillMaxWidth().padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    @Composable
+                    fun Rapida(icone: ImageVector, rotulo: String, acao: () -> Unit) {
+                        val f = RoundedCornerShape(8.dp)
+                        Column(
+                            Modifier.weight(1f)
+                                .shadow(3.dp, f)
+                                .clip(f)
+                                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                                .clickable { sair { acao() } }
+                                .padding(vertical = 12.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Icon(icone, contentDescription = null, tint = acento)
+                            Text(rotulo, style = MaterialTheme.typography.labelMedium, color = normal, maxLines = 1, modifier = Modifier.padding(top = 4.dp))
+                        }
+                    }
+                    Rapida(Icons.Rounded.Share, "Compart.") {
                         val envio = Intent(Intent.ACTION_SEND).apply {
                             type = "application/pdf"
                             putExtra(Intent.EXTRA_STREAM, Uri.parse(uri))
@@ -1297,7 +1329,7 @@ fun Leitor(
                         ctx.startActivity(Intent.createChooser(envio, null))
                     }
                     Rapida(Icons.Rounded.Print, "Imprimir") { imprimirPdf(ctx, Uri.parse(uri), nome) }
-                    Rapida(Icons.Rounded.OpenInNew, "Abrir") {
+                    Rapida(Icons.Rounded.OpenInNew, "Abrir com") {
                         val ver = Intent(Intent.ACTION_VIEW).apply {
                             setDataAndType(Uri.parse(uri), "application/pdf")
                             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -1308,56 +1340,56 @@ fun Leitor(
                             aviso("Nenhum app para abrir")
                         }
                     }
-                    Rapida(Icons.Rounded.Info, "Informações") { dialogoInfo = true }
+                    Rapida(Icons.Rounded.Info, "Propried.") { dialogoInfo = true }
                 }
-                androidx.compose.material3.HorizontalDivider(Modifier.padding(horizontal = 24.dp), color = MaterialTheme.colorScheme.outlineVariant)
-                @Composable
-                fun Item(icone: ImageVector, texto: String, acao: () -> Unit) {
-                    Row(
-                        Modifier.fillMaxWidth().clickable { folhaMenu = false; acao() }.padding(horizontal = 24.dp, vertical = 13.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(icone, contentDescription = null, tint = cinza)
-                        Text(texto, style = MaterialTheme.typography.bodyLarge, color = normal, modifier = Modifier.padding(start = 20.dp))
-                    }
-                }
+
                 val paginaAtual = estado.firstVisiblePage
                 val temMarcador = paginaAtual in marcadores
-                Item(
-                    if (temMarcador) Icons.Rounded.BookmarkRemove else Icons.Rounded.BookmarkAdd,
-                    if (temMarcador) "Remover marcador" else "Adicionar marcador",
-                ) { onMarcador(paginaAtual) }
-                Item(Icons.Rounded.Bookmarks, "Marcadores") { folhaMarcadores = true }
-                androidx.compose.material3.HorizontalDivider(Modifier.padding(horizontal = 24.dp), color = MaterialTheme.colorScheme.outlineVariant)
-                Item(Icons.Rounded.Fullscreen, "Tela cheia") { cheia = true }
-                Item(Icons.Rounded.Slideshow, "Apresentar") { cheia = true; apresentando = true }
-                Item(Icons.Rounded.FitScreen, "Resetar zoom") { mudarZoom(1f) }
-                Item(Icons.Rounded.Visibility, "Visualização") { folhaVisual = true }
-                androidx.compose.material3.HorizontalDivider(Modifier.padding(horizontal = 24.dp), color = MaterialTheme.colorScheme.outlineVariant)
-                Item(Icons.Rounded.Numbers, "Página") { dialogoPagina = true }
-                Item(
-                    if (favorito) Icons.Rounded.Star else Icons.Rounded.StarBorder,
-                    if (favorito) "Desfavoritar" else "Favoritar",
-                ) { onFavorito() }
-                androidx.compose.material3.HorizontalDivider(Modifier.padding(horizontal = 24.dp), color = MaterialTheme.colorScheme.outlineVariant)
-                if (descreverLocal(Uri.parse(uri)) != "Downloads") {
-                    Item(Icons.Rounded.Download, "Salvar em Download") {
-                        escopo.launch {
-                            val ok = withContext(Dispatchers.IO) { salvarEmDownload(ctx, Uri.parse(uri), nome) }
-                            if (ok) aviso("Salvo em Download") else copiarParaApp(nome, trocar = false)
+                Secao("Marcadores")
+                Cartao {
+                    Item(
+                        if (temMarcador) Icons.Rounded.BookmarkRemove else Icons.Rounded.BookmarkAdd,
+                        if (temMarcador) "Remover marcador" else "Adicionar marcador",
+                        divisor = false,
+                    ) { onMarcador(paginaAtual) }
+                    Item(Icons.Rounded.Bookmarks, "Marcadores", seta = true) { folhaMarcadores = true }
+                }
+
+                Secao("Leitura")
+                Cartao {
+                    Item(Icons.Rounded.Fullscreen, "Tela cheia", divisor = false) { cheia = true }
+                    Item(Icons.Rounded.Slideshow, "Apresentar") { cheia = true; apresentando = true }
+                    Item(Icons.Rounded.FitScreen, "Resetar zoom") { mudarZoom(1f) }
+                    Item(Icons.Rounded.Numbers, "Ir para a página") { dialogoPagina = true }
+                    Item(Icons.Rounded.Visibility, "Visualização", seta = true) { folhaVisual = true }
+                }
+
+                Secao("Arquivo")
+                Cartao {
+                    Item(
+                        if (favorito) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                        if (favorito) "Desfavoritar" else "Favoritar",
+                        divisor = false,
+                    ) { onFavorito() }
+                    if (descreverLocal(Uri.parse(uri)) != "Download") {
+                        Item(Icons.Rounded.Download, "Salvar em Download") {
+                            escopo.launch {
+                                val ok = withContext(Dispatchers.IO) { salvarEmDownload(ctx, Uri.parse(uri), nome) }
+                                if (ok) aviso("Salvo em Download") else copiarParaApp(nome, trocar = false)
+                            }
                         }
                     }
+                    Item(Icons.Rounded.DriveFileRenameOutline, "Renomear") { dialogoRenomear = true }
+                    Item(Icons.Rounded.Lock, if (senha != null) "Remover senha" else "Proteger com senha") {
+                        if (desfazer.isNotEmpty()) aviso("Salve ou descarte as marcações antes") else dialogoSenha = true
+                    }
                 }
-                Item(Icons.Rounded.DriveFileRenameOutline, "Renomear") { dialogoRenomear = true }
             }
         }
     }
 
     if (folhaVisual) {
-        ModalBottomSheet(
-            onDismissRequest = { folhaVisual = false },
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ) {
+        FolhaDeBaixo(fechar = { folhaVisual = false }) { _ ->
             Column(Modifier.padding(bottom = 32.dp)) {
                 Text(
                     "Visualização",
@@ -1383,10 +1415,7 @@ fun Leitor(
     }
 
     if (folhaMarcadores) {
-        ModalBottomSheet(
-            onDismissRequest = { folhaMarcadores = false },
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ) {
+        FolhaDeBaixo(fechar = { folhaMarcadores = false }) { sair ->
             Column(Modifier.padding(bottom = 32.dp)) {
                 Text(
                     "Marcadores",
@@ -1404,7 +1433,7 @@ fun Leitor(
                 marcadores.forEach { p ->
                     Row(
                         Modifier.fillMaxWidth()
-                            .clickable { folhaMarcadores = false; escopo.launch { estado.scrollToPage(p) } }
+                            .clickable { sair { escopo.launch { estado.scrollToPage(p) } } }
                             .padding(start = 24.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -1442,183 +1471,118 @@ fun Leitor(
                 }
             }
         }
-        AlertDialog(
-            onDismissRequest = { dialogoRenomear = false },
-            title = { Text("Renomear") },
-            text = {
-                OutlinedTextField(
-                    value = novoNome,
-                    onValueChange = { novoNome = it },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { renomear() }),
-                )
-            },
-            confirmButton = { TextButton(onClick = { renomear() }) { Text("Renomear", color = LocalAcento.current) } },
-            dismissButton = { TextButton(onClick = { dialogoRenomear = false }) { Text("Cancelar", color = LocalAcento.current) } },
-        )
+        CaixaDialogo("Renomear", onFechar = { dialogoRenomear = false }, textoAcao = "OK", onAcao = { renomear() }) {
+            CampoNativo(novoNome) { novoNome = it }
+        }
     }
 
     if (pedirSenha) {
         var texto by remember { mutableStateOf("") }
-        AlertDialog(
-            onDismissRequest = { pedirSenha = false; erro = "PDF protegido por senha." },
-            title = { Text("Senha") },
-            text = {
-                OutlinedTextField(
-                    value = texto,
-                    onValueChange = { texto = it },
-                    singleLine = true,
-                    isError = senhaErrada,
-                    supportingText = { if (senhaErrada) Text("Senha incorreta") },
-                    visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Password, imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { if (texto.isNotEmpty()) { pedirSenha = false; senha = texto } }),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = { if (texto.isNotEmpty()) { pedirSenha = false; senha = texto } }) {
-                    Text("Abrir", color = LocalAcento.current)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { pedirSenha = false; erro = "PDF protegido por senha." }) {
-                    Text("Cancelar", color = LocalAcento.current)
-                }
-            },
-        )
+        var enviou by remember { mutableStateOf(false) }
+        CaixaDialogo(
+            "Senha",
+            onFechar = { pedirSenha = false; if (!enviou) erro = "PDF protegido por senha." },
+            textoAcao = "Abrir",
+            onAcao = { if (texto.isNotEmpty()) { enviou = true; senha = texto } },
+        ) {
+            CampoNativo(texto, dica = "Senha", senha = true, erro = senhaErrada, selecionar = false) { texto = it }
+            if (senhaErrada) Text("Senha incorreta", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.fillMaxWidth().padding(start = 4.dp, top = 6.dp))
+        }
     }
 
     editandoCaixa?.let { marca ->
         val c = marca.caixa ?: return@let
         var texto by remember(marca) { mutableStateOf(c.texto) }
-        AlertDialog(
-            onDismissRequest = { editandoCaixa = null },
-            text = {
-                OutlinedTextField(
-                    value = texto,
-                    onValueChange = { texto = it },
-                    minLines = 2,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    editandoCaixa = null
-                    if (texto.isNotBlank()) trocarCaixa(marca, Caixa(c.pagina, c.x, c.y, texto.trim(), c.comentario, c.cor, c.escala))
-                }) { Text("Alterar", color = LocalAcento.current) }
-            },
-            dismissButton = { TextButton(onClick = { editandoCaixa = null }) { Text("Cancelar", color = LocalAcento.current) } },
-        )
+        CaixaDialogo(
+            "Editar", onFechar = { editandoCaixa = null }, textoAcao = "Alterar",
+            onAcao = { if (texto.isNotBlank()) trocarCaixa(marca, Caixa(c.pagina, c.x, c.y, texto.trim(), c.comentario, c.cor, c.escala)) },
+        ) {
+            CampoNativo(texto, linhas = 3, selecionar = false) { texto = it }
+        }
     }
 
     pontoTexto?.let { ponto ->
         var texto by remember(ponto) { mutableStateOf("") }
-        AlertDialog(
-            onDismissRequest = { pontoTexto = null },
-            text = {
-                OutlinedTextField(
-                    value = texto,
-                    onValueChange = { texto = it },
-                    minLines = 2,
-                    modifier = Modifier.fillMaxWidth().focusRequester(remember { FocusRequester() }),
-                )
+        CaixaDialogo(
+            "Adicionar", onFechar = { pontoTexto = null }, textoAcao = "Adicionar",
+            onAcao = {
+                val f = ferramenta ?: Ferramenta.Texto
+                if (texto.isNotBlank()) adicionarTexto(f, ponto, texto.trim())
             },
-            confirmButton = {
-                TextButton(onClick = {
-                    val f = ferramenta ?: Ferramenta.Texto
-                    pontoTexto = null
-                    if (texto.isNotBlank()) adicionarTexto(f, ponto, texto.trim())
-                }) { Text("Adicionar", color = LocalAcento.current) }
-            },
-            dismissButton = { TextButton(onClick = { pontoTexto = null }) { Text("Cancelar", color = LocalAcento.current) } },
-        )
+        ) {
+            CampoNativo(texto, linhas = 3, selecionar = false) { texto = it }
+        }
     }
 
     if (confirmaLimpar) {
-        AlertDialog(
-            onDismissRequest = { confirmaLimpar = false },
-            title = { Text("Limpar") },
-            text = { Text("Apagar todas as marcações que ainda não foram salvas?") },
-            confirmButton = {
-                TextButton(onClick = { confirmaLimpar = false; limparTudo() }) {
-                    Text("Apagar", color = LocalAcento.current)
-                }
-            },
-            dismissButton = { TextButton(onClick = { confirmaLimpar = false }) { Text("Cancelar", color = LocalAcento.current) } },
-        )
+        CaixaDialogo("Limpar?", onFechar = { confirmaLimpar = false }, textoAcao = "Apagar", destrutivo = true, onAcao = { limparTudo() }) {
+            Text("Apagar as marcações não salvas?", textAlign = androidx.compose.ui.text.style.TextAlign.Center, color = cinza)
+        }
     }
 
     if (confirmaSair) {
-        AlertDialog(
-            onDismissRequest = { confirmaSair = false },
-            title = { Text("Descartar") },
-            text = { Text("As marcações ainda não foram salvas.") },
-            confirmButton = {
-                TextButton(onClick = { confirmaSair = false; fecharBarra() }) {
-                    Text("Descartar", color = LocalAcento.current)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmaSair = false }) { Text("Voltar", color = LocalAcento.current) }
-            },
-        )
+        CaixaDialogo("Descartar?", onFechar = { confirmaSair = false }, textoAcao = "Descartar", destrutivo = true, onAcao = { fecharBarra() }) {
+            Text("As marcações não foram salvas.", textAlign = androidx.compose.ui.text.style.TextAlign.Center, color = cinza)
+        }
     }
 
     if (dialogoPagina) {
         var texto by remember { mutableStateOf("") }
         val total = doc?.pageCount ?: 0
-        fun ir() {
-            val n = texto.toIntOrNull()
-            if (n != null && n in 1..max(total, 1)) {
-                escopo.launch { estado.scrollToPage(n - 1) }
-                dialogoPagina = false
+        CaixaDialogo(
+            "Página", onFechar = { dialogoPagina = false }, textoAcao = "Ir",
+            onAcao = {
+                val n = texto.toIntOrNull()
+                if (n != null && n in 1..max(total, 1)) escopo.launch { estado.scrollToPage(n - 1) }
+            },
+        ) {
+            CampoNativo(texto, dica = "1 a $total", numerico = true, selecionar = false) { texto = it.filter(Char::isDigit).take(5) }
+        }
+    }
+
+    if (dialogoSenha) {
+        val tirar = senha != null
+        var nova by remember { mutableStateOf("") }
+        var confirma by remember { mutableStateOf("") }
+        val diferente = confirma.isNotEmpty() && nova != confirma
+        fun aplicar(nv: String?) {
+            escopo.launch {
+                val novo = withContext(Dispatchers.IO) { definirSenhaPdf(ctx, Uri.parse(uri), nome, senha, nv) }
+                when {
+                    novo == null -> aviso("Não foi possível salvar")
+                    novo.toString() != uri -> { aviso("Salvo em Documentos/Leitor PDF"); onRenomeado(novo, nome) }
+                    else -> { aviso(if (nv != null) "Senha definida" else "Senha removida"); senha = nv; recarga++ }
+                }
             }
         }
-        AlertDialog(
-            onDismissRequest = { dialogoPagina = false },
-            title = { Text("Página") },
-            text = {
-                OutlinedTextField(
-                    value = texto,
-                    onValueChange = { texto = it.filter(Char::isDigit).take(5) },
-                    placeholder = { Text("1 a $total") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Go),
-                    keyboardActions = KeyboardActions(onGo = { ir() }),
-                )
-            },
-            confirmButton = { TextButton(onClick = { ir() }) { Text("Ir", color = LocalAcento.current) } },
-            dismissButton = { TextButton(onClick = { dialogoPagina = false }) { Text("Cancelar", color = LocalAcento.current) } },
-        )
+        if (tirar) {
+            CaixaDialogo("Remover senha?", onFechar = { dialogoSenha = false }, textoAcao = "Remover", destrutivo = true, onAcao = { aplicar(null) }) {
+                Text("O PDF vai abrir sem senha.", textAlign = androidx.compose.ui.text.style.TextAlign.Center, color = cinza)
+            }
+        } else {
+            CaixaDialogo(
+                "Proteger com senha", onFechar = { dialogoSenha = false }, textoAcao = "Proteger",
+                podeConfirmar = nova.isNotEmpty() && nova == confirma,
+                onAcao = { aplicar(nova) },
+            ) {
+                CampoNativo(nova, dica = "Senha", senha = true, selecionar = false) { nova = it }
+                Spacer(Modifier.height(10.dp))
+                CampoNativo(confirma, dica = "Confirmar senha", senha = true, erro = diferente, foco = false, selecionar = false) { confirma = it }
+                if (diferente) Text("As senhas são diferentes", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.fillMaxWidth().padding(start = 4.dp, top = 6.dp))
+            }
+        }
     }
 
     if (dialogoInfo) {
         val formato = remember { SimpleDateFormat("dd/MM/yyyy HH:mm", Locale("pt", "BR")) }
-        val linhas = buildList {
-            add("Nome" to nome)
-            add("Local" to descreverLocal(Uri.parse(uri)))
-            add("Páginas" to "${doc?.pageCount ?: 0}")
-            if (tamanho > 0) add("Tamanho" to tamanhoLegivel(tamanho))
-            if (modificado > 0) add("Modificado" to formato.format(Date(modificado)))
-            if (abertoEm > 0) add("Aberto em" to formato.format(Date(abertoEm)))
+        CaixaDialogo("Propriedades", onFechar = { dialogoInfo = false }) {
+            LinhaInfo("Nome", nome)
+            LinhaInfo("Local", descreverLocal(Uri.parse(uri)))
+            if (tamanho > 0) LinhaInfo("Tamanho", tamanhoLegivel(tamanho))
+            LinhaInfo("Formato", "pdf")
+            LinhaInfo("Páginas", "${doc?.pageCount ?: 0}")
+            if (modificado > 0) LinhaInfo("Modificação", formato.format(Date(modificado)))
         }
-        AlertDialog(
-            onDismissRequest = { dialogoInfo = false },
-            title = { Text("Informações") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    linhas.forEach { (rotulo, valor) ->
-                        Column {
-                            Text(rotulo, style = MaterialTheme.typography.labelMedium, color = cinza)
-                            Text(valor, style = MaterialTheme.typography.bodyLarge, color = normal)
-                        }
-                    }
-                }
-            },
-            confirmButton = { TextButton(onClick = { dialogoInfo = false }) { Text("Fechar", color = LocalAcento.current) } },
-        )
     }
 }
 

@@ -21,14 +21,13 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,109 +58,104 @@ fun Ajustes(vm: MainViewModel, onVoltar: () -> Unit) {
             IconButton(onClick = onVoltar) {
                 Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Voltar", tint = textoNormal)
             }
-            Text("Ajustes", style = MaterialTheme.typography.titleLarge, color = textoNormal)
+            Text("Configurações", style = MaterialTheme.typography.titleLarge, color = textoNormal)
         }
 
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 12.dp)) {
-            Text("Tema", style = MaterialTheme.typography.titleMedium, color = acento)
-
             val opcoesTema = listOf("Sistema", "Claro", "Escuro")
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(top = 12.dp)) {
-                opcoesTema.forEachIndexed { i, nome ->
-                    SegmentedButton(
-                        selected = c.tema == i,
-                        onClick = { vm.definirTema(i) },
-                        shape = SegmentedButtonDefaults.itemShape(i, opcoesTema.size),
-                        label = { Text(nome, maxLines = 1) },
-                        icon = {},
-                        colors = SegmentedButtonDefaults.colors(
-                            activeContainerColor = MaterialTheme.colorScheme.secondaryContainer,
-                            activeContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                        ),
-                    )
-                }
+            Secao("Tema", primeira = true) {
+                Segmentado(opcoesTema, c.tema) { vm.definirTema(it) }
             }
 
             if (escuro) {
-                Text(
-                    "Fundo escuro · ${fundos[c.fundo.coerceIn(fundos.indices)].rotulo}",
-                    color = textoNormal,
-                    modifier = Modifier.padding(top = 24.dp, bottom = 12.dp),
-                )
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    fundos.forEachIndexed { i, f ->
-                        val sel = c.fundo == i
-                        Box(
-                            Modifier.size(40.dp)
-                                .background(f.cor, CircleShape)
-                                .border(
-                                    BorderStroke(if (sel) 3.dp else 1.dp, if (sel) textoNormal else MaterialTheme.colorScheme.outline),
-                                    CircleShape,
-                                )
-                                .clickable { vm.definirFundo(i) },
-                        )
-                    }
-                }
-            }
-
-            Text(
-                "Destaque · ${destaques[c.destaque.coerceIn(destaques.indices)].rotulo}",
-                color = textoNormal,
-                modifier = Modifier.padding(top = 24.dp, bottom = 12.dp),
-            )
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                destaques.forEachIndexed { i, d ->
-                    val sel = c.destaque == i
-                    Box(
-                        Modifier.size(40.dp)
-                            .background(corDaBolinha(d, ctx, escuro), CircleShape)
-                            .then(if (sel) Modifier.border(BorderStroke(3.dp, textoNormal), CircleShape) else Modifier)
-                            .clickable { vm.definirDestaque(i) },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        if (d.automatica) {
-                            Icon(
-                                Icons.Rounded.AutoAwesome, contentDescription = null,
-                                tint = if (escuro) Color.White else Color(0xFF1A1A1A),
-                                modifier = Modifier.size(20.dp),
+                Secao("Fundo escuro · ${fundos[c.fundo.coerceIn(fundos.indices)].rotulo}") {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        fundos.forEachIndexed { i, f ->
+                            val sel = c.fundo == i
+                            Box(
+                                Modifier.size(40.dp)
+                                    .background(f.cor, CircleShape)
+                                    .border(
+                                        BorderStroke(if (sel) 3.dp else 1.dp, if (sel) textoNormal else MaterialTheme.colorScheme.outline),
+                                        CircleShape,
+                                    )
+                                    .clickable { vm.definirFundo(i) },
                             )
                         }
                     }
                 }
             }
 
-            Text("Pastas", style = MaterialTheme.typography.titleMedium, color = acento, modifier = Modifier.padding(top = 32.dp))
-            if (pastas.isEmpty()) {
-                Text(
-                    "Nenhuma pasta escolhida",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 8.dp),
-                )
-            }
-            pastas.forEach { p ->
-                val nome = remember(p) {
-                    try {
-                        DocumentFile.fromTreeUri(ctx, Uri.parse(p))?.name
-                    } catch (_: Exception) {
-                        null
-                    } ?: p
+            Secao("Destaque · ${destaques[c.destaque.coerceIn(destaques.indices)].rotulo}") {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    destaques.forEachIndexed { i, d ->
+                        val sel = c.destaque == i
+                        Box(
+                            Modifier.size(40.dp)
+                                .background(corDaBolinha(d, ctx, escuro), CircleShape)
+                                .then(if (sel) Modifier.border(BorderStroke(3.dp, textoNormal), CircleShape) else Modifier)
+                                .clickable { vm.definirDestaque(i) },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (d.automatica) {
+                                Icon(
+                                    Icons.Rounded.AutoAwesome, contentDescription = null,
+                                    tint = if (escuro) Color.White else Color(0xFF1A1A1A),
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                        }
+                    }
                 }
-                Row(
-                    Modifier.fillMaxWidth().padding(top = 12.dp)
-                        .background(MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(16.dp))
-                        .padding(start = 16.dp, top = 4.dp, bottom = 4.dp, end = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(Icons.Rounded.Folder, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+
+            Secao("Pastas", pad = false) {
+                if (pastas.isEmpty()) {
                     Text(
-                        nome, color = textoNormal, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f).padding(horizontal = 16.dp),
+                        "Nenhuma pasta escolhida",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(16.dp),
                     )
-                    IconButton(onClick = { vm.removerPasta(p) }) {
-                        Icon(Icons.Rounded.Close, contentDescription = "Remover", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                pastas.forEachIndexed { n, p ->
+                    val nome = remember(p) {
+                        try {
+                            DocumentFile.fromTreeUri(ctx, Uri.parse(p))?.name
+                        } catch (_: Exception) {
+                            null
+                        } ?: p
+                    }
+                    if (n > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    Row(
+                        Modifier.fillMaxWidth().padding(start = 16.dp, top = 4.dp, bottom = 4.dp, end = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(Icons.Rounded.Folder, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(
+                            nome, color = textoNormal, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f).padding(horizontal = 16.dp),
+                        )
+                        IconButton(onClick = { vm.removerPasta(p) }) {
+                            Icon(Icons.Rounded.Close, contentDescription = "Remover", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
                 }
             }
         }
     }
+}
+
+/** Título fora do cartão, acima; o conteúdo da seção fica num cartão só, com sombra. */
+@Composable
+private fun Secao(titulo: String, primeira: Boolean = false, pad: Boolean = true, conteudo: @Composable () -> Unit) {
+    Text(
+        titulo, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface,
+        modifier = Modifier.padding(top = if (primeira) 0.dp else 20.dp, bottom = 8.dp),
+    )
+    val forma = RoundedCornerShape(16.dp)
+    Column(
+        Modifier.fillMaxWidth().shadow(3.dp, forma).clip(forma)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .then(if (pad) Modifier.padding(16.dp) else Modifier),
+    ) { conteudo() }
 }

@@ -91,14 +91,22 @@ fun descreverLocal(uri: Uri): String {
         val autoridade = uri.authority ?: return "Desconhecido"
         when {
             autoridade == "com.android.externalstorage.documents" -> {
+                // Caminho a partir da raiz do usuário, sem "storage/emulated/0".
                 val id = DocumentsContract.getDocumentId(uri)
                 val volume = id.substringBefore(':')
                 val caminho = id.substringAfter(':', "").substringBeforeLast('/', "")
-                val raiz = if (volume == "primary") "Armazenamento interno" else "Cartão SD"
-                return if (caminho.isEmpty()) raiz else "$raiz/$caminho"
+                val base = if (volume == "primary") "" else "Cartão SD/"
+                return (base + caminho).trimEnd('/').ifEmpty { "Raiz" }
             }
-            autoridade == "com.android.providers.downloads.documents" -> return "Downloads"
-            autoridade == "com.android.providers.media.documents" -> return "Armazenamento interno (mídia)"
+            autoridade == "com.android.providers.downloads.documents" -> {
+                val id = DocumentsContract.getDocumentId(uri)
+                if (id.startsWith("raw:")) {
+                    val caminho = id.removePrefix("raw:").substringAfter("/storage/emulated/0/", "Download").substringBeforeLast('/', "")
+                    return caminho.ifEmpty { "Download" }
+                }
+                return "Download"
+            }
+            autoridade == "com.android.providers.media.documents" -> return "-"
             autoridade.startsWith("com.google.android.apps.docs") -> return "Google Drive"
         }
         return "Recebido de outro app"
@@ -446,3 +454,42 @@ fun renomearArquivo(ctx: Context, uri: Uri, novoNome: String): Uri? =
     } else {
         android.provider.DocumentsContract.renameDocument(ctx.contentResolver, uri, novoNome)
     }
+
+
+/** Resultado de pôr ou tirar a senha: o endereço final do arquivo, ou nulo se falhou. */
+fun definirSenhaPdf(ctx: Context, origem: Uri, nome: String, senhaAtual: String?, novaSenha: String?): Uri? {
+    val temp = java.io.File(ctx.cacheDir, "senha.pdf")
+    return try {
+        com.tom_roush.pdfbox.android.PDFBoxResourceLoader.init(ctx)
+        val entrada = java.io.File(ctx.cacheDir, "senha-entrada.pdf")
+        ctx.contentResolver.openInputStream(origem)?.use { i -> entrada.outputStream().use { o -> i.copyTo(o) } }
+            ?: return null
+        com.tom_roush.pdfbox.pdmodel.PDDocument.load(entrada, senhaAtual ?: "").use { doc ->
+            if (novaSenha != null) {
+                val politica = com.tom_roush.pdfbox.pdmodel.encryption.StandardProtectionPolicy(
+                    novaSenha, novaSenha, com.tom_roush.pdfbox.pdmodel.encryption.AccessPermission(),
+                )
+                politica.encryptionKeyLength = 128
+                politica.isPreferAES = true
+                doc.protect(politica)
+            } else {
+                doc.isAllSecurityToBeRemoved = true
+            }
+            doc.save(temp)
+        }
+        entrada.delete()
+        val gravou = try {
+            ctx.contentResolver.openOutputStream(origem, "wt")?.use { o -> temp.inputStream().use { it.copyTo(o) } } != null
+        } catch (_: Exception) {
+            false
+        }
+        // Sem permissão de escrita no original: guarda uma cópia em Documentos/Leitor PDF.
+        if (gravou) origem else copiarParaPastaDoApp(ctx, Uri.fromFile(temp), nome)
+    } catch (e: Exception) {
+        android.util.Log.e("LeitorPdf", "senha", e)
+        null
+    } finally {
+        // a cópia para a pasta do app já terminou aqui
+        temp.delete()
+    }
+}

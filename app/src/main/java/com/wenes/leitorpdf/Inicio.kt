@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -52,6 +53,7 @@ import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.SelectAll
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -165,20 +167,30 @@ fun Inicio(vm: MainViewModel, onAjustes: () -> Unit) {
         }
     }
 
-    val base = when (aba) {
-        0 -> itens.filter { it.abertoEm > 0 }.sortedByDescending { it.abertoEm }
-        1 -> itens.filter { it.favorito }
-        else -> todos
-    }
-    val filtrada = base
-        .filter { busca.isBlank() || it.nome.contains(busca, ignoreCase = true) }
-        .let { l ->
-            if (aba == 0) l else when (ordem) {
-                1 -> l.sortedByDescending { if (it.data > 0) it.data else it.abertoEm }
-                2 -> l.sortedByDescending { it.tamanho }
-                else -> l.sortedBy { it.nome.lowercase() }
-            }
+    fun listaDaAba(i: Int): List<PdfItem> {
+        val base = when (i) {
+            0 -> itens.filter { it.abertoEm > 0 }.sortedByDescending { it.abertoEm }
+            1 -> itens.filter { it.favorito }
+            else -> todos
         }
+        return base
+            .filter { busca.isBlank() || it.nome.contains(busca, ignoreCase = true) }
+            .let { l ->
+                if (i == 0) l else when (ordem) {
+                    1 -> l.sortedByDescending { if (it.data > 0) it.data else it.abertoEm }
+                    2 -> l.sortedByDescending { it.tamanho }
+                    else -> l.sortedBy { it.nome.lowercase() }
+                }
+            }
+    }
+
+    // Deslizar para o lado troca de aba; o toque nas pílulas e o deslize andam juntos.
+    val pager = androidx.compose.foundation.pager.rememberPagerState(initialPage = aba) { abas.size }
+    LaunchedEffect(aba) { if (pager.currentPage != aba) pager.animateScrollToPage(aba) }
+    LaunchedEffect(pager) {
+        androidx.compose.runtime.snapshotFlow { pager.settledPage }.collect { if (it != vm.aba.value) vm.aba.value = it }
+    }
+    var propriedades by remember { mutableStateOf<PdfItem?>(null) }
 
     Scaffold(containerColor = MaterialTheme.colorScheme.background) { pad ->
         Column(Modifier.fillMaxSize().padding(pad)) {
@@ -198,6 +210,9 @@ fun Inicio(vm: MainViewModel, onAjustes: () -> Unit) {
                         color = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.weight(1f),
                     )
+                    IconButton(onClick = { selecionados = listaDaAba(aba).map { it.uri }.toSet() }) {
+                        Icon(Icons.Rounded.SelectAll, contentDescription = "Selecionar tudo", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                     IconButton(onClick = { confirmarRemocao = true }) {
                         Icon(Icons.Rounded.Delete, contentDescription = "Remover", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
@@ -248,7 +263,7 @@ fun Inicio(vm: MainViewModel, onAjustes: () -> Unit) {
                         IconButton(onClick = { menuOrdem = true }) {
                             Icon(Icons.AutoMirrored.Rounded.Sort, contentDescription = "Ordenar", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        DropdownMenu(expanded = menuOrdem, onDismissRequest = { menuOrdem = false }) {
+                        DropdownMenu(expanded = menuOrdem, onDismissRequest = { menuOrdem = false }, shape = RoundedCornerShape(16.dp), containerColor = MaterialTheme.colorScheme.surfaceContainerHigh) {
                             listOf("Nome", "Data", "Tamanho").forEachIndexed { i, r ->
                                 DropdownMenuItem(
                                     text = { Text(r, color = if (i == ordem) acento else MaterialTheme.colorScheme.onSurface) },
@@ -258,7 +273,7 @@ fun Inicio(vm: MainViewModel, onAjustes: () -> Unit) {
                         }
                     }
                     IconButton(onClick = onAjustes) {
-                        Icon(Icons.Rounded.Settings, contentDescription = "Ajustes", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Icon(Icons.Rounded.Settings, contentDescription = "Configurações", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
@@ -271,45 +286,26 @@ fun Inicio(vm: MainViewModel, onAjustes: () -> Unit) {
                 BotaoGrande("Abrir", Icons.Rounded.FileOpen, MaterialTheme.colorScheme.primary, Modifier.weight(1f)) {
                     abrirArquivo.launch(arrayOf("application/pdf"))
                 }
-                BotaoGrande("Pasta", Icons.Rounded.FolderOpen, if (cfg?.destaque in listOf(1, 6, 7)) Color(0xFF0E9F6E) else VermelhoPasta, Modifier.weight(1f)) {
+                BotaoGrande("Pasta", Icons.Rounded.FolderOpen, if (cfg?.destaque in listOf(1, 6)) Color(0xFF0E9F6E) else VermelhoPasta, Modifier.weight(1f)) {
                     abrirPasta.launch(null)
                 }
             }
 
             // Abas
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                abas.forEachIndexed { i, nome ->
-                    FilterChip(
-                        selected = aba == i,
-                        onClick = { vm.aba.value = i },
-                        label = {
-                            Text(
-                                nome,
-                                maxLines = 1,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                        },
-                        modifier = Modifier.weight(1f).height(40.dp),
-                        shape = RoundedCornerShape(50),
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = MaterialTheme.colorScheme.primary,
-                            selectedLabelColor = Color.White,
-                        ),
-                    )
-                }
-            }
+            Segmentado(abas, pager.targetPage, Modifier.padding(horizontal = 20.dp, vertical = 14.dp)) { vm.aba.value = it }
 
+            androidx.compose.foundation.pager.HorizontalPager(
+                state = pager,
+                modifier = Modifier.fillMaxSize(),
+                userScrollEnabled = !emSelecao,
+            ) { pagina ->
+            val filtrada = listaDaAba(pagina)
             if (filtrada.isEmpty()) {
                 Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.TopCenter) {
                     Text(
                         when {
                             busca.isNotBlank() -> "Nada encontrado"
-                            aba == 0 -> "Nenhum PDF"
-                            aba == 1 -> "Nenhum favorito"
+                            pagina == 1 -> "Nenhum favorito"
                             else -> "Nenhum PDF"
                         },
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -336,6 +332,7 @@ fun Inicio(vm: MainViewModel, onAjustes: () -> Unit) {
                             onFavorito = { vm.alternarFavorito(item) },
                             onRemover = { vm.remover(item) },
                             onRenomear = { renomear = item },
+                            onPropriedades = { propriedades = item },
                             onCompartilhar = {
                                 val envio = Intent(Intent.ACTION_SEND).apply {
                                     type = "application/pdf"
@@ -348,23 +345,21 @@ fun Inicio(vm: MainViewModel, onAjustes: () -> Unit) {
                     }
                 }
             }
+            }
         }
     }
 
+    propriedades?.let { alvo -> CaixaPropriedades(alvo) { propriedades = null } }
+
     if (confirmarRemocao) {
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = { confirmarRemocao = false },
-            title = { Text("Remover ${selecionados.size} da lista?") },
-            text = { Text("Os arquivos continuam no aparelho.") },
-            confirmButton = {
-                androidx.compose.material3.TextButton(onClick = {
-                    vm.removerVarios(selecionados)
-                    selecionados = emptySet()
-                    confirmarRemocao = false
-                }) { Text("Remover", color = acento) }
-            },
-            dismissButton = {
-                androidx.compose.material3.TextButton(onClick = { confirmarRemocao = false }) { Text("Cancelar", color = acento) }
+        CaixaDialogo(
+            titulo = if (selecionados.size == 1) "Remover?" else "Remover ${selecionados.size}?",
+            onFechar = { confirmarRemocao = false },
+            textoAcao = "Remover",
+            destrutivo = true,
+            onAcao = {
+                vm.removerVarios(selecionados)
+                selecionados = emptySet()
             },
         )
     }
@@ -374,7 +369,6 @@ fun Inicio(vm: MainViewModel, onAjustes: () -> Unit) {
         fun confirmar() {
             val limpo = novoNome.trim().replace("/", "")
             if (limpo.isEmpty()) return
-            renomear = null
             escopo.launch {
                 try {
                     val novo = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
@@ -390,23 +384,14 @@ fun Inicio(vm: MainViewModel, onAjustes: () -> Unit) {
                 }
             }
         }
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = { renomear = null },
-            title = { Text("Renomear") },
-            text = {
-                androidx.compose.material3.OutlinedTextField(
-                    value = novoNome,
-                    onValueChange = { novoNome = it },
-                    singleLine = true,
-                )
-            },
-            confirmButton = {
-                androidx.compose.material3.TextButton(onClick = { confirmar() }) { Text("Renomear", color = acento) }
-            },
-            dismissButton = {
-                androidx.compose.material3.TextButton(onClick = { renomear = null }) { Text("Cancelar", color = acento) }
-            },
-        )
+        CaixaDialogo(
+            titulo = "Renomear",
+            onFechar = { renomear = null },
+            textoAcao = "OK",
+            onAcao = { confirmar() },
+        ) {
+            CampoNativo(novoNome) { novoNome = it }
+        }
     }
 }
 
@@ -422,8 +407,8 @@ private fun BotaoGrande(
         onClick = onClick,
         color = Color.Transparent,
         contentColor = Color.White,
-        shape = RoundedCornerShape(12.dp),
-        modifier = modifier.height(54.dp),
+        shape = RoundedCornerShape(8.dp),
+        modifier = modifier.height(48.dp),
     ) {
         Row(
             Modifier.fillMaxSize()
@@ -451,6 +436,7 @@ private fun CartaoPdf(
     onFavorito: () -> Unit,
     onRemover: () -> Unit,
     onRenomear: () -> Unit,
+    onPropriedades: () -> Unit,
     onCompartilhar: () -> Unit,
 ) {
     var menu by remember { mutableStateOf(false) }
@@ -466,7 +452,7 @@ private fun CartaoPdf(
     // PDF com senha não tem miniatura: o cartão mostra um cadeado no canto.
     val protegido = resultado.second
     val claro = MaterialTheme.colorScheme.background.luminance() > 0.5f
-    val forma = RoundedCornerShape(14.dp)
+    val forma = RoundedCornerShape(16.dp)
     Column(
         Modifier.fillMaxWidth()
             // Claro: sombra leve. Escuro: sombra some no fundo, então borda fina.
@@ -476,14 +462,14 @@ private fun CartaoPdf(
             )
             .then(if (selecionado) Modifier.border(3.dp, MaterialTheme.colorScheme.primary, forma) else Modifier)
             .clip(forma)
-            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
             .combinedClickable(onClick = onAbrir, onLongClick = onSelecionar)
             .padding(8.dp),
     ) {
         Box(
             Modifier.fillMaxWidth().aspectRatio(0.78f)
                 .clip(RoundedCornerShape(8.dp))
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                .background(MaterialTheme.colorScheme.surfaceContainerHighest),
             contentAlignment = Alignment.Center,
         ) {
             val m = miniatura
@@ -502,16 +488,6 @@ private fun CartaoPdf(
                     Text("PDF", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 }
             }
-            if (protegido && !selecionado) {
-                Icon(
-                    Icons.Rounded.Lock,
-                    contentDescription = "Protegido por senha",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.align(Alignment.TopStart).padding(6.dp)
-                        .background(MaterialTheme.colorScheme.surfaceContainer, androidx.compose.foundation.shape.CircleShape)
-                        .padding(5.dp).size(16.dp),
-                )
-            }
             if (selecionado) {
                 Icon(
                     Icons.Rounded.CheckCircle,
@@ -521,19 +497,27 @@ private fun CartaoPdf(
                         .background(Color.White, RoundedCornerShape(50)),
                 )
             }
-            Box(Modifier.align(Alignment.BottomEnd).padding(4.dp)) {
-                IconButton(
-                    onClick = { menu = true },
-                    modifier = Modifier.size(36.dp),
-                ) {
+            }
+            // Canto do cartão: cadeado à esquerda e menu à direita, sem mudar o tamanho.
+            if (protegido && !selecionado) {
+                Icon(
+                    Icons.Rounded.Lock,
+                    contentDescription = "Protegido por senha",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.align(Alignment.TopStart).padding(2.dp).size(18.dp),
+                )
+            }
+            // Encostado no canto do cartão (avança sobre a margem de 8 dp).
+            Box(Modifier.align(Alignment.TopEnd).offset(x = 8.dp, y = (-5).dp)) {
+                IconButton(onClick = { menu = true }, modifier = Modifier.size(28.dp)) {
                     Icon(Icons.Rounded.MoreVert, contentDescription = "Menu", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, shape = RoundedCornerShape(16.dp), containerColor = MaterialTheme.colorScheme.surfaceContainerHigh) {
                     DropdownMenuItem(text = { Text("Compartilhar") }, onClick = { menu = false; onCompartilhar() })
                     DropdownMenuItem(text = { Text("Renomear") }, onClick = { menu = false; onRenomear() })
+                    DropdownMenuItem(text = { Text("Propriedades") }, onClick = { menu = false; onPropriedades() })
                     DropdownMenuItem(text = { Text("Remover") }, onClick = { menu = false; onRemover() })
                 }
-            }
             }
         }
         Row(

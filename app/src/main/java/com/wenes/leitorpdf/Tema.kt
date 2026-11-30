@@ -15,11 +15,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 
-class Fundo(val rotulo: String, val cor: Color)
+class Fundo(val rotulo: String, val cor: Color, val cartao: Color? = null)
 
 val fundos = listOf(
     Fundo("Preto", Color(0xFF000000)),
-    Fundo("Petróleo", Color(0xFF22272B)),
+    Fundo("Ardósia", Color(0xFF303642), Color(0xFF3D4552)),
     Fundo("Marinho", Color(0xFF171A26)),
     Fundo("Vinho", Color(0xFF1A1113)),
     Fundo("Grafite", Color(0xFF121416)),
@@ -44,7 +44,6 @@ val destaques = listOf(
     Destaque("Roxo", Color(0xFF8E6BD6), Color(0xFFB794F6)),
     Destaque("Turquesa", Color(0xFF1F8F85), Color(0xFF4DB6AC)),
     Destaque("Laranja", Color(0xFFD9803A), Color(0xFFF4A261)),
-    Destaque("Rosa", Color(0xFFD9638A), Color(0xFFFB7185)),
 )
 
 /** O botão Pasta é sempre vermelho; só o Abrir segue a cor de destaque escolhida. */
@@ -79,20 +78,22 @@ fun TemaApp(cfg: Config, content: @Composable () -> Unit) {
         forte = if (escuro) d.fonteEscuro else d.forte
         texto = d.claro
     }
-    val fundo = fundos[cfg.fundo.coerceIn(fundos.indices)].cor
+    val escolhido = fundos[cfg.fundo.coerceIn(fundos.indices)]
+    val fundo = escolhido.cor
     CompositionLocalProvider(
         LocalAcento provides (if (escuro) texto else forte),
         LocalEscuro provides escuro,
     ) {
         MaterialTheme(
-            colorScheme = if (escuro) esquemaEscuro(fundo, forte) else esquemaClaro(forte),
+            colorScheme = if (escuro) esquemaEscuro(fundo, forte, escolhido.cartao) else esquemaClaro(forte),
             content = content,
         )
     }
 }
 
-private fun esquemaEscuro(bg: Color, forte: Color): ColorScheme {
-    fun c(f: Float) = lerp(bg, Color.White, f)
+private fun esquemaEscuro(bg: Color, forte: Color, cartao: Color? = null): ColorScheme {
+    // Ardósia tem cartão com cor própria; os outros níveis seguem a mesma escala em direção a ela.
+    fun c(f: Float) = if (cartao != null) lerp(bg, cartao, f / 0.11f) else lerp(bg, Color.White, f)
     val texto = Color(0xFFE8E8EA)
     return darkColorScheme(
         primary = forte, onPrimary = Color.White,
