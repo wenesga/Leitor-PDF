@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -732,7 +733,7 @@ fun Leitor(
     }
 
     BackHandler(enabled = cheia) { cheia = false }
-    BackHandler(enabled = buscando) { fecharBusca() }
+    BackHandler(enabled = buscando && !cheia) { fecharBusca() }
     BackHandler(enabled = barra && !buscando) { tentarSairDaBarra() }
 
     LaunchedEffect(uri, recarga, senha) {
@@ -818,6 +819,51 @@ fun Leitor(
         }
     }
 
+    // Tela larga (tablet) tem espaço: a busca abre na barra sem esconder o resto.
+    val larga = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600
+
+    /** Fechar, campo, contagem e setas da busca. */
+    @Composable
+    fun RowScope.CorpoBusca(normal: Color, cinza: Color) {
+        IconButton(onClick = { fecharBusca() }) {
+            Icon(Icons.Rounded.Close, contentDescription = "Fechar", tint = normal)
+        }
+        TextField(
+            value = consulta,
+            onValueChange = { consulta = it; buscou = false },
+            placeholder = { Text("Buscar") },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(onSearch = { buscar() }),
+            colors = TextFieldDefaults.colors(
+                focusedContainerColor = Color.Transparent,
+                unfocusedContainerColor = Color.Transparent,
+                focusedIndicatorColor = Color.Transparent,
+                unfocusedIndicatorColor = Color.Transparent,
+            ),
+            modifier = Modifier.weight(1f).focusRequester(foco),
+        )
+        if (buscou) {
+            Text(
+                if (achados.isEmpty()) "0" else "${atual + 1}/${achados.size}",
+                color = cinza,
+                style = MaterialTheme.typography.labelLarge,
+            )
+            IconButton(
+                enabled = achados.isNotEmpty(),
+                onClick = { escopo.launch { irPara(achados, (atual - 1 + achados.size) % achados.size) } },
+            ) { Icon(Icons.Rounded.KeyboardArrowUp, contentDescription = "Anterior", tint = normal) }
+            IconButton(
+                enabled = achados.isNotEmpty(),
+                onClick = { escopo.launch { irPara(achados, (atual + 1) % achados.size) } },
+            ) { Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = "Próximo", tint = normal) }
+        } else {
+            IconButton(onClick = { buscar() }) {
+                Icon(Icons.Rounded.Search, contentDescription = "Buscar", tint = normal)
+            }
+        }
+    }
+
     Box(
         Modifier.fillMaxSize().then(aplicaTomLeitura)
             .background(if (noturno) Color.Black else MaterialTheme.colorScheme.background),
@@ -857,51 +903,20 @@ fun Leitor(
                         tint = if (refazer.isNotEmpty()) normal else cinza.copy(alpha = 0.4f),
                     )
                 }
-            } else if (buscando) {
-                IconButton(onClick = { fecharBusca() }) {
-                    Icon(Icons.Rounded.Close, contentDescription = "Fechar", tint = normal)
-                }
-                TextField(
-                    value = consulta,
-                    onValueChange = { consulta = it; buscou = false },
-                    placeholder = { Text("Buscar") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(onSearch = { buscar() }),
-                    colors = TextFieldDefaults.colors(
-                        focusedContainerColor = Color.Transparent,
-                        unfocusedContainerColor = Color.Transparent,
-                        focusedIndicatorColor = Color.Transparent,
-                        unfocusedIndicatorColor = Color.Transparent,
-                    ),
-                    modifier = Modifier.weight(1f).focusRequester(foco),
-                )
-                if (buscou) {
-                    Text(
-                        if (achados.isEmpty()) "0" else "${atual + 1}/${achados.size}",
-                        color = cinza,
-                        style = MaterialTheme.typography.labelLarge,
-                    )
-                    IconButton(
-                        enabled = achados.isNotEmpty(),
-                        onClick = { escopo.launch { irPara(achados, (atual - 1 + achados.size) % achados.size) } },
-                    ) { Icon(Icons.Rounded.KeyboardArrowUp, contentDescription = "Anterior", tint = normal) }
-                    IconButton(
-                        enabled = achados.isNotEmpty(),
-                        onClick = { escopo.launch { irPara(achados, (atual + 1) % achados.size) } },
-                    ) { Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = "Próximo", tint = normal) }
-                } else {
-                    IconButton(onClick = { buscar() }) {
-                        Icon(Icons.Rounded.Search, contentDescription = "Buscar", tint = normal)
-                    }
-                }
+            } else if (buscando && !larga) {
+                CorpoBusca(normal, cinza)
             } else {
                 IconButton(onClick = { if (barra) tentarSairDaBarra() else onVoltar() }) {
                     Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Voltar", tint = normal)
                 }
-                Box(Modifier.weight(1f))
-                IconButton(onClick = { buscando = true }, modifier = Modifier.size(40.dp)) {
-                    Icon(Icons.Rounded.Search, contentDescription = "Buscar", tint = cinza)
+                if (buscando) {
+                    // Tela larga (tablet): o campo abre no meio da barra, sem esconder os outros botões.
+                    CorpoBusca(normal, cinza)
+                } else {
+                    Box(Modifier.weight(1f))
+                    IconButton(onClick = { buscando = true }, modifier = Modifier.size(40.dp)) {
+                        Icon(Icons.Rounded.Search, contentDescription = "Buscar", tint = cinza)
+                    }
                 }
                 IconButton(onClick = { folhaVisual = true }, modifier = Modifier.size(40.dp)) {
                     Icon(Icons.Rounded.Visibility, contentDescription = "Visualização", tint = cinza)
