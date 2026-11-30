@@ -9,6 +9,7 @@ import androidx.compose.foundation.background
 import androidx.compose.runtime.produceState
 import androidx.compose.foundation.border
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.asImageBitmap
@@ -308,19 +309,39 @@ fun Inicio(vm: MainViewModel, onAjustes: () -> Unit) {
                 }
             }
 
-            // Botões grandes
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 20.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                BotaoGrande("Abrir", Icons.Rounded.FileOpen, MaterialTheme.colorScheme.primary, Modifier.weight(1f)) {
-                    abrirArquivo.launch(arrayOf("application/pdf"))
+            // Ações: botões (padrão) ou cartões quadrados, conforme a escolha em Configurações
+            val corPasta = if (cfg?.destaque in listOf(1, 6)) Color(0xFF0E9F6E) else VermelhoPasta
+            if ((cfg?.acoes ?: 0) >= 1) {
+                val escuro = LocalEscuro.current
+                val colorido = cfg?.acoes == 2
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    CartaoAcao("Abrir", Icons.Rounded.FileOpen, MaterialTheme.colorScheme.primary, colorido, Modifier.weight(1f)) {
+                        abrirArquivo.launch(arrayOf("application/pdf"))
+                    }
+                    CartaoAcao("Pasta", Icons.Rounded.FolderOpen, corPasta, colorido, Modifier.weight(1f)) {
+                        abrirPasta.launch(null)
+                    }
+                    CartaoAcao("Escanear", Icons.Rounded.DocumentScanner, if (escuro && !colorido) Color(0xFFB4B7BD) else Color(0xFF44484F), colorido, Modifier.weight(1f)) {
+                        iniciarScan()
+                    }
                 }
-                BotaoGrande("Pasta", Icons.Rounded.FolderOpen, if (cfg?.destaque in listOf(1, 6)) Color(0xFF0E9F6E) else VermelhoPasta, Modifier.weight(1f)) {
-                    abrirPasta.launch(null)
-                }
-                BotaoGrande("Escanear", Icons.Rounded.DocumentScanner, Color(0xFF44484F), Modifier.weight(1f)) {
-                    iniciarScan()
+            } else {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    BotaoGrande("Abrir", Icons.Rounded.FileOpen, MaterialTheme.colorScheme.primary, Modifier.weight(1f)) {
+                        abrirArquivo.launch(arrayOf("application/pdf"))
+                    }
+                    BotaoGrande("Pasta", Icons.Rounded.FolderOpen, corPasta, Modifier.weight(1f)) {
+                        abrirPasta.launch(null)
+                    }
+                    BotaoGrande("Escanear", Icons.Rounded.DocumentScanner, Color(0xFF44484F), Modifier.weight(1f)) {
+                        iniciarScan()
+                    }
                 }
             }
 
@@ -425,6 +446,60 @@ fun Inicio(vm: MainViewModel, onAjustes: () -> Unit) {
         ) {
             CampoNativo(novoNome) { novoNome = it }
         }
+    }
+}
+
+/**
+ * Cartão quadrado de ação. Neutro: fundo do cartão e ícone colorido. Colorido: fundo em degradê na cor da ação e ícone branco.
+ * O ícone aparece inteiro no topo e esmaece para baixo.
+ */
+@Composable
+private fun CartaoAcao(
+    texto: String,
+    icone: androidx.compose.ui.graphics.vector.ImageVector,
+    cor: Color,
+    colorido: Boolean,
+    modifier: Modifier,
+    onClick: () -> Unit,
+) {
+    val claro = MaterialTheme.colorScheme.background.luminance() > 0.5f
+    val forma = RoundedCornerShape(16.dp)
+    val fundo = if (colorido) {
+        androidx.compose.ui.graphics.Brush.linearGradient(
+            listOf(androidx.compose.ui.graphics.lerp(cor, Color.White, 0.16f), cor, androidx.compose.ui.graphics.lerp(cor, Color.Black, 0.22f)),
+        )
+    } else {
+        androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.surfaceContainerHigh)
+    }
+    Column(
+        modifier.aspectRatio(1f)
+            .then(
+                if (claro || colorido) Modifier.shadow(3.dp, forma)
+                else Modifier.border(1.dp, Color.White.copy(alpha = 0.10f), forma)
+            )
+            .clip(forma)
+            .background(fundo)
+            .clickable(onClick = onClick),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Icon(
+            icone, contentDescription = null, tint = if (colorido) Color.White else cor,
+            modifier = Modifier.size(44.dp)
+                .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+                .drawWithContent {
+                    drawContent()
+                    drawRect(
+                        androidx.compose.ui.graphics.Brush.verticalGradient(0f to Color.Black, 0.4f to Color.Black, 1f to Color.Transparent),
+                        blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
+                    )
+                },
+        )
+        Text(
+            texto, color = if (colorido) Color.White else MaterialTheme.colorScheme.onSurface,
+            fontSize = 12.sp, fontWeight = if (colorido) FontWeight.Bold else FontWeight.Normal, maxLines = 1,
+            overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp, start = 4.dp, end = 4.dp),
+        )
     }
 }
 

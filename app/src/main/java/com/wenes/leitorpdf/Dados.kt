@@ -25,6 +25,7 @@ data class Config(
     val ordem: Int = 0,     // 0 nome, 1 data, 2 tamanho
     val noturno: Boolean = false,
     val leitura: Boolean = false,
+    val acoes: Int = 0,     // 0 botões, 1 cartões neutros, 2 cartões coloridos (Abrir, Pasta, Escanear)
 )
 
 fun List<PdfItem>.paraJson(): String = JSONArray().also { arr ->

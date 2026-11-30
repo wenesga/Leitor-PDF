@@ -109,6 +109,10 @@ fun Ajustes(vm: MainViewModel, onVoltar: () -> Unit) {
                 }
             }
 
+            Secao("Ações da tela inicial") {
+                Segmentado(listOf("Botões", "Cartões", "Coloridos"), c.acoes) { vm.definirAcoes(it) }
+            }
+
             Secao("Pastas", pad = false) {
                 if (pastas.isEmpty()) {
                     Text(

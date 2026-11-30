@@ -38,12 +38,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val kUltimo = stringPreferencesKey("ultimo")
     private val kNoturno = booleanPreferencesKey("noturno")
     private val kLeitura = booleanPreferencesKey("leitura")
+    private val kAcoes = intPreferencesKey("acoes")
 
     /** Nulo até ler o DataStore, para a tela não piscar com o tema errado. */
     val config: StateFlow<Config?> = ds.data.map {
         Config(
             it[kTema] ?: 1, it[kFundo] ?: 2, it[kDestaque] ?: 5, it[kOrdem] ?: 0,
-            it[kNoturno] ?: false, it[kLeitura] ?: false,
+            it[kNoturno] ?: false, it[kLeitura] ?: false, it[kAcoes] ?: 0,
         )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
@@ -279,6 +280,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun definirDestaque(v: Int) { viewModelScope.launch { ds.edit { it[kDestaque] = v } } }
     fun definirOrdem(v: Int) { viewModelScope.launch { ds.edit { it[kOrdem] = v } } }
     fun definirNoturno(v: Boolean) { viewModelScope.launch { ds.edit { it[kNoturno] = v } } }
+    fun definirAcoes(v: Int) { viewModelScope.launch { ds.edit { it[kAcoes] = v } } }
     fun definirLeitura(v: Boolean) { viewModelScope.launch { ds.edit { it[kLeitura] = v } } }
 
     /** Põe ou tira um marcador na página (0 é a primeira). */
