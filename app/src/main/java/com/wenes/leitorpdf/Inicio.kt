@@ -388,25 +388,24 @@ fun Inicio(vm: MainViewModel, onAjustes: () -> Unit) {
                                     p.y >= it.offset.y && p.y < it.offset.y + it.size.height
                             }?.index
                             val inicio = indiceEm(down.position) ?: return@awaitEachGesture
-                            var arrastando = false
-                            if (selecionados.isEmpty()) {
-                                val pressao = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
-                                    while (true) {
-                                        val ev = awaitPointerEvent(PointerEventPass.Initial)
-                                        val c = ev.changes.firstOrNull { it.id == down.id } ?: return@withTimeoutOrNull false
-                                        if (!c.pressed || (c.position - down.position).getDistance() > viewConfiguration.touchSlop) {
-                                            return@withTimeoutOrNull false
-                                        }
+                            // Só segurar marca em faixa. Arrastar sem segurar passa direto e rola a página.
+                            val pressao = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+                                while (true) {
+                                    val ev = awaitPointerEvent(PointerEventPass.Initial)
+                                    val c = ev.changes.firstOrNull { it.id == down.id } ?: return@withTimeoutOrNull false
+                                    if (!c.pressed || (c.position - down.position).getDistance() > viewConfiguration.touchSlop) {
+                                        return@withTimeoutOrNull false
                                     }
-                                    @Suppress("UNREACHABLE_CODE")
-                                    true
                                 }
-                                if (pressao != null) return@awaitEachGesture
-                                arrastando = true
+                                @Suppress("UNREACHABLE_CODE")
+                                true
                             }
+                            if (pressao != null) return@awaitEachGesture
+                            var arrastando = true
                             val base = selecionados
+                            // Começando num item já marcado, a faixa desmarca.
                             val adicionar = filtrada[inicio].uri !in base
-                            if (arrastando) selecionados = base + filtrada[inicio].uri
+                            selecionados = if (adicionar) base + filtrada[inicio].uri else base - filtrada[inicio].uri
                             var ultimo = inicio
                             val borda = 72.dp.toPx()
                             while (true) {
@@ -443,7 +442,8 @@ fun Inicio(vm: MainViewModel, onAjustes: () -> Unit) {
                                 if (emSelecao) selecionados = if (item.uri in selecionados) selecionados - item.uri else selecionados + item.uri
                                 else vm.abrirItem(item)
                             },
-                            onSelecionar = { selecionados = selecionados + item.uri },
+                            // Já em seleção, quem trata o segurar é o gesto da grade (marca ou desmarca em faixa).
+                            onSelecionar = { if (!emSelecao) selecionados = selecionados + item.uri },
                             onFavorito = { vm.alternarFavorito(item) },
                             onRemover = { vm.remover(item) },
                             onRenomear = { renomear = item },
