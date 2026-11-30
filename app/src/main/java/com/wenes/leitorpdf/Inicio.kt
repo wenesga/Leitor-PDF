@@ -388,6 +388,10 @@ fun Inicio(vm: MainViewModel, onAjustes: () -> Unit) {
                                     p.y >= it.offset.y && p.y < it.offset.y + it.size.height
                             }?.index
                             val inicio = indiceEm(down.position) ?: return@awaitEachGesture
+                            // Lido no toque, antes de o cartão reagir ao segurar: senão o item já marcado por ele seria desmarcado aqui.
+                            val base = selecionados
+                            // Começando num item já marcado, a faixa desmarca.
+                            val adicionar = filtrada[inicio].uri !in base
                             // Só segurar marca em faixa. Arrastar sem segurar passa direto e rola a página.
                             val pressao = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
                                 while (true) {
@@ -402,9 +406,6 @@ fun Inicio(vm: MainViewModel, onAjustes: () -> Unit) {
                             }
                             if (pressao != null) return@awaitEachGesture
                             var arrastando = true
-                            val base = selecionados
-                            // Começando num item já marcado, a faixa desmarca.
-                            val adicionar = filtrada[inicio].uri !in base
                             selecionados = if (adicionar) base + filtrada[inicio].uri else base - filtrada[inicio].uri
                             var ultimo = inicio
                             val borda = 72.dp.toPx()
@@ -654,15 +655,16 @@ private fun CartaoPdf(
                     Text("PDF", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 }
             }
+            }
+            // Bolinha de seleção: sempre no mesmo canto do cartão, qualquer que seja o formato da página (A4 como base).
             if (selecionado) {
                 Icon(
                     Icons.Rounded.CheckCircle,
                     contentDescription = "Selecionado",
                     tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.align(Alignment.TopStart).padding(4.dp).size(28.dp)
+                    modifier = Modifier.align(Alignment.TopStart).padding(start = 12.dp, top = 4.dp).size(28.dp)
                         .background(Color.White, RoundedCornerShape(50)),
                 )
-            }
             }
             // Canto do cartão: cadeado à esquerda e menu à direita, sem mudar o tamanho.
             if (protegido && !selecionado) {
