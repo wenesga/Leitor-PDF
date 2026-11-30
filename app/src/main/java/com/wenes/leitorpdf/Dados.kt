@@ -411,6 +411,18 @@ fun ehLocal(ctx: Context, uri: Uri): Boolean {
         )
 }
 
+/**
+ * Nuvem conhecida (Drive, OneDrive, Dropbox...): abrir o arquivo baixa ele inteiro, então não geramos miniatura dele.
+ * Qualquer outro provedor (gerenciador de arquivos, outro app) tem o arquivo no aparelho.
+ */
+fun ehNuvem(uri: Uri): Boolean {
+    val autoridade = uri.authority ?: return false
+    return listOf(
+        "com.google.android.apps.docs", "com.google.android.apps.photos", "com.dropbox", "com.microsoft",
+        "com.box", "com.nextcloud", "com.owncloud", "com.mega", "com.pcloud",
+    ).any { autoridade.startsWith(it) }
+}
+
 /** Copia um arquivo para outro endereço; serve quando não há permissão de escrita no original. */
 fun copiarArquivo(ctx: Context, origem: Uri, destino: Uri): Boolean = try {
     val entrada = ctx.contentResolver.openInputStream(origem)

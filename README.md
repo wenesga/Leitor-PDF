@@ -12,7 +12,7 @@ Abra, leia e guarde seus PDFs. Sem anúncios, sem conta e sem complicação.
 ![Android](https://img.shields.io/badge/Android-13%2B-33C48F?logo=android&logoColor=white)
 ![Kotlin](https://img.shields.io/badge/Kotlin-Compose-44484F?logo=kotlin&logoColor=white)
 
-<img src="docs/tela-inicial.png" width="23%" alt="Tela inicial, com Abrir, Pasta e Escanear, as abas Recentes, Favoritos e Todos e os cartões dos PDFs"> <img src="docs/tela-leitor.png" width="23%" alt="Leitor, com o texto do PDF, marca-texto, sublinhado e riscado"> <img src="docs/tela-menu.png" width="23%" alt="Menu do leitor, em cartões, com os grupos Leitura e Arquivo"> <img src="docs/tela-configuracoes.png" width="23%" alt="Tela de configurações, com tema, cor de destaque e estilo das ações">
+<img src="docs/tela-inicial.png" width="23%" alt="Tela inicial, com Abrir, Pasta e Escanear, as abas Recentes, Favoritos e Todos e os cartões dos PDFs"> <img src="docs/tela-leitor.png" width="23%" alt="Leitor, com um PDF aberto, o botão de menu e o contador de páginas"> <img src="docs/tela-menu.png" width="23%" alt="Menu do leitor, em cartões, com os grupos Leitura e Arquivo"> <img src="docs/tela-configuracoes.png" width="23%" alt="Tela de configurações, com tema, cor de destaque e estilo das ações">
 
 </div>
 
