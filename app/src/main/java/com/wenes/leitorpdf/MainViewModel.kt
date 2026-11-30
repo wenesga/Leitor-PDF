@@ -39,6 +39,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val kNoturno = booleanPreferencesKey("noturno")
     private val kLeitura = booleanPreferencesKey("leitura")
     private val kAcoes = intPreferencesKey("acoes")
+    private val kGuia = booleanPreferencesKey("guia")
 
     /** Nulo até ler o DataStore, para a tela não piscar com o tema errado. */
     val config: StateFlow<Config?> = ds.data.map {
@@ -85,10 +86,43 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     init {
+        instalarGuia()
         // Reabre o PDF que estava aberto quando o app foi fechado (um "Abrir com" tem prioridade).
         viewModelScope.launch {
             val ultimo = ds.data.first()[kUltimo]
             if (!ultimo.isNullOrEmpty() && aberto.value == null) aberto.value = ultimo
+        }
+    }
+
+    /**
+     * Instalação limpa: põe o guia do app na lista de Recentes. Quem já usava o app não recebe,
+     * e quem remover o guia não o vê voltar (a marca fica guardada).
+     */
+    private fun instalarGuia() {
+        viewModelScope.launch {
+            val p = ds.data.first()
+            if (p[kGuia] == true) return@launch
+            val limpa = p[kItens].paraItens().isEmpty() && p[kPastas].paraTextos().isEmpty() && p[kUltimo].isNullOrEmpty()
+            if (!limpa) {
+                ds.edit { it[kGuia] = true }
+                return@launch
+            }
+            val guia = withContext(Dispatchers.IO) {
+                try {
+                    val ctx = getApplication<Application>()
+                    val arquivo = java.io.File(java.io.File(ctx.filesDir, "guia").apply { mkdirs() }, "Guia do Leitor PDF.pdf")
+                    ctx.assets.open("guia.pdf").use { i -> arquivo.outputStream().use { o -> i.copyTo(o) } }
+                    PdfItem(
+                        uri = androidx.core.content.FileProvider.getUriForFile(ctx, "${ctx.packageName}.arquivos", arquivo).toString(),
+                        nome = arquivo.name, tamanho = arquivo.length(), data = 0, abertoEm = System.currentTimeMillis(),
+                    )
+                } catch (e: Exception) {
+                    android.util.Log.e("LeitorPdf", "guia", e)
+                    null
+                }
+            }
+            // Se a cópia falhou, não marca: tenta de novo na próxima abertura.
+            if (guia != null) ds.edit { it[kItens] = listOf(guia).paraJson(); it[kGuia] = true }
         }
     }
 
@@ -215,6 +249,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             lista.map { if (it.uri == antigo) it.copy(uri = novo.toString(), nome = nome) else it }
         }
         atualizar()
+    }
+
+    /** O arquivo mudou por dentro (senha posta ou tirada): guarda o tamanho novo para o cartão refazer a miniatura e o cadeado. */
+    fun arquivoMudou(uri: String) {
+        viewModelScope.launch {
+            val tamanho = withContext(Dispatchers.IO) { lerInfo(getApplication(), Uri.parse(uri)).tamanho }
+            alterarItens { lista -> lista.map { if (it.uri == uri) it.copy(tamanho = tamanho) else it } }
+            atualizar()
+        }
     }
 
     fun fechar() {

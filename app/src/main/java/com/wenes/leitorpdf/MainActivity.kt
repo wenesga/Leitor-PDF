@@ -79,6 +79,7 @@ private fun Raiz(vm: MainViewModel) {
                 onFavorito = { item?.let { vm.alternarFavorito(it) } },
                 onSalvou = { copia -> vm.abrir(copia, persistir = true) },
                 onRenomeado = { novo, nome -> vm.renomeado(atual, novo, nome) },
+                onArquivoMudou = { vm.arquivoMudou(atual) },
                 onRemover = { item?.let { vm.remover(it) }; vm.fechar() },
                 marcadores = item?.marcadores ?: emptyList(),
                 onMarcador = { vm.alternarMarcador(atual, it) },

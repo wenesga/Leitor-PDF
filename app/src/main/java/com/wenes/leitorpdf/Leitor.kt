@@ -269,6 +269,7 @@ fun Leitor(
     onFavorito: () -> Unit,
     onSalvou: (Uri) -> Unit,
     onRenomeado: (Uri, String) -> Unit,
+    onArquivoMudou: () -> Unit,
     onRemover: () -> Unit,
     marcadores: List<Int>,
     onMarcador: (Int) -> Unit,
@@ -1572,7 +1573,7 @@ fun Leitor(
                 when {
                     novo == null -> aviso("Não foi possível salvar")
                     novo.toString() != uri -> { aviso("Salvo em Documentos/Leitor PDF"); onRenomeado(novo, nome) }
-                    else -> { aviso(if (nv != null) "Senha definida" else "Senha removida"); senha = nv; recarga++ }
+                    else -> { aviso(if (nv != null) "Senha definida" else "Senha removida"); senha = nv; recarga++; onArquivoMudou() }
                 }
             }
         }

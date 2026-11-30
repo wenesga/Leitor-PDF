@@ -2,4 +2,6 @@
 <paths>
     <!-- PDFs recebidos de outros apps, guardados aqui para continuarem abrindo depois -->
     <files-path name="recebidos" path="recebidos/" />
+    <!-- Guia do app, copiado na primeira abertura -->
+    <files-path name="guia" path="guia/" />
 </paths>
