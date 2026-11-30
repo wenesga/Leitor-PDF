@@ -450,7 +450,7 @@ fun Inicio(vm: MainViewModel, onAjustes: () -> Unit) {
 }
 
 /**
- * Cartão quadrado de ação. Neutro: fundo do cartão e ícone colorido. Colorido: fundo em degradê na cor da ação e ícone branco.
+ * Cartão quadrado de ação. Neutro: fundo do cartão e ícone colorido. Colorido: fundo chapado na cor da ação e ícone branco.
  * O ícone aparece inteiro no topo e esmaece para baixo.
  */
 @Composable
@@ -465,9 +465,7 @@ private fun CartaoAcao(
     val claro = MaterialTheme.colorScheme.background.luminance() > 0.5f
     val forma = RoundedCornerShape(16.dp)
     val fundo = if (colorido) {
-        androidx.compose.ui.graphics.Brush.linearGradient(
-            listOf(androidx.compose.ui.graphics.lerp(cor, Color.White, 0.16f), cor, androidx.compose.ui.graphics.lerp(cor, Color.Black, 0.22f)),
-        )
+        androidx.compose.ui.graphics.SolidColor(cor)
     } else {
         androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.surfaceContainerHigh)
     }
