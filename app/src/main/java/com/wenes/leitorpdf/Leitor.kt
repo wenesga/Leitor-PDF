@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -43,6 +44,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Redo
+import androidx.compose.material.icons.automirrored.rounded.FormatListBulleted
 import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
@@ -136,6 +138,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.width
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.ImeAction
@@ -349,6 +354,8 @@ fun Leitor(
     var editandoCaixa by remember { mutableStateOf<Marca?>(null) }
     var folhaVisual by remember { mutableStateOf(false) }
     var folhaMarcadores by remember { mutableStateOf(false) }
+    var painelSumario by remember { mutableStateOf(false) }
+    var sumario by remember { mutableStateOf<List<EntradaSumario>>(emptyList()) }
     var cheia by remember { mutableStateOf(false) }
     // Em tela cheia, um toque esconde ou mostra tudo o que cobre a folha.
     var ocultar by remember { mutableStateOf(false) }
@@ -388,6 +395,9 @@ fun Leitor(
     val paleta = if (ferramenta == Ferramenta.Marcar || ferramenta == Ferramenta.Comentario) coresMarcar else coresLinha
     val cor = paleta[indiceCor.coerceIn(paleta.indices)]
     var confirmaSair by remember { mutableStateOf(false) }
+    // Formulário preenchido e ainda não salvo; ao sair, pergunta se salva ou descarta.
+    var formMudou by remember { mutableStateOf(false) }
+    var confirmaForm by remember { mutableStateOf(false) }
     var pendente by remember { mutableStateOf<EditablePdfDocument?>(null) }
     val ocupado = remember { booleanArrayOf(false) }
     val geracao = remember { intArrayOf(0) }
@@ -713,6 +723,7 @@ fun Leitor(
         selCaixa = null
         desfazer.clear()
         refazer.clear()
+        formMudou = false
         estado.setHighlights(emptyList())
         doc = null
         erro = null
@@ -720,13 +731,17 @@ fun Leitor(
         recarga++
     }
 
-    val sugestao = nome.removeSuffix(".pdf").removeSuffix(".PDF") + "-marcado.pdf"
-    val criar = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { destino ->
+    val sugestao = nome.removeSuffix(".pdf").removeSuffix(".PDF") + (if (desfazer.isEmpty() && formMudou) "-preenchido" else "-marcado")
+    var dialogoSalvar by remember { mutableStateOf(false) }
+    // Grava a cópia em Documentos/Leitor PDF com o nome escolhido (sem ".pdf": a extensão é posta aqui).
+    fun gravarCopia(nomeEscolhido: String) {
         val editavel = pendente
         pendente = null
-        if (destino == null || editavel == null) return@rememberLauncherForActivityResult
+        if (editavel == null) return
         escopo.launch {
             try {
+                val destino = withContext(Dispatchers.IO) { criarEmDocumentos(ctx, "$nomeEscolhido.pdf") }
+                    ?: throw IllegalStateException("sem acesso ao destino")
                 // Textos e comentários só entram no PDF agora, escritos como texto de verdade (PdfBox).
                 val caixas = desfazer.mapNotNull { it.caixa }
                 val linhas = desfazer.flatMap { it.linhas }
@@ -749,7 +764,8 @@ fun Leitor(
                     }
                     temp.delete()
                 }
-                aviso("Cópia salva")
+                aviso("Salvo em Documentos/Leitor PDF")
+                formMudou = false
                 barra = false
                 recolhida = false
                 ferramenta = null
@@ -779,12 +795,12 @@ fun Leitor(
 
     fun salvar() {
         val editavel = doc as? EditablePdfDocument ?: return
-        if (desfazer.isEmpty()) {
+        if (desfazer.isEmpty() && !formMudou) {
             fecharBarra()
             return
         }
         pendente = editavel
-        criar.launch(sugestao)
+        dialogoSalvar = true
     }
 
     fun tentarSairDaBarra() {
@@ -838,6 +854,7 @@ fun Leitor(
     BackHandler(enabled = cheia) { cheia = false }
     BackHandler(enabled = buscando && !cheia) { fecharBusca() }
     BackHandler(enabled = barra && !buscando) { tentarSairDaBarra() }
+    BackHandler(enabled = formMudou && !barra && !cheia && !buscando) { confirmaForm = true }
 
     LaunchedEffect(uri, recarga, senha) {
         if (!suportado) return@LaunchedEffect
@@ -880,6 +897,12 @@ fun Leitor(
             }
             delay(700)
         }
+    }
+
+    // Sumário do PDF: lido fora da tela principal, quando o arquivo termina de abrir.
+    LaunchedEffect(doc != null, uri, senha) {
+        sumario = if (doc == null) emptyList()
+        else withContext(Dispatchers.IO) { lerSumario(ctx, Uri.parse(uri), senha) }
     }
 
     LaunchedEffect(buscando) { if (buscando) foco.requestFocus() }
@@ -1009,7 +1032,9 @@ fun Leitor(
             } else if (buscando && !larga) {
                 CorpoBusca(normal, cinza)
             } else {
-                IconButton(onClick = { if (barra) tentarSairDaBarra() else onVoltar() }) {
+                IconButton(onClick = {
+                    if (barra) tentarSairDaBarra() else if (formMudou) confirmaForm = true else onVoltar()
+                }) {
                     Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Voltar", tint = normal)
                 }
                 if (buscando) {
@@ -1288,6 +1313,19 @@ fun Leitor(
                         pdfDocument = doc,
                         state = estado,
                         modifier = Modifier.fillMaxSize(),
+                        // Campos de formulário (AcroForm): o componente detecta e deixa preencher.
+                        isFormFillingEnabled = true,
+                        // O visor só avisa: quem grava a mudança no documento é o app.
+                        onFormWidgetInfoUpdated = { info ->
+                            formMudou = true
+                            escopo.launch {
+                                try {
+                                    (doc as? EditablePdfDocument)?.applyEdit(info)
+                                } catch (e: Exception) {
+                                    android.util.Log.e("LeitorPdf", "formulário", e)
+                                }
+                            }
+                        },
                         // Barra de rolagem: a bolinha vermelha. O número que anda junto com ela fica fora da tela
                         // (o número da página é o fixo, embaixo no centro).
                         fastScrollConfig = androidx.pdf.compose.FastScrollConfiguration.withDrawableIdsAndDp(
@@ -1387,7 +1425,10 @@ fun Leitor(
             Row(
                 Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 20.dp)
                     .shadow(6.dp, RoundedCornerShape(50))
-                    .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(50))
+                    .clip(RoundedCornerShape(50))
+                    .background(MaterialTheme.colorScheme.primary)
+                    // Tocar no contador abre o sumário (só se o PDF tiver). "Ir para a página" fica no menu.
+                    .clickable(enabled = sumario.isNotEmpty()) { painelSumario = true }
                     .height(40.dp).padding(horizontal = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -1617,10 +1658,11 @@ fun Leitor(
 
                 Secao("Leitura")
                 Cartao {
-                    Item(Icons.Rounded.Fullscreen, "Tela cheia", divisor = false) { cheia = true }
+                    if (sumario.isNotEmpty()) Item(Icons.AutoMirrored.Rounded.FormatListBulleted, "Sumário", divisor = false, seta = true) { painelSumario = true }
+                    Item(Icons.Rounded.Numbers, "Ir para a página", divisor = sumario.isNotEmpty()) { dialogoPagina = true }
+                    Item(Icons.Rounded.Fullscreen, "Tela cheia") { cheia = true }
                     Item(Icons.Rounded.Slideshow, "Apresentar") { cheia = true; apresentando = true }
                     Item(Icons.Rounded.FitScreen, "Resetar zoom") { mudarZoom(1f) }
-                    Item(Icons.Rounded.Numbers, "Ir para a página") { dialogoPagina = true }
                     Item(Icons.Rounded.Visibility, "Visualização", seta = true) { folhaVisual = true }
                 }
 
@@ -1713,6 +1755,78 @@ fun Leitor(
         }
     }
 
+    if (painelSumario) {
+        PainelLateral(fechar = { painelSumario = false }) { sair ->
+            Text(
+                "Sumário",
+                style = MaterialTheme.typography.titleLarge,
+                color = normal,
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+            )
+            // Capítulo em que você está: a última entrada que começa até a página atual.
+            val paginaAgora = estado.firstVisiblePage
+            val indiceAtual = sumario.indexOfLast { it.pagina <= paginaAgora }
+            val formaCartao = RoundedCornerShape(16.dp)
+            Column(
+                Modifier.weight(1f).padding(horizontal = 16.dp).padding(bottom = 4.dp)
+                    .verticalScroll(androidx.compose.foundation.rememberScrollState()),
+            ) {
+                Column(
+                    Modifier.fillMaxWidth().shadow(3.dp, formaCartao).clip(formaCartao)
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                ) {
+                    sumario.forEachIndexed { i, e ->
+                        if (i > 0) androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        val atual = i == indiceAtual
+                        Row(
+                            Modifier.fillMaxWidth()
+                                .clickable { sair { escopo.launch { estado.scrollToPage(e.pagina) } } }
+                                .padding(start = (16 + e.nivel * 16).dp, end = 16.dp, top = 12.dp, bottom = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                e.titulo,
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = if (e.nivel == 0) androidx.compose.ui.text.font.FontWeight.SemiBold else androidx.compose.ui.text.font.FontWeight.Normal,
+                                color = if (atual) LocalAcento.current else if (e.nivel == 0) normal else cinza,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Text(
+                                "${e.pagina + 1}",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = if (atual) MaterialTheme.colorScheme.onPrimaryContainer else cinza,
+                                modifier = Modifier
+                                    .padding(start = 12.dp)
+                                    .background(
+                                        if (atual) MaterialTheme.colorScheme.primaryContainer
+                                        else MaterialTheme.colorScheme.surfaceContainerHighest,
+                                        RoundedCornerShape(8.dp),
+                                    )
+                                    .padding(horizontal = 10.dp, vertical = 3.dp),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (dialogoSalvar) {
+        var nomeCopia by remember { mutableStateOf(sugestao) }
+        CaixaDialogo(
+            "Salvar cópia",
+            onFechar = { dialogoSalvar = false; pendente = null },
+            textoAcao = "Salvar",
+            onAcao = {
+                // Se a pessoa digitar ".pdf", não duplica a extensão.
+                val limpo = nomeCopia.trim().replace("/", "").removeSuffix(".pdf").removeSuffix(".PDF")
+                if (limpo.isNotEmpty()) gravarCopia(limpo)
+            },
+        ) {
+            CampoNativo(nomeCopia) { nomeCopia = it }
+        }
+    }
+
     if (dialogoRenomear) {
         var novoNome by remember { mutableStateOf(nome.removeSuffix(".pdf").removeSuffix(".PDF")) }
         fun renomear() {
@@ -1783,6 +1897,19 @@ fun Leitor(
     if (confirmaSair) {
         CaixaDialogo("Descartar?", onFechar = { confirmaSair = false }, textoAcao = "Descartar", destrutivo = true, onAcao = { fecharBarra() }) {
             Text("As marcações não foram salvas.", textAlign = androidx.compose.ui.text.style.TextAlign.Center, color = cinza)
+        }
+    }
+
+    if (confirmaForm) {
+        CaixaDialogo(
+            "Salvar alterações?",
+            onFechar = { confirmaForm = false },
+            textoAcao = "Salvar",
+            onAcao = { salvar() },
+            textoRecusa = "Descartar",
+            onRecusa = { fecharBarra(); onVoltar() },
+        ) {
+            Text("O formulário foi preenchido.", textAlign = androidx.compose.ui.text.style.TextAlign.Center, color = cinza)
         }
     }
 

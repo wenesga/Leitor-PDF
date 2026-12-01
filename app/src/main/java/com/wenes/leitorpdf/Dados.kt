@@ -569,6 +569,69 @@ fun copiarParaPastaDoApp(ctx: Context, origem: Uri, nome: String): Uri? = try {
     null
 }
 
+/** Uma linha do sumário (índice) do PDF: título, página (começa em 0) e nível de recuo. */
+data class EntradaSumario(val titulo: String, val pagina: Int, val nivel: Int)
+
+/** Lê o sumário do PDF (capítulos). Lista vazia se o arquivo não tiver. */
+fun lerSumario(ctx: Context, uri: Uri, senha: String?): List<EntradaSumario> {
+    val temp = java.io.File(ctx.cacheDir, "sumario-${System.nanoTime()}.pdf")
+    return try {
+        com.tom_roush.pdfbox.android.PDFBoxResourceLoader.init(ctx)
+        ctx.contentResolver.openInputStream(uri)?.use { i -> temp.outputStream().use { o -> i.copyTo(o) } }
+            ?: return emptyList()
+        com.tom_roush.pdfbox.pdmodel.PDDocument.load(temp, senha ?: "").use { doc ->
+            val raiz = doc.documentCatalog.documentOutline ?: return emptyList()
+            val saida = mutableListOf<EntradaSumario>()
+            fun pagina(item: com.tom_roush.pdfbox.pdmodel.interactive.documentnavigation.outline.PDOutlineItem): Int {
+                return try {
+                    var destino = item.destination
+                    if (destino == null) {
+                        val acao = item.action
+                        if (acao is com.tom_roush.pdfbox.pdmodel.interactive.action.PDActionGoTo) destino = acao.destination
+                    }
+                    if (destino is com.tom_roush.pdfbox.pdmodel.interactive.documentnavigation.destination.PDNamedDestination) {
+                        destino = doc.documentCatalog.findNamedDestinationPage(destino)
+                    }
+                    (destino as? com.tom_roush.pdfbox.pdmodel.interactive.documentnavigation.destination.PDPageDestination)
+                        ?.retrievePageNumber() ?: -1
+                } catch (_: Exception) {
+                    -1
+                }
+            }
+            fun percorrer(pai: com.tom_roush.pdfbox.pdmodel.interactive.documentnavigation.outline.PDOutlineNode, nivel: Int) {
+                var item = pai.firstChild
+                while (item != null && saida.size < 2000) {
+                    val p = pagina(item)
+                    val titulo = item.title?.trim().orEmpty()
+                    if (p >= 0 && titulo.isNotEmpty()) saida += EntradaSumario(titulo, p, nivel)
+                    if (nivel < 5) percorrer(item, nivel + 1)
+                    item = item.nextSibling
+                }
+            }
+            percorrer(raiz, 0)
+            saida
+        }
+    } catch (e: Exception) {
+        android.util.Log.e("LeitorPdf", "sumário", e)
+        emptyList()
+    } finally {
+        temp.delete()
+    }
+}
+
+/** Cria um PDF vazio em Documentos/Leitor PDF e devolve o endereço para gravar (nome repetido ganha " (1)"). */
+fun criarEmDocumentos(ctx: Context, nome: String): Uri? = try {
+    val valores = android.content.ContentValues().apply {
+        put(android.provider.MediaStore.Files.FileColumns.DISPLAY_NAME, nome)
+        put(android.provider.MediaStore.Files.FileColumns.MIME_TYPE, "application/pdf")
+        put(android.provider.MediaStore.Files.FileColumns.RELATIVE_PATH, android.os.Environment.DIRECTORY_DOCUMENTS + "/Leitor PDF")
+    }
+    ctx.contentResolver.insert(android.provider.MediaStore.Files.getContentUri("external"), valores)
+} catch (e: Exception) {
+    android.util.Log.e("LeitorPdf", "criar em documentos", e)
+    null
+}
+
 /** Renomeia pelo documento (SAF) ou, se for arquivo do próprio app em Documentos, pelo MediaStore. */
 fun renomearArquivo(ctx: Context, uri: Uri, novoNome: String): Uri? =
     if (uri.authority == android.provider.MediaStore.AUTHORITY) {

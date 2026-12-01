@@ -138,7 +138,8 @@ fun Inicio(vm: MainViewModel, onAjustes: () -> Unit) {
     var busca by rememberSaveable { mutableStateOf("") }
     var menuOrdem by remember { mutableStateOf(false) }
 
-    LaunchedEffect(Unit) { vm.atualizar() }
+    // Relê as pastas ao abrir e sempre que o app volta para a frente (arquivo novo aparece sem refazer a pasta).
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) { vm.atualizar() }
     val escopo = androidx.compose.runtime.rememberCoroutineScope()
     var renomear by remember { mutableStateOf<PdfItem?>(null) }
     var removerUm by remember { mutableStateOf<PdfItem?>(null) }

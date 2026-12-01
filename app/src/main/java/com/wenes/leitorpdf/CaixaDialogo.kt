@@ -15,7 +15,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
@@ -47,6 +51,62 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+/** Painel que desliza da esquerda sobre um véu escuro. Fecha tocando fora ou arrastando para a esquerda. */
+@Composable
+fun PainelLateral(fechar: () -> Unit, conteudo: @Composable androidx.compose.foundation.layout.ColumnScope.(sair: (() -> Unit) -> Unit) -> Unit) {
+    var visivel by remember { mutableStateOf(false) }
+    val escopo = rememberCoroutineScope()
+    LaunchedEffect(Unit) { visivel = true }
+    fun sair(depois: (() -> Unit)? = null) {
+        visivel = false
+        escopo.launch {
+            delay(260)
+            depois?.invoke()
+            fechar()
+        }
+    }
+    Dialog(
+        onDismissRequest = { sair() },
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+    ) {
+        Box(Modifier.fillMaxSize()) {
+            AnimatedVisibility(visivel, enter = fadeIn(tween(320)), exit = fadeOut(tween(260))) {
+                Box(
+                    Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f))
+                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { sair() },
+                )
+            }
+            AnimatedVisibility(
+                visible = visivel,
+                modifier = Modifier.align(Alignment.CenterStart),
+                enter = androidx.compose.animation.slideInHorizontally(tween(320, easing = FastOutSlowInEasing)) { -it },
+                exit = androidx.compose.animation.slideOutHorizontally(tween(260, easing = FastOutSlowInEasing)) { -it },
+            ) {
+                var arrasto by remember { mutableStateOf(0f) }
+                Surface(
+                    modifier = Modifier.fillMaxHeight().fillMaxWidth(0.84f)
+                        .pointerInput(Unit) {
+                            detectHorizontalDragGestures(
+                                onDragStart = { arrasto = 0f },
+                                onHorizontalDrag = { _, d ->
+                                    arrasto += d
+                                    if (arrasto < -60f) { arrasto = 0f; sair() }
+                                },
+                            )
+                        },
+                    shape = RoundedCornerShape(topEnd = 28.dp, bottomEnd = 28.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    shadowElevation = 8.dp,
+                ) {
+                    Column(Modifier.statusBarsPadding().navigationBarsPadding().padding(top = 16.dp, bottom = 12.dp)) {
+                        conteudo { depois -> sair(depois) }
+                    }
+                }
+            }
+        }
+    }
+}
+
 /** Caixa de diálogo própria: cartão colado embaixo que sobe sobre um véu escuro. */
 @Composable
 fun CaixaDialogo(
@@ -56,6 +116,9 @@ fun CaixaDialogo(
     destrutivo: Boolean = false,
     podeConfirmar: Boolean = true,
     onAcao: (() -> Unit)? = null,
+    // Botão da esquerda com outro nome e outra ação (ex.: "Descartar"); sem isso é "Cancelar".
+    textoRecusa: String? = null,
+    onRecusa: (() -> Unit)? = null,
     conteudo: @Composable () -> Unit = {},
 ) {
     var visivel by remember { mutableStateOf(false) }
@@ -99,7 +162,13 @@ fun CaixaDialogo(
                         conteudo()
                         Spacer(Modifier.height(20.dp))
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            BotaoPilula(if (onAcao == null) "OK" else "Cancelar", if (onAcao == null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface, Modifier.weight(1f), cheio = onAcao == null) { fechar() }
+                            BotaoPilula(
+                                if (onAcao == null) "OK" else textoRecusa ?: "Cancelar",
+                                if (onAcao == null) MaterialTheme.colorScheme.primary
+                                else if (onRecusa != null) MaterialTheme.colorScheme.error
+                                else MaterialTheme.colorScheme.onSurface,
+                                Modifier.weight(1f), cheio = onAcao == null,
+                            ) { fechar(onRecusa) }
                             if (onAcao != null && textoAcao != null) {
                                 BotaoPilula(textoAcao, MaterialTheme.colorScheme.primary, Modifier.weight(1f), cheio = true) { if (podeConfirmar) fechar(onAcao) }
                             }

@@ -275,7 +275,7 @@ fun FolhaDeBaixo(fechar: () -> Unit, conteudo: @Composable (sair: (() -> Unit) -
                 Column {
                     // Alça de arrastar: barra cinza centralizada, 22 dp de espaço acima e abaixo.
                     Box(Modifier.fillMaxWidth().then(arrastarTopo).padding(vertical = 22.dp), contentAlignment = Alignment.Center) {
-                        Box(Modifier.width(32.dp).height(4.dp).background(MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(2.dp)))
+                        Box(Modifier.width(32.dp).height(4.dp).background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f), RoundedCornerShape(2.dp)))
                     }
                     Box(Modifier.weight(1f, fill = false)) { conteudo(::sair) }
                 }
