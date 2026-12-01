@@ -318,7 +318,7 @@ fun Inicio(vm: MainViewModel, onAjustes: () -> Unit) {
             }
 
             // Ações: botões (padrão) ou cartões quadrados, conforme a escolha em Configurações
-            val corPasta = if (LocalEscuro.current) Color(0xFFB4B7BD) else Color(0xFF44484F)
+            val corPasta = if (cfg?.destaque in listOf(1, 6)) Color(0xFF0E9F6E) else VermelhoPasta
             if ((cfg?.acoes ?: 0) >= 1) {
                 val escuro = LocalEscuro.current
                 val colorido = cfg?.acoes == 2
@@ -680,7 +680,7 @@ private fun CartaoPdf(
                 )
             }
             // Encostado no canto do cartão (avança sobre a margem de 8 dp).
-            Box(Modifier.align(Alignment.TopEnd).offset(x = 17.dp, y = (-5).dp)) {
+            Box(Modifier.align(Alignment.TopEnd).offset(x = 8.dp, y = (-5).dp)) {
                 IconButton(onClick = { menu = true }, modifier = Modifier.size(28.dp)) {
                     Icon(Icons.Rounded.MoreVert, contentDescription = "Menu", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
