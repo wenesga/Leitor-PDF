@@ -66,6 +66,7 @@ fun Segmentado(
     escolhida: Int,
     modifier: Modifier = Modifier,
     posicao: (() -> Float)? = null,
+    compacto: Boolean = false,
     aoEscolher: (Int) -> Unit,
 ) {
     val animada by androidx.compose.animation.core.animateFloatAsState(
@@ -77,7 +78,7 @@ fun Segmentado(
     Row(
         modifier.fillMaxWidth()
             .background(MaterialTheme.colorScheme.surfaceContainerLowest, RoundedCornerShape(12.dp))
-            .padding(6.dp)
+            .padding(if (compacto) 3.dp else 6.dp)
             .drawBehind {
                 // Um indicador só, na posição contínua: nada de pular de uma opção para a outra.
                 val largura = size.width / opcoes.size
@@ -94,7 +95,7 @@ fun Segmentado(
             val perto = (1f - kotlin.math.abs(pos() - i)).coerceIn(0f, 1f)
             Box(
                 Modifier.weight(1f).clip(RoundedCornerShape(8.dp))
-                    .clickable { aoEscolher(i) }.padding(vertical = 10.dp),
+                    .clickable { aoEscolher(i) }.padding(vertical = if (compacto) 5.dp else 10.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(

@@ -101,7 +101,7 @@ fun CaixaDialogo(
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             BotaoPilula(if (onAcao == null) "OK" else "Cancelar", if (onAcao == null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface, Modifier.weight(1f), cheio = onAcao == null) { fechar() }
                             if (onAcao != null && textoAcao != null) {
-                                BotaoPilula(textoAcao, if (destrutivo) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary, Modifier.weight(1f), cheio = true) { if (podeConfirmar) fechar(onAcao) }
+                                BotaoPilula(textoAcao, MaterialTheme.colorScheme.primary, Modifier.weight(1f), cheio = true) { if (podeConfirmar) fechar(onAcao) }
                             }
                         }
                     }

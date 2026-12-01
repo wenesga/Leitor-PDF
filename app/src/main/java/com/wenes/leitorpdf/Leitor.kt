@@ -67,6 +67,16 @@ import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.ZoomIn
 import androidx.compose.material.icons.rounded.ZoomOut
 import androidx.compose.material.icons.rounded.FormatStrikethrough
+import androidx.compose.material.icons.rounded.TextDecrease
+import androidx.compose.material.icons.rounded.TextIncrease
+import androidx.compose.material.icons.rounded.FormatBold
+import androidx.compose.material.icons.rounded.FormatAlignLeft
+import androidx.compose.material.icons.rounded.FormatAlignCenter
+import androidx.compose.material.icons.rounded.FormatAlignRight
+import androidx.compose.material.icons.rounded.ChatBubble
+import androidx.compose.material.icons.rounded.RoundedCorner
+import androidx.compose.material.icons.rounded.CropSquare
+import androidx.compose.material.icons.rounded.CheckBoxOutlineBlank
 import androidx.compose.material.icons.rounded.FormatUnderlined
 import androidx.compose.material.icons.rounded.Highlight
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
@@ -172,6 +182,21 @@ private class Marca(
     val anotacoes: List<PdfAnnotation>,
     /** Só para texto e comentário: fica só na tela e entra no PDF ao salvar. */
     val caixa: Caixa? = null,
+    /** Só para riscado e sublinhado: linhas vetoriais que ficam só na tela e entram no PDF ao salvar. */
+    val linhas: List<LinhaPdf> = emptyList(),
+)
+
+/** Ajustes da caixa de texto ou comentário selecionada (faixa de formatação da barra de baixo). */
+private class AcoesFormato(
+    val comentario: Boolean,
+    val negrito: Boolean,
+    val alinhar: Int,
+    val estilo: Int,
+    val menos: () -> Unit,
+    val mais: () -> Unit,
+    val onNegrito: () -> Unit,
+    val onAlinhar: () -> Unit,
+    val onEstilo: () -> Unit,
 )
 
 /** Marcador de ponta grossa (o ícone do Material para isso parece uma lanterna). */
@@ -232,10 +257,30 @@ fun edicaoSuportada(): Boolean =
 
 /** Retângulos das palavras entre os dois pontos (só dentro da mesma página). */
 @OptIn(ExperimentalPdfApi::class)
-private suspend fun retangulosDoTexto(d: PdfDocument, a: PdfPoint, b: PdfPoint): List<RectF> {
+private suspend fun retangulosDoTexto(d: PdfDocument, a: PdfPoint, b: PdfPoint, alinharLinha: Boolean = false): List<RectF> {
     if (a.pageNum != b.pageNum) return emptyList()
     val sel = d.getSelectionBounds(a.pageNum, PointF(a.x, a.y), PointF(b.x, b.y)) ?: return emptyList()
-    return sel.selectedContents.filterIsInstance<PdfPageTextContent>().flatMap { it.bounds }
+    val rs = sel.selectedContents.filterIsInstance<PdfPageTextContent>().flatMap { it.bounds }
+    if (!alinharLinha) return rs
+    // A altura da caixa depende das letras (acento, g, p, q): palavras da mesma linha davam alturas diferentes
+    // e o risco/sublinhado mudava de lugar. Usa a altura da linha inteira e só a largura da seleção.
+    return rs.map { r ->
+        val y = (r.top + r.bottom) / 2f
+        val linha = try {
+            d.getSelectionBounds(a.pageNum, PointF(r.left - 3000f, y), PointF(r.right + 3000f, y))
+                ?.selectedContents?.filterIsInstance<PdfPageTextContent>()?.flatMap { it.bounds }
+                ?.filter { y >= min(it.top, it.bottom) && y <= max(it.top, it.bottom) }
+        } catch (_: Exception) {
+            null
+        }
+        if (linha.isNullOrEmpty()) r
+        else RectF(
+            r.left,
+            linha.minOf { min(it.top, it.bottom) },
+            r.right,
+            linha.maxOf { max(it.top, it.bottom) },
+        )
+    }
 }
 
 /** Transforma os retângulos do texto na forma da ferramenta: bloco, linha embaixo ou linha no meio. */
@@ -335,6 +380,11 @@ fun Leitor(
     var indiceCor by remember { mutableIntStateOf(0) }
     val desfazer = remember { mutableStateListOf<Marca>() }
     val refazer = remember { mutableStateListOf<Marca>() }
+    // Linha de base e tamanho da fonte do texto, para o riscado e o sublinhado caírem no lugar certo.
+    val medidor = remember(uri, recarga, senha) { Medidor(ctx, Uri.parse(uri), senha) }
+    androidx.compose.runtime.DisposableEffect(medidor) { onDispose { medidor.fechar() } }
+    // Linhas da marcação em andamento (enquanto o dedo arrasta).
+    var previaLinhas by remember { mutableStateOf<List<LinhaPdf>>(emptyList()) }
     val paleta = if (ferramenta == Ferramenta.Marcar || ferramenta == Ferramenta.Comentario) coresMarcar else coresLinha
     val cor = paleta[indiceCor.coerceIn(paleta.indices)]
     var confirmaSair by remember { mutableStateOf(false) }
@@ -356,11 +406,12 @@ fun Leitor(
     fun aviso(t: String) = Toast.makeText(ctx, t, Toast.LENGTH_SHORT).show()
 
     /** O visualizador não redesenha na hora uma anotação nova: as marcações feitas aparecem como destaques. */
-    fun marcasVisuais(): List<Highlight> = desfazer.filter { it.caixa == null }.flatMap { m ->
+    fun marcasVisuais(): List<Highlight> = desfazer.filter { it.caixa == null && it.linhas.isEmpty() }.flatMap { m ->
         m.formas.map { r -> Highlight(PdfRect(m.pagina, r.left, r.top, r.right, r.bottom), m.visual) }
     }
 
     fun pintarMarcas() {
+        previaLinhas = emptyList()
         estado.setHighlights(marcasVisuais())
     }
 
@@ -424,6 +475,37 @@ fun Leitor(
         return Color(cor.red, cor.green, cor.blue, alfa / 255f).toArgb()
     }
 
+    fun ehLinha(f: Ferramenta) = f == Ferramenta.Riscar || f == Ferramenta.Sublinhar
+
+    /** Linhas vetoriais do riscado ou sublinhado, na altura medida pela linha de base do texto. */
+    suspend fun linhasDe(f: Ferramenta, pagina: Int, retangulos: List<RectF>): List<LinhaPdf> = withContext(Dispatchers.IO) {
+        val argb = Color(cor.red, cor.green, cor.blue, 1f).toArgb()
+        retangulos.map { r ->
+            val m = medidor.medir(pagina, r)
+            if (m != null) {
+                val esp = max(0.5f, m.tam * 0.08f)
+                val y = if (f == Ferramenta.Riscar) m.base - m.tam * 0.28f else m.base + m.tam * 0.12f
+                LinhaPdf(pagina, m.x1, m.x2, y, esp, argb)
+            } else {
+                // Sem texto medido (página escaneada): usa a caixa da linha.
+                val alto = max(r.top, r.bottom)
+                val baixo = min(r.top, r.bottom)
+                val h = alto - baixo
+                val esp = max(0.9f, h * 0.09f)
+                LinhaPdf(pagina, r.left, r.right, if (f == Ferramenta.Riscar) alto - h * 0.40f else alto - esp / 2f, esp, argb)
+            }
+        }
+    }
+
+    /** Blocos do marca-texto: altura igual em toda a linha (da linha de base), largura só das letras marcadas. */
+    suspend fun formasMarca(pagina: Int, retangulos: List<RectF>): List<RectF> = withContext(Dispatchers.IO) {
+        retangulos.map { r ->
+            val m = medidor.medir(pagina, r)
+            if (m != null) RectF(m.x1, m.base - m.tam * 0.85f, m.x2, m.base + m.tam * 0.22f)
+            else RectF(r.left, min(r.top, r.bottom), r.right, max(r.top, r.bottom))
+        }
+    }
+
     fun previa(f: Ferramenta, a: PdfPoint, b: PdfPoint) {
         val d = doc ?: return
         if (ocupado[0]) return
@@ -431,7 +513,12 @@ fun Leitor(
         val g = geracao[0]
         escopo.launch {
             try {
-                val formas = formaDaFerramenta(f, retangulosDoTexto(d, a, b))
+                if (ehLinha(f)) {
+                    val ls = linhasDe(f, a.pageNum, retangulosDoTexto(d, a, b, true))
+                    if (g == geracao[0]) previaLinhas = ls
+                    return@launch
+                }
+                val formas = formasMarca(a.pageNum, retangulosDoTexto(d, a, b, true))
                 if (g == geracao[0]) {
                     estado.setHighlights(
                         marcasVisuais() +
@@ -449,7 +536,17 @@ fun Leitor(
         geracao[0]++
         escopo.launch {
             try {
-                val formas = formaDaFerramenta(f, retangulosDoTexto(d, a, b))
+                if (ehLinha(f)) {
+                    val ls = linhasDe(f, a.pageNum, retangulosDoTexto(d, a, b, true))
+                    if (ls.isNotEmpty()) {
+                        val formas = ls.map { RectF(it.x1, it.y - 3f, it.x2, it.y + 3f) }
+                        desfazer.add(Marca(emptyList(), a.pageNum, formas, ls[0].cor, emptyList(), null, ls))
+                        refazer.clear()
+                    }
+                    pintarMarcas()
+                    return@launch
+                }
+                val formas = formasMarca(a.pageNum, retangulosDoTexto(d, a, b, true))
                 pintarMarcas()
                 val editavel = d as? EditablePdfDocument ?: return@launch
                 if (formas.isEmpty()) return@launch
@@ -504,7 +601,7 @@ fun Leitor(
                     ids = editavel.applyEdits(rascunho.toEditsDraft())
                 }
                 refazer.removeAt(refazer.lastIndex)
-                desfazer.add(Marca(ids, marca.pagina, marca.formas, marca.visual, marca.anotacoes, marca.caixa))
+                desfazer.add(Marca(ids, marca.pagina, marca.formas, marca.visual, marca.anotacoes, marca.caixa, marca.linhas))
                 pintarMarcas()
                 atualizarVisor()
             } catch (e: Exception) {
@@ -632,6 +729,7 @@ fun Leitor(
             try {
                 // Textos e comentários só entram no PDF agora, escritos como texto de verdade (PdfBox).
                 val caixas = desfazer.mapNotNull { it.caixa }
+                val linhas = desfazer.flatMap { it.linhas }
                 withContext(Dispatchers.IO) {
                     val temp = java.io.File(ctx.cacheDir, "salvar.pdf")
                     android.os.ParcelFileDescriptor.open(
@@ -646,7 +744,8 @@ fun Leitor(
                     val saida = ctx.contentResolver.openOutputStream(destino, "wt")
                         ?: throw IllegalStateException("sem acesso ao destino")
                     saida.use { out ->
-                        if (caixas.isEmpty()) temp.inputStream().use { it.copyTo(out) } else gravarCaixas(ctx, temp, caixas, out, senha)
+                        if (caixas.isEmpty() && linhas.isEmpty()) temp.inputStream().use { it.copyTo(out) }
+                        else gravarCaixas(ctx, temp, caixas, out, senha, linhas)
                     }
                     temp.delete()
                 }
@@ -1011,12 +1110,17 @@ fun Leitor(
                             val sel = selCaixa
                             var alvo: Marca? = null
                             var redim = false
+                            var lado = false
                             if (sel != null && sel.pagina == inicio.pageNum) {
                                 val r = sel.formas.first()
                                 val canto = estado.pdfPointToVisibleOffset(PdfPoint(sel.pagina, r.right, r.bottom))
+                                val meioLado = estado.pdfPointToVisibleOffset(PdfPoint(sel.pagina, r.right, (r.top + r.bottom) / 2f))
                                 if (canto.isSpecified && (canto - down.position).getDistance() < 28.dp.toPx()) {
                                     alvo = sel
                                     redim = true
+                                } else if (meioLado.isSpecified && (meioLado - down.position).getDistance() < 28.dp.toPx()) {
+                                    alvo = sel
+                                    lado = true
                                 }
                             }
                             if (alvo == null) alvo = caixaEm(inicio)
@@ -1025,9 +1129,30 @@ fun Leitor(
                                 val larg0 = alvo.formas.first().width()
                                 var atualM: Marca = alvo
                                 var mexeu = false
+                                var pinca = false
+                                var distA = 0f
                                 selCaixa = alvo
                                 while (true) {
                                     val ev = awaitPointerEvent(PointerEventPass.Initial)
+                                    val dedos = ev.changes.filter { it.pressed }
+                                    if (dedos.size >= 2) {
+                                        // Pinça com a caixa selecionada: muda o tamanho dela.
+                                        val dist = (dedos[0].position - dedos[1].position).getDistance()
+                                        val cx = atualM.caixa
+                                        if (pinca && distA > 0f && cx != null) {
+                                            trocarCaixa(atualM, cx.copia(escala = (cx.escala * dist / distA).coerceIn(0.4f, 6f)))?.let { atualM = it }
+                                        }
+                                        pinca = true
+                                        mexeu = true
+                                        distA = dist
+                                        ev.changes.forEach { it.consume() }
+                                        continue
+                                    }
+                                    if (pinca) {
+                                        // Sobrou um dedo depois da pinça: ignora até soltar.
+                                        ev.changes.forEach { it.consume() }
+                                        if (dedos.isEmpty()) break else continue
+                                    }
                                     val c = ev.changes.firstOrNull { it.id == down.id } ?: break
                                     c.consume()
                                     if (!mexeu && (c.position - down.position).getDistance() > viewConfiguration.touchSlop) mexeu = true
@@ -1036,19 +1161,19 @@ fun Leitor(
                                         if (pos != null && pos.pageNum == orig.pagina) {
                                             val nova = if (redim) {
                                                 val e = (orig.escala * (pos.x - orig.x) / larg0).coerceIn(0.4f, 6f)
-                                                Caixa(orig.pagina, orig.x, orig.y, orig.texto, orig.comentario, orig.cor, e)
+                                                orig.copia(escala = e)
+                                            } else if (lado) {
+                                                // Só a largura: o texto quebra de novo dentro da nova largura.
+                                                orig.copia(larg = ((pos.x - orig.x) / orig.escala).coerceIn(40f, 600f))
                                             } else {
-                                                Caixa(
-                                                    orig.pagina, orig.x + (pos.x - inicio.x), orig.y + (pos.y - inicio.y),
-                                                    orig.texto, orig.comentario, orig.cor, orig.escala,
-                                                )
+                                                orig.copia(x = orig.x + (pos.x - inicio.x), y = orig.y + (pos.y - inicio.y))
                                             }
                                             trocarCaixa(atualM, nova)?.let { atualM = it }
                                         }
                                     }
                                     if (!c.pressed) break
                                 }
-                                if (!mexeu && !redim && sel === alvo) editandoCaixa = atualM
+                                if (!mexeu && !redim && !lado && sel === alvo) editandoCaixa = atualM
                                 return@awaitEachGesture
                             }
                         }
@@ -1068,10 +1193,17 @@ fun Leitor(
                                     pintarMarcas() // cancela a marcação que estava em andamento
                                 } else if (distAnterior > 0f) {
                                     val fator = dist / distAnterior
-                                    val mover = centro - centroAnterior
-                                    val base = if (zoomBase > 0f) zoomBase else estado.zoom
-                                    val novo = (estado.zoom * fator).coerceIn(base * 0.25f, base * 6f)
-                                    zoomEm(novo, centro, mover)
+                                    val sp = selCaixa
+                                    val cp = sp?.caixa
+                                    if (sp != null && cp != null && (f == Ferramenta.Texto || f == Ferramenta.Comentario)) {
+                                        // Com uma caixa selecionada, a pinça muda o tamanho dela (e não o zoom da página).
+                                        trocarCaixa(sp, cp.copia(escala = (cp.escala * fator).coerceIn(0.4f, 6f)))
+                                    } else {
+                                        val mover = centro - centroAnterior
+                                        val base = if (zoomBase > 0f) zoomBase else estado.zoom
+                                        val novo = (estado.zoom * fator).coerceIn(base * 0.25f, base * 6f)
+                                        zoomEm(novo, centro, mover)
+                                    }
                                 }
                                 distAnterior = dist
                                 centroAnterior = centro
@@ -1204,6 +1336,19 @@ fun Leitor(
                         // Lê o estado do visualizador para redesenhar ao rolar ou dar zoom.
                         @Suppress("UNUSED_VARIABLE") val acompanha =
                             estado.zoom + estado.firstVisiblePage + estado.firstVisiblePageOffset.x + estado.firstVisiblePageOffset.y + estado.visiblePagesCount
+                        // Riscado e sublinhado: linhas vetoriais, nítidas em qualquer zoom.
+                        (desfazer.flatMap { it.linhas } + previaLinhas).forEach { l ->
+                            try {
+                                val ini = estado.pdfPointToVisibleOffset(PdfPoint(l.pagina, l.x1, l.y))
+                                val fimL = estado.pdfPointToVisibleOffset(PdfPoint(l.pagina, l.x2, l.y))
+                                val abaixo = estado.pdfPointToVisibleOffset(PdfPoint(l.pagina, l.x1, l.y + 10f))
+                                if (ini.isSpecified && fimL.isSpecified && abaixo.isSpecified) {
+                                    val pxPorPt = (abaixo.y - ini.y) / 10f
+                                    drawLine(Color(l.cor), ini, fimL, strokeWidth = max(1f, l.espessura * pxPorPt))
+                                }
+                            } catch (_: Exception) {
+                            }
+                        }
                         desfazer.forEach { m ->
                             val c = m.caixa ?: return@forEach
                             val r = m.formas.first()
@@ -1221,6 +1366,12 @@ fun Leitor(
                                         )
                                         drawCircle(Color.White, 11.dp.toPx(), center = b)
                                         drawCircle(acentoCaixa, 8.dp.toPx(), center = b)
+                                        // Alça do meio do lado direito: só a largura.
+                                        val lado = estado.pdfPointToVisibleOffset(PdfPoint(m.pagina, r.right, (r.top + r.bottom) / 2f))
+                                        if (lado.isSpecified) {
+                                            drawCircle(Color.White, 9.dp.toPx(), center = lado)
+                                            drawCircle(acentoCaixa, 6.dp.toPx(), center = lado)
+                                        }
                                     }
                                 }
                             } catch (_: Exception) {
@@ -1296,13 +1447,36 @@ fun Leitor(
             ) { Icon(Icons.Rounded.FullscreenExit, contentDescription = "Sair", tint = Color.White) }
         }
 
+        /** Muda a caixa selecionada (cor, tamanho do texto, negrito, alinhamento, rabinho). */
+        fun alterarCaixa(mudar: (Caixa) -> Caixa) {
+            val m = selCaixa ?: return
+            val c = m.caixa ?: return
+            trocarCaixa(m, mudar(c))
+        }
+        val selC = selCaixa?.caixa
+        val formato = if (selC != null && (ferramenta == Ferramenta.Texto || ferramenta == Ferramenta.Comentario)) {
+            AcoesFormato(
+                comentario = selC.comentario, negrito = selC.negrito, alinhar = selC.alinhar, estilo = selC.estilo,
+                menos = { alterarCaixa { it.copia(tam = (it.tam - 0.1f).coerceAtLeast(0.5f)) } },
+                mais = { alterarCaixa { it.copia(tam = (it.tam + 0.1f).coerceAtMost(3f)) } },
+                onNegrito = { alterarCaixa { it.copia(negrito = !it.negrito) } },
+                onAlinhar = { alterarCaixa { it.copia(alinhar = (it.alinhar + 1) % 3) } },
+                onEstilo = { alterarCaixa { it.copia(estilo = (it.estilo + 1) % 5) } },
+            )
+        } else null
         if (barra && !recolhida) {
             BarraDeMarcacao(
+                formato = formato,
                 ferramenta = ferramenta,
                 paleta = paleta,
                 indiceCor = indiceCor,
                 onFerramenta = { f -> ferramenta = if (ferramenta == f) null else f },
-                onCor = { indiceCor = it },
+                onCor = { i ->
+                    indiceCor = i
+                    if (ferramenta == Ferramenta.Texto || ferramenta == Ferramenta.Comentario) {
+                        alterarCaixa { it.copia(cor = paleta[i.coerceIn(paleta.indices)].toArgb()) }
+                    }
+                },
                 onLimpar = { if (desfazer.isNotEmpty()) confirmaLimpar = true },
                 onRecolher = {
                     recolhida = true
@@ -1581,7 +1755,7 @@ fun Leitor(
         var texto by remember(marca) { mutableStateOf(c.texto) }
         CaixaDialogo(
             "Editar", onFechar = { editandoCaixa = null }, textoAcao = "Alterar",
-            onAcao = { if (texto.isNotBlank()) trocarCaixa(marca, Caixa(c.pagina, c.x, c.y, texto.trim(), c.comentario, c.cor, c.escala)) },
+            onAcao = { if (texto.isNotBlank()) trocarCaixa(marca, c.copia(texto = texto.trim())) },
         ) {
             CampoNativo(texto, linhas = 3, selecionar = false) { texto = it }
         }
@@ -1674,6 +1848,7 @@ fun Leitor(
 
 @Composable
 private fun BarraDeMarcacao(
+    formato: AcoesFormato?,
     ferramenta: Ferramenta?,
     paleta: List<Color>,
     indiceCor: Int,
@@ -1685,6 +1860,57 @@ private fun BarraDeMarcacao(
 ) {
     val cinza = MaterialTheme.colorScheme.onSurfaceVariant
     Column(modifier.fillMaxWidth()) {
+        // Formatação da caixa selecionada (texto ou comentário)
+        if (formato != null) {
+            Surface(
+                modifier = Modifier.padding(horizontal = 16.dp).fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                shadowElevation = 6.dp,
+            ) {
+                Row(
+                    Modifier.height(48.dp).padding(horizontal = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                ) {
+                    @Composable
+                    fun Botao(icone: ImageVector, descricao: String, ativo: Boolean, acao: () -> Unit) {
+                        Box(
+                            Modifier.size(40.dp)
+                                .background(
+                                    if (ativo) MaterialTheme.colorScheme.surfaceContainerHighest else Color.Transparent,
+                                    RoundedCornerShape(10.dp),
+                                )
+                                .clickable(onClick = acao),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(icone, contentDescription = descricao, tint = if (ativo) LocalAcento.current else cinza, modifier = Modifier.size(22.dp))
+                        }
+                    }
+                    Botao(Icons.Rounded.TextDecrease, "Texto menor", false, formato.menos)
+                    Botao(Icons.Rounded.TextIncrease, "Texto maior", false, formato.mais)
+                    Botao(Icons.Rounded.FormatBold, "Negrito", formato.negrito, formato.onNegrito)
+                    Botao(
+                        when (formato.alinhar) {
+                            1 -> Icons.Rounded.FormatAlignCenter
+                            2 -> Icons.Rounded.FormatAlignRight
+                            else -> Icons.Rounded.FormatAlignLeft
+                        },
+                        "Alinhar", false, formato.onAlinhar,
+                    )
+                    if (formato.comentario) Botao(
+                        when (formato.estilo) {
+                            0 -> Icons.Rounded.ChatBubble
+                            1 -> Icons.Rounded.RoundedCorner
+                            2 -> Icons.Rounded.CropSquare
+                            3 -> Icons.Rounded.StickyNote2
+                            else -> Icons.Rounded.CheckBoxOutlineBlank
+                        },
+                        "Estilo", false, formato.onEstilo,
+                    )
+                }
+            }
+        }
         // Faixa escura com as cores, só enquanto uma ferramenta está ligada
         if (ferramenta != null && ferramenta != Ferramenta.Apagar) {
             Surface(

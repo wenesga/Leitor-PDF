@@ -141,6 +141,7 @@ fun Inicio(vm: MainViewModel, onAjustes: () -> Unit) {
     LaunchedEffect(Unit) { vm.atualizar() }
     val escopo = androidx.compose.runtime.rememberCoroutineScope()
     var renomear by remember { mutableStateOf<PdfItem?>(null) }
+    var removerUm by remember { mutableStateOf<PdfItem?>(null) }
     var selecionados by remember { mutableStateOf(setOf<String>()) }
     var confirmarRemocao by remember { mutableStateOf(false) }
     val emSelecao = selecionados.isNotEmpty()
@@ -357,7 +358,7 @@ fun Inicio(vm: MainViewModel, onAjustes: () -> Unit) {
             // O indicador segue o dedo: posição contínua do pager (página + fração do arrasto).
             Segmentado(
                 abas, pager.targetPage, Modifier.padding(horizontal = 20.dp, vertical = 14.dp),
-                posicao = { pager.currentPage + pager.currentPageOffsetFraction },
+                posicao = { pager.currentPage + pager.currentPageOffsetFraction }, compacto = true,
             ) { vm.aba.value = it }
 
             androidx.compose.foundation.pager.HorizontalPager(
@@ -450,7 +451,7 @@ fun Inicio(vm: MainViewModel, onAjustes: () -> Unit) {
                             // Já em seleção, quem trata o segurar é o gesto da grade (marca ou desmarca em faixa).
                             onSelecionar = { if (!emSelecao) selecionados = selecionados + item.uri },
                             onFavorito = { vm.alternarFavorito(item) },
-                            onRemover = { vm.remover(item) },
+                            onRemover = { removerUm = item },
                             onRenomear = { renomear = item },
                             onPropriedades = { propriedades = item },
                             onCompartilhar = {
@@ -470,6 +471,15 @@ fun Inicio(vm: MainViewModel, onAjustes: () -> Unit) {
     }
 
     propriedades?.let { alvo -> CaixaPropriedades(alvo) { propriedades = null } }
+
+    removerUm?.let { alvo ->
+        CaixaDialogo(
+            titulo = "Remover?",
+            onFechar = { removerUm = null },
+            textoAcao = "Remover",
+            onAcao = { vm.remover(alvo) },
+        )
+    }
 
     if (confirmarRemocao) {
         CaixaDialogo(

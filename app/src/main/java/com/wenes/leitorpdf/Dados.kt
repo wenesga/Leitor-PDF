@@ -254,20 +254,59 @@ class Caixa(
     val comentario: Boolean,
     val cor: Int,
     val escala: Float = 1f,
-)
+    /** Largura da caixa em pontos (antes da escala). 0 = automática: quebra em 220 e ajusta ao texto. */
+    val larg: Float = 0f,
+    /** Tamanho do texto, à parte do tamanho da caixa. */
+    val tam: Float = 1f,
+    /** Só no comentário: 0 balão, 1 arredondado, 2 reto, 3 nota, 4 só contorno. */
+    val estilo: Int = 0,
+    val negrito: Boolean = false,
+    /** 0 esquerda, 1 centro, 2 direita. */
+    val alinhar: Int = 0,
+) {
+    fun copia(
+        x: Float = this.x, y: Float = this.y, texto: String = this.texto, cor: Int = this.cor, escala: Float = this.escala,
+        larg: Float = this.larg, tam: Float = this.tam, estilo: Int = this.estilo,
+        negrito: Boolean = this.negrito, alinhar: Int = this.alinhar,
+    ) = Caixa(pagina, x, y, texto, comentario, cor, escala, larg, tam, estilo, negrito, alinhar)
+
+    /** O texto é medido uma vez por caixa (e não a cada quadro desenhado): sem tremer ao mexer nas alças. */
+    val layoutPronto: Pair<android.text.StaticLayout, android.text.TextPaint> by lazy(LazyThreadSafetyMode.NONE) { layoutDaCaixa(this) }
+}
+
+private fun margemDe(c: Caixa) = if (c.comentario) 6f else 0f
+private fun temRabo(c: Caixa) = c.comentario && c.estilo == 0
+private fun raboDe(c: Caixa) = if (temRabo(c)) RABINHO else 0f
+
+/** Raio dos cantos de cada estilo; [corpo] e [w] na mesma unidade de [unidade]. */
+private fun raioDe(c: Caixa, corpo: Float, w: Float, unidade: Float): Float = when (c.estilo) {
+    2, 3 -> 0f
+    else -> 4f * unidade
+}
 
 // O texto é medido e desenhado 10 vezes maior e reduzido depois: as letras ficam nítidas em qualquer zoom.
 private const val K = 10f
 
 private fun layoutDaCaixa(c: Caixa): Pair<android.text.StaticLayout, android.text.TextPaint> {
     val pincel = android.text.TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-        textSize = 12f * K * c.escala
+        textSize = 12f * K * c.escala * c.tam
         color = if (c.comentario) 0xFF1A1A1A.toInt() else c.cor
+        if (c.negrito) typeface = android.graphics.Typeface.DEFAULT_BOLD
     }
-    val layout = android.text.StaticLayout.Builder.obtain(
-        c.texto, 0, c.texto.length, pincel, (220f * K * c.escala).toInt(),
-    ).build()
-    return layout to pincel
+    val alinhamento = when (c.alinhar) {
+        1 -> android.text.Layout.Alignment.ALIGN_CENTER
+        2 -> android.text.Layout.Alignment.ALIGN_OPPOSITE
+        else -> android.text.Layout.Alignment.ALIGN_NORMAL
+    }
+    fun montar(largura: Int) = android.text.StaticLayout.Builder.obtain(c.texto, 0, c.texto.length, pincel, largura)
+        .setAlignment(alinhamento).build()
+    if (c.larg > 0f) {
+        // Largura escolhida: o texto quebra dentro dela (menos a margem do balão).
+        return montar(((c.larg - 2f * margemDe(c)) * K * c.escala).toInt().coerceAtLeast(K.toInt())) to pincel
+    }
+    // Largura automática: quebra em 220 e depois ajusta à linha mais larga, para o alinhamento valer.
+    val primeiro = montar((220f * K * c.escala).toInt())
+    return montar(kotlin.math.ceil(larguraDoTexto(primeiro)).toInt().coerceAtLeast(1)) to pincel
 }
 
 private fun larguraDoTexto(l: android.text.StaticLayout): Float {
@@ -278,20 +317,20 @@ private fun larguraDoTexto(l: android.text.StaticLayout): Float {
 
 /** Largura e altura da caixa, em pontos do PDF (o balão inclui o rabinho). */
 fun medirCaixa(c: Caixa): Pair<Float, Float> {
-    val (layout, _) = layoutDaCaixa(c)
-    val margem = if (c.comentario) 6f * K * c.escala else 0f
-    val rabo = if (c.comentario) RABINHO * K * c.escala else 0f
-    val w = kotlin.math.ceil(larguraDoTexto(layout) + 2 * margem)
+    val (layout, _) = c.layoutPronto
+    val margem = margemDe(c) * K * c.escala
+    val rabo = raboDe(c) * K * c.escala
+    val w = if (c.larg > 0f) c.larg * K * c.escala else kotlin.math.ceil(larguraDoTexto(layout) + 2 * margem)
     return (w / K).coerceAtLeast(1f) to ((layout.height + 2 * margem + rabo) / K)
 }
 
 /** Desenha a caixa na tela com o canto de cima à esquerda em ([esq], [topo]); [pxPorPonto] é o zoom atual. */
 fun desenharCaixa(tela: android.graphics.Canvas, c: Caixa, esq: Float, topo: Float, pxPorPonto: Float) {
-    val (layout, _) = layoutDaCaixa(c)
+    val (layout, _) = c.layoutPronto
     val e = c.escala
-    val margem = if (c.comentario) 6f * K * e else 0f
-    val rabo = if (c.comentario) RABINHO * K * e else 0f
-    val w = kotlin.math.ceil(larguraDoTexto(layout) + 2 * margem)
+    val margem = margemDe(c) * K * e
+    val rabo = raboDe(c) * K * e
+    val w = if (c.larg > 0f) c.larg * K * e else kotlin.math.ceil(larguraDoTexto(layout) + 2 * margem)
     val corpo = layout.height + 2 * margem
     tela.save()
     tela.translate(esq, topo)
@@ -300,14 +339,43 @@ fun desenharCaixa(tela: android.graphics.Canvas, c: Caixa, esq: Float, topo: Flo
         val enchimento = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
             color = (c.cor and 0x00FFFFFF) or (0xA6 shl 24)
         }
-        tela.drawRoundRect(0f, 0f, w, corpo, 4f * K * e, 4f * K * e, enchimento)
-        val rabinho = android.graphics.Path().apply {
-            moveTo(8f * K * e, corpo)
-            lineTo(5f * K * e, corpo + rabo)
-            lineTo(16f * K * e, corpo)
-            close()
+        val raio = raioDe(c, corpo, w, K * e)
+        when (c.estilo) {
+            3 -> {
+                // Nota: canto de cima à direita dobrado.
+                val d = 10f * K * e
+                val nota = android.graphics.Path().apply {
+                    moveTo(0f, 0f); lineTo(w - d, 0f); lineTo(w, d); lineTo(w, corpo); lineTo(0f, corpo); close()
+                }
+                tela.drawPath(nota, enchimento)
+                val dobra = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                    val r = (((c.cor shr 16) and 0xFF) * 0.75f).toInt()
+                    val g = (((c.cor shr 8) and 0xFF) * 0.75f).toInt()
+                    val b = ((c.cor and 0xFF) * 0.75f).toInt()
+                    color = (0xD0 shl 24) or (r shl 16) or (g shl 8) or b
+                }
+                val canto = android.graphics.Path().apply { moveTo(w - d, 0f); lineTo(w - d, d); lineTo(w, d); close() }
+                tela.drawPath(canto, dobra)
+            }
+            4 -> {
+                val linha = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                    style = android.graphics.Paint.Style.STROKE
+                    strokeWidth = 1.5f * K * e
+                    color = c.cor or (0xFF shl 24)
+                }
+                tela.drawRoundRect(0f, 0f, w, corpo, raio, raio, linha)
+            }
+            else -> tela.drawRoundRect(0f, 0f, w, corpo, raio, raio, enchimento)
         }
-        tela.drawPath(rabinho, enchimento)
+        if (temRabo(c)) {
+            val rabinho = android.graphics.Path().apply {
+                moveTo(8f * K * e, corpo)
+                lineTo(5f * K * e, corpo + rabo)
+                lineTo(16f * K * e, corpo)
+                close()
+            }
+            tela.drawPath(rabinho, enchimento)
+        }
     }
     tela.translate(margem, margem)
     layout.draw(tela)
@@ -319,11 +387,16 @@ fun desenharCaixa(tela: android.graphics.Canvas, c: Caixa, esq: Float, topo: Flo
  * Grava as caixas no PDF como texto de verdade (a PdfBox escreve na página, em vetor): nítido em qualquer zoom.
  * [entrada] é o PDF já salvo pelo editor (com marca-texto, sublinhado e riscado); o resultado vai para [saida].
  */
-fun gravarCaixas(ctx: Context, entrada: java.io.File, caixas: List<Caixa>, saida: java.io.OutputStream, senha: String? = null) {
+fun gravarCaixas(
+    ctx: Context, entrada: java.io.File, caixas: List<Caixa>, saida: java.io.OutputStream, senha: String? = null,
+    linhas: List<LinhaPdf> = emptyList(),
+) {
     com.tom_roush.pdfbox.android.PDFBoxResourceLoader.init(ctx)
     com.tom_roush.pdfbox.pdmodel.PDDocument.load(entrada, senha ?: "").use { doc ->
         val fonte = com.tom_roush.pdfbox.pdmodel.font.PDType1Font.HELVETICA
-        caixas.groupBy { it.pagina }.forEach { (n, lista) ->
+        (caixas.map { it.pagina } + linhas.map { it.pagina }).toSortedSet().forEach { n ->
+            val lista = caixas.filter { it.pagina == n }
+            val retas = linhas.filter { it.pagina == n }
             val pagina = doc.getPage(n)
             val area = pagina.cropBox
             // Os pontos da caixa contam do canto de cima à esquerda; o PDF conta de baixo.
@@ -334,8 +407,9 @@ fun gravarCaixas(ctx: Context, entrada: java.io.File, caixas: List<Caixa>, saida
             ).use { cs ->
                 lista.forEach { c ->
                     val e = c.escala
-                    val (layout, _) = layoutDaCaixa(c)
-                    val margem = if (c.comentario) 6f * e else 0f
+                    val (layout, _) = c.layoutPronto
+                    val margem = margemDe(c) * e
+                    val fonteDaCaixa = if (c.negrito) com.tom_roush.pdfbox.pdmodel.font.PDType1Font.HELVETICA_BOLD else fonte
                     if (c.comentario) {
                         val w = medirCaixa(c).first
                         val corpo = layout.height / K + 2 * margem
@@ -344,26 +418,56 @@ fun gravarCaixas(ctx: Context, entrada: java.io.File, caixas: List<Caixa>, saida
                         cs.saveGraphicsState()
                         cs.setGraphicsStateParameters(gs)
                         cs.setNonStrokingColor((c.cor shr 16) and 0xFF, (c.cor shr 8) and 0xFF, c.cor and 0xFF)
-                        val r = 4f * e
+                        val r = raioDe(c, corpo, w, e)
                         val x0 = px(c.x)
                         val x1 = px(c.x + w)
                         val yTopo = py(c.y)
                         val yBase = py(c.y + corpo)
-                        cs.moveTo(x0 + r, yBase)
-                        cs.lineTo(x1 - r, yBase)
-                        cs.curveTo(x1, yBase, x1, yBase, x1, yBase + r)
-                        cs.lineTo(x1, yTopo - r)
-                        cs.curveTo(x1, yTopo, x1, yTopo, x1 - r, yTopo)
-                        cs.lineTo(x0 + r, yTopo)
-                        cs.curveTo(x0, yTopo, x0, yTopo, x0, yTopo - r)
-                        cs.lineTo(x0, yBase + r)
-                        cs.curveTo(x0, yBase, x0, yBase, x0 + r, yBase)
-                        cs.fill()
-                        cs.moveTo(px(c.x + 8f * e), yBase + 0.5f)
-                        cs.lineTo(px(c.x + 5f * e), py(c.y + corpo + RABINHO * e))
-                        cs.lineTo(px(c.x + 16f * e), yBase + 0.5f)
-                        cs.closePath()
-                        cs.fill()
+                        if (c.estilo == 3) {
+                            val d = 10f * e
+                            cs.moveTo(x0, yBase)
+                            cs.lineTo(x1, yBase)
+                            cs.lineTo(x1, yTopo - d)
+                            cs.lineTo(x1 - d, yTopo)
+                            cs.lineTo(x0, yTopo)
+                            cs.closePath()
+                            cs.fill()
+                            cs.setNonStrokingColor(
+                                (((c.cor shr 16) and 0xFF) * 0.75f).toInt(),
+                                (((c.cor shr 8) and 0xFF) * 0.75f).toInt(),
+                                ((c.cor and 0xFF) * 0.75f).toInt(),
+                            )
+                            cs.moveTo(x1 - d, yTopo)
+                            cs.lineTo(x1 - d, yTopo - d)
+                            cs.lineTo(x1, yTopo - d)
+                            cs.closePath()
+                            cs.fill()
+                        } else {
+                            cs.moveTo(x0 + r, yBase)
+                            cs.lineTo(x1 - r, yBase)
+                            cs.curveTo(x1, yBase, x1, yBase, x1, yBase + r)
+                            cs.lineTo(x1, yTopo - r)
+                            cs.curveTo(x1, yTopo, x1, yTopo, x1 - r, yTopo)
+                            cs.lineTo(x0 + r, yTopo)
+                            cs.curveTo(x0, yTopo, x0, yTopo, x0, yTopo - r)
+                            cs.lineTo(x0, yBase + r)
+                            cs.curveTo(x0, yBase, x0, yBase, x0 + r, yBase)
+                            if (c.estilo == 4) {
+                                cs.setStrokingColor((c.cor shr 16) and 0xFF, (c.cor shr 8) and 0xFF, c.cor and 0xFF)
+                                cs.setLineWidth(1.5f * e)
+                                cs.closePath()
+                                cs.stroke()
+                            } else {
+                                cs.fill()
+                            }
+                        }
+                        if (temRabo(c)) {
+                            cs.moveTo(px(c.x + 8f * e), yBase + 0.5f)
+                            cs.lineTo(px(c.x + 5f * e), py(c.y + corpo + RABINHO * e))
+                            cs.lineTo(px(c.x + 16f * e), yBase + 0.5f)
+                            cs.closePath()
+                            cs.fill()
+                        }
                         cs.restoreGraphicsState()
                     }
                     val corTexto = if (c.comentario) 0x1A1A1A else c.cor
@@ -374,15 +478,23 @@ fun gravarCaixas(ctx: Context, entrada: java.io.File, caixas: List<Caixa>, saida
                         // A fonte padrão do PDF só tem letras do alfabeto latino: o resto vira "?".
                         val seguro = buildString {
                             linha.forEach { ch ->
-                                try { fonte.encode(ch.toString()); append(ch) } catch (_: Exception) { append('?') }
+                                try { fonteDaCaixa.encode(ch.toString()); append(ch) } catch (_: Exception) { append('?') }
                             }
                         }
                         cs.beginText()
-                        cs.setFont(fonte, 12f * e)
-                        cs.newLineAtOffset(px(c.x + margem), py(c.y + margem + layout.getLineBaseline(i) / K))
+                        cs.setFont(fonteDaCaixa, 12f * e * c.tam)
+                        cs.newLineAtOffset(px(c.x + margem + layout.getLineLeft(i) / K), py(c.y + margem + layout.getLineBaseline(i) / K))
                         cs.showText(seguro)
                         cs.endText()
                     }
+                }
+                // Riscado e sublinhado: linha vetorial na altura medida pela linha de base do texto.
+                retas.forEach { r ->
+                    cs.setStrokingColor((r.cor shr 16) and 0xFF, (r.cor shr 8) and 0xFF, r.cor and 0xFF)
+                    cs.setLineWidth(r.espessura)
+                    cs.moveTo(px(r.x1), py(r.y))
+                    cs.lineTo(px(r.x2), py(r.y))
+                    cs.stroke()
                 }
             }
         }
@@ -506,3 +618,78 @@ fun definirSenhaPdf(ctx: Context, origem: Uri, nome: String, senhaAtual: String?
         temp.delete()
     }
 }
+
+/** Linha reta no PDF (riscado ou sublinhado), em pontos da página contados do canto de cima à esquerda. */
+class LinhaPdf(val pagina: Int, val x1: Float, val x2: Float, val y: Float, val espessura: Float, val cor: Int)
+
+/** Uma letra do texto da página: onde começa e termina, a linha de base e o tamanho da fonte. */
+class Glifo(val x: Float, val x2: Float, val base: Float, val tam: Float)
+
+/**
+ * Mede o texto do PDF com a PdfBox: dá a linha de base e o tamanho da fonte de cada letra.
+ * É assim que o riscado cai no meio das letras e o sublinhado logo abaixo, qualquer que seja a palavra.
+ */
+class Medidor(private val ctx: Context, private val uri: Uri, private val senha: String?) {
+    private var doc: com.tom_roush.pdfbox.pdmodel.PDDocument? = null
+    private var arquivo: java.io.File? = null
+    private val paginas = HashMap<Int, List<Glifo>>()
+
+    @Synchronized
+    fun glifos(pagina: Int): List<Glifo> = paginas.getOrPut(pagina) {
+        try {
+            val d = doc ?: abrir().also { doc = it }
+            val lista = ArrayList<Glifo>()
+            val leitor = object : com.tom_roush.pdfbox.text.PDFTextStripper() {
+                override fun writeString(text: String?, textPositions: MutableList<com.tom_roush.pdfbox.text.TextPosition>?) {
+                    textPositions?.forEach {
+                        lista += Glifo(it.xDirAdj, it.xDirAdj + it.widthDirAdj, it.yDirAdj, it.fontSizeInPt)
+                    }
+                }
+            }
+            leitor.startPage = pagina + 1
+            leitor.endPage = pagina + 1
+            leitor.getText(d)
+            lista
+        } catch (e: Exception) {
+            android.util.Log.e("LeitorPdf", "medir texto", e)
+            emptyList()
+        }
+    }
+
+    private fun abrir(): com.tom_roush.pdfbox.pdmodel.PDDocument {
+        com.tom_roush.pdfbox.android.PDFBoxResourceLoader.init(ctx)
+        val f = java.io.File(ctx.cacheDir, "medir-${System.nanoTime()}.pdf")
+        ctx.contentResolver.openInputStream(uri)!!.use { i -> f.outputStream().use { o -> i.copyTo(o) } }
+        arquivo = f
+        return com.tom_roush.pdfbox.pdmodel.PDDocument.load(f, senha ?: "")
+    }
+
+    @Synchronized
+    fun fechar() {
+        try { doc?.close() } catch (_: Exception) {}
+        arquivo?.delete()
+        doc = null
+        arquivo = null
+    }
+
+    /**
+     * Acha as letras dentro de [r] (a seleção de uma linha, em pontos do topo) e devolve a linha de base,
+     * o tamanho da fonte e onde o trecho começa e termina. Null se não achar nada (página escaneada).
+     */
+    fun medir(pagina: Int, r: android.graphics.RectF): FaixaMedida? {
+        val topo = minOf(r.top, r.bottom)
+        val baixo = maxOf(r.top, r.bottom)
+        val dentro = glifos(pagina).filter { g ->
+            val meio = (g.x + g.x2) / 2f
+            meio >= r.left && meio <= r.right && g.base >= topo && g.base <= baixo + 0.5f * g.tam
+        }
+        if (dentro.isEmpty()) return null
+        // Vários tamanhos na mesma seleção: vale a linha de base com mais letras.
+        val grupo = dentro.groupBy { Math.round(it.base * 2f) }.maxByOrNull { it.value.size }!!.value
+        val tam = grupo.map { it.tam }.sorted()[grupo.size / 2]
+        val base = grupo.map { it.base }.sorted()[grupo.size / 2]
+        return FaixaMedida(grupo.minOf { it.x }, grupo.maxOf { it.x2 }, base, tam)
+    }
+}
+
+class FaixaMedida(val x1: Float, val x2: Float, val base: Float, val tam: Float)
