@@ -18,7 +18,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
@@ -46,6 +49,7 @@ fun Ajustes(vm: MainViewModel, onVoltar: () -> Unit) {
     val cfg by vm.config.collectAsStateWithLifecycle()
     val pastas by vm.pastas.collectAsStateWithLifecycle()
     val c = cfg ?: return
+    var pastaParaRemover by remember { mutableStateOf<String?>(null) }
     val escuro = LocalEscuro.current
     val acento = LocalAcento.current
     val textoNormal = MaterialTheme.colorScheme.onSurface
@@ -139,10 +143,27 @@ fun Ajustes(vm: MainViewModel, onVoltar: () -> Unit) {
                             nome, color = textoNormal, maxLines = 1, overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f).padding(horizontal = 16.dp),
                         )
-                        IconButton(onClick = { vm.removerPasta(p) }) {
-                            Icon(Icons.Rounded.Close, contentDescription = "Remover", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        IconButton(onClick = { pastaParaRemover = p }) {
+                            Icon(Icons.Rounded.Delete, contentDescription = "Remover", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
+                }
+            }
+            pastaParaRemover?.let { p ->
+                CaixaDialogo(
+                    titulo = "Remover?",
+                    onFechar = { pastaParaRemover = null },
+                    textoAcao = "Remover",
+                    destrutivo = true,
+                    onAcao = { vm.removerPasta(p) },
+                ) {
+                    Text(
+                        "Remover esta pasta?",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyLarge,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                 }
             }
         }

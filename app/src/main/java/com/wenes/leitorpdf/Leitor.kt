@@ -248,7 +248,8 @@ private fun formaDaFerramenta(f: Ferramenta, retangulos: List<RectF>): List<Rect
         Ferramenta.Marcar -> RectF(r.left, baixo, r.right, alto)
         Ferramenta.Sublinhar -> RectF(r.left, alto - espessura, r.right, alto)
         Ferramenta.Riscar -> {
-            val meio = (alto + baixo) / 2f
+            // A caixa do texto inclui o espaço de cima das letras altas; o meio das minúsculas fica mais embaixo.
+            val meio = alto - altura * 0.40f
             RectF(r.left, meio - espessura / 2f, r.right, meio + espessura / 2f)
         }
         else -> RectF(r.left, baixo, r.right, alto)
@@ -304,6 +305,9 @@ fun Leitor(
     var folhaVisual by remember { mutableStateOf(false) }
     var folhaMarcadores by remember { mutableStateOf(false) }
     var cheia by remember { mutableStateOf(false) }
+    // Em tela cheia, um toque esconde ou mostra tudo o que cobre a folha.
+    var ocultar by remember { mutableStateOf(false) }
+    LaunchedEffect(cheia) { if (!cheia) ocultar = false }
     var zoomBase by remember { mutableStateOf(0f) }
     var recolhida by remember { mutableStateOf(false) }
     var confirmaLimpar by remember { mutableStateOf(false) }
@@ -994,7 +998,7 @@ fun Leitor(
             else -> {
                 // Com uma ferramenta ligada, um dedo só marca as palavras. Para rolar ou dar zoom,
                 // toque na ferramenta de novo para desligar.
-                val gestos = Modifier.pointerInput(ferramenta) {
+                val gestos = Modifier.pointerInput(ferramenta, indiceCor) {
                     val f = ferramenta ?: return@pointerInput
                     val porToque = f == Ferramenta.Texto || f == Ferramenta.Comentario || f == Ferramenta.Apagar
                     awaitEachGesture {
@@ -1136,7 +1140,18 @@ fun Leitor(
                         ) selTexto = null
                     }
                 }
-                Box(corpo.then(aplicaFiltro).then(gestos).then(toqueFecha).onSizeChanged { tamanhoPdf = it }) {
+                // Tela cheia sem ferramenta: toque simples (sem consumir) esconde ou mostra os elementos.
+                val toqueOculta = Modifier.pointerInput(cheia, ferramenta, apresentando) {
+                    if (!cheia || ferramenta != null || apresentando) return@pointerInput
+                    awaitEachGesture {
+                        val d = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                        val up = waitForUpOrCancellation(PointerEventPass.Initial)
+                        if (up != null && (up.position - d.position).getDistance() < viewConfiguration.touchSlop &&
+                            selTexto == null
+                        ) ocultar = !ocultar
+                    }
+                }
+                Box(corpo.then(aplicaFiltro).then(gestos).then(toqueFecha).then(toqueOculta).onSizeChanged { tamanhoPdf = it }) {
                     PdfViewer(
                         pdfDocument = doc,
                         state = estado,
@@ -1146,7 +1161,9 @@ fun Leitor(
                         fastScrollConfig = androidx.pdf.compose.FastScrollConfiguration.withDrawableIdsAndDp(
                             R.drawable.sem_indicador,
                             // Bolinha na cor de destaque (tom forte, por ser preenchida).
-                            when (destaque) {
+                            when {
+                                cheia && ocultar -> R.drawable.sem_indicador
+                                else -> when (destaque) {
                                 0 -> R.drawable.thumb_rolagem_auto
                                 1 -> R.drawable.thumb_rolagem_vermelho
                                 2 -> if (LocalEscuro.current) R.drawable.thumb_rolagem_azul_escuro else R.drawable.thumb_rolagem_azul
@@ -1154,6 +1171,7 @@ fun Leitor(
                                 4 -> R.drawable.thumb_rolagem_roxo
                                 5 -> R.drawable.thumb_rolagem_turquesa
                                 else -> R.drawable.thumb_rolagem_laranja
+                                }
                             },
                             (-400).dp, 4.dp,
                         ),
@@ -1214,7 +1232,7 @@ fun Leitor(
         }
 
         // Número da página: fixo, embaixo no centro
-        if ((!barra || recolhida) && !buscando && doc != null) {
+        if ((!barra || recolhida) && !buscando && doc != null && !(cheia && ocultar)) {
             Row(
                 Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 20.dp)
                     .shadow(6.dp, RoundedCornerShape(50))
@@ -1270,7 +1288,7 @@ fun Leitor(
             }
         }
 
-        if (cheia) {
+        if (cheia && !ocultar) {
             IconButton(
                 onClick = { cheia = false },
                 modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(8.dp)

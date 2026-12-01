@@ -660,6 +660,24 @@ private fun CartaoPdf(
                 }
             }
             }
+            // Menu: sempre na posição de uma folha A4 (canto de cima à direita), qualquer que seja o formato.
+            // Se a miniatura cobre esse canto (retrato), a cor segue o fundo dela; senão (slide), segue o tema.
+            val corPontos = remember(m) {
+                if (m != null && m.width.toFloat() / m.height <= 0.8f) corSobre(m) else null
+            } ?: MaterialTheme.colorScheme.onSurfaceVariant
+            Box(Modifier.fillMaxSize().wrapContentSize(Alignment.Center).aspectRatio(0.707f)) {
+            Box(Modifier.align(Alignment.TopEnd).offset(x = 9.dp, y = (-5).dp)) {
+                IconButton(onClick = { menu = true }, modifier = Modifier.size(28.dp)) {
+                    Icon(Icons.Rounded.MoreVert, contentDescription = "Menu", tint = corPontos)
+                }
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, shape = RoundedCornerShape(16.dp), containerColor = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                    DropdownMenuItem(text = { Text("Compartilhar") }, onClick = { menu = false; onCompartilhar() })
+                    DropdownMenuItem(text = { Text("Renomear") }, onClick = { menu = false; onRenomear() })
+                    DropdownMenuItem(text = { Text("Propriedades") }, onClick = { menu = false; onPropriedades() })
+                    DropdownMenuItem(text = { Text("Remover") }, onClick = { menu = false; onRemover() })
+                }
+            }
+            }
             // Bolinha de seleção: sempre no mesmo canto do cartão, qualquer que seja o formato da página (A4 como base).
             if (selecionado) {
                 Icon(
@@ -678,18 +696,6 @@ private fun CartaoPdf(
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.align(Alignment.TopStart).padding(2.dp).size(18.dp),
                 )
-            }
-            // Encostado no canto do cartão (avança sobre a margem de 8 dp).
-            Box(Modifier.align(Alignment.TopEnd).offset(x = 8.dp, y = (-5).dp)) {
-                IconButton(onClick = { menu = true }, modifier = Modifier.size(28.dp)) {
-                    Icon(Icons.Rounded.MoreVert, contentDescription = "Menu", tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, shape = RoundedCornerShape(16.dp), containerColor = MaterialTheme.colorScheme.surfaceContainerHigh) {
-                    DropdownMenuItem(text = { Text("Compartilhar") }, onClick = { menu = false; onCompartilhar() })
-                    DropdownMenuItem(text = { Text("Renomear") }, onClick = { menu = false; onRenomear() })
-                    DropdownMenuItem(text = { Text("Propriedades") }, onClick = { menu = false; onPropriedades() })
-                    DropdownMenuItem(text = { Text("Remover") }, onClick = { menu = false; onRemover() })
-                }
             }
         }
         Row(
@@ -741,4 +747,18 @@ private fun legenda(item: PdfItem): String {
 fun tamanhoLegivel(b: Long): String = when {
     b >= 1_048_576 -> String.format(Locale("pt", "BR"), "%.1f MB", b / 1_048_576.0)
     else -> "${maxOf(1, b / 1024)} KB"
+}
+
+/** Cor dos três pontinhos: escura sobre miniatura clara, clara sobre miniatura escura (olha o canto de cima à direita). */
+private fun corSobre(b: android.graphics.Bitmap): Color {
+    var soma = 0f
+    var n = 0
+    for (i in 0 until 6) for (j in 0 until 6) {
+        val x = (b.width * (0.80f + 0.18f * i / 5f)).toInt().coerceIn(0, b.width - 1)
+        val y = (b.height * (0.02f + 0.12f * j / 5f)).toInt().coerceIn(0, b.height - 1)
+        val p = b.getPixel(x, y)
+        soma += 0.299f * android.graphics.Color.red(p) + 0.587f * android.graphics.Color.green(p) + 0.114f * android.graphics.Color.blue(p)
+        n++
+    }
+    return if (soma / n > 140f) Color(0xFF3C4043) else Color(0xFFE8EAED)
 }
