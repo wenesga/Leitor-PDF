@@ -60,6 +60,14 @@ fun corDaBolinha(d: Destaque, ctx: Context, escuro: Boolean): Color = when {
     else -> d.forte
 }
 
+/** Cor suave ligada nas Configurações. */
+val LocalSuave = staticCompositionLocalOf { false }
+
+/** Fundo e conteúdo no estilo tonal do Material 3, a partir da cor cheia. */
+fun tonal(cor: Color, escuro: Boolean): Pair<Color, Color> =
+    if (escuro) lerp(cor, Color.Black, 0.60f) to lerp(cor, Color.White, 0.75f)
+    else lerp(cor, Color.White, 0.80f) to lerp(cor, Color.Black, 0.35f)
+
 @Composable
 fun TemaApp(cfg: Config, content: @Composable () -> Unit) {
     val ctx = LocalContext.current
@@ -80,12 +88,23 @@ fun TemaApp(cfg: Config, content: @Composable () -> Unit) {
     }
     val escolhido = fundos[cfg.fundo.coerceIn(fundos.indices)]
     val fundo = escolhido.cor
+    // Suave: o botão fica num tom mais fechado (o texto branco continua legível) e o fundo leve vira tonal.
+    var esquema = if (escuro) esquemaEscuro(fundo, forte, escolhido.cartao) else esquemaClaro(forte)
+    if (!cfg.cheia) {
+        val botao = lerp(forte, Color.Black, 0.22f)
+        val (leve, noLeve) = tonal(forte, escuro)
+        esquema = esquema.copy(
+            primary = botao, secondary = botao, tertiary = botao, secondaryContainer = botao,
+            primaryContainer = leve, onPrimaryContainer = noLeve,
+        )
+    }
     CompositionLocalProvider(
-        LocalAcento provides (if (escuro) texto else forte),
+        LocalSuave provides !cfg.cheia,
+        LocalAcento provides (if (escuro) texto else if (cfg.cheia) forte else esquema.primary),
         LocalEscuro provides escuro,
     ) {
         MaterialTheme(
-            colorScheme = if (escuro) esquemaEscuro(fundo, forte, escolhido.cartao) else esquemaClaro(forte),
+            colorScheme = esquema,
             content = content,
         )
     }

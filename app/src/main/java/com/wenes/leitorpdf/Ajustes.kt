@@ -1,5 +1,7 @@
 package com.wenes.leitorpdf
 
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Spacer
 import android.net.Uri
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -111,6 +113,8 @@ fun Ajustes(vm: MainViewModel, onVoltar: () -> Unit) {
                         }
                     }
                 }
+                Spacer(Modifier.height(16.dp))
+                Segmentado(listOf("Cheia", "Suave"), if (c.cheia) 0 else 1) { vm.definirCheia(it == 0) }
             }
 
             Secao("Ações da tela inicial") {

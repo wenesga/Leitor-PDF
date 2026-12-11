@@ -39,13 +39,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val kNoturno = booleanPreferencesKey("noturno")
     private val kLeitura = booleanPreferencesKey("leitura")
     private val kAcoes = intPreferencesKey("acoes")
+    private val kCheia = booleanPreferencesKey("cheia")
     private val kGuia = booleanPreferencesKey("guia")
 
     /** Nulo até ler o DataStore, para a tela não piscar com o tema errado. */
     val config: StateFlow<Config?> = ds.data.map {
         Config(
             it[kTema] ?: 1, it[kFundo] ?: 2, it[kDestaque] ?: 5, it[kOrdem] ?: 0,
-            it[kNoturno] ?: false, it[kLeitura] ?: false, it[kAcoes] ?: 0,
+            it[kNoturno] ?: false, it[kLeitura] ?: false, (it[kAcoes] ?: 0).coerceIn(0, 2),
+            it[kCheia] ?: true,
         )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
@@ -370,6 +372,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun definirTema(v: Int) { viewModelScope.launch { ds.edit { it[kTema] = v } } }
     fun definirFundo(v: Int) { viewModelScope.launch { ds.edit { it[kFundo] = v } } }
+    fun definirCheia(v: Boolean) { viewModelScope.launch { ds.edit { it[kCheia] = v } } }
     fun definirDestaque(v: Int) { viewModelScope.launch { ds.edit { it[kDestaque] = v } } }
     fun definirOrdem(v: Int) { viewModelScope.launch { ds.edit { it[kOrdem] = v } } }
     fun definirNoturno(v: Boolean) { viewModelScope.launch { ds.edit { it[kNoturno] = v } } }

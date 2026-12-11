@@ -26,6 +26,7 @@ data class Config(
     val noturno: Boolean = false,
     val leitura: Boolean = false,
     val acoes: Int = 0,     // 0 botões, 1 cartões neutros, 2 cartões coloridos (Abrir, Pasta, Escanear)
+    val cheia: Boolean = true, // cor de destaque cheia ou suave (tonal do Material 3)
 )
 
 fun List<PdfItem>.paraJson(): String = JSONArray().also { arr ->
