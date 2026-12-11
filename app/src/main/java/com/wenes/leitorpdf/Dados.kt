@@ -774,7 +774,17 @@ class TracoPdf(
     val cor: Int,
     /** Marcador: transparente, deixa ler o que está embaixo. */
     val marcador: Boolean,
+    /** Forma (reta, retângulo etc.): pode ser arrastada depois de feita. */
+    val forma: Boolean = false,
 ) {
+    fun movido(dx: Float, dy: Float) =
+        TracoPdf(pagina, pontos.map { android.graphics.PointF(it.x + dx, it.y + dy) }, espessura, cor, marcador, forma)
+
+    /** Verdadeiro se o ponto está dentro do retângulo que envolve o traço. */
+    fun envolve(x: Float, y: Float): Boolean =
+        x >= pontos.minOf { it.x } - 8f && x <= pontos.maxOf { it.x } + 8f &&
+            y >= pontos.minOf { it.y } - 8f && y <= pontos.maxOf { it.y } + 8f
+
     /** Verdadeiro se o ponto está em cima do traço (e não só dentro da área em volta dele). */
     fun toca(x: Float, y: Float): Boolean {
         val folga = maxOf(espessura / 2f, 8f)

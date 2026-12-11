@@ -295,11 +295,12 @@ enum class Ferramenta(val rotulo: String, val icone: ImageVector) {
 }
 
 private enum class Forma(val rotulo: String) {
-    Retangulo("Retângulo"), Quadrado("Quadrado"), Elipse("Elipse"), Circulo("Círculo")
+    Reta("Reta"), Retangulo("Retângulo"), Quadrado("Quadrado"), Elipse("Elipse"), Circulo("Círculo")
 }
 
 /** Contorno da forma entre o ponto onde o dedo desceu e onde está. Quadrado e círculo têm os lados iguais. */
 private fun pontosDaForma(forma: Forma, x1: Float, y1: Float, x2: Float, y2: Float): List<android.graphics.PointF> {
+    if (forma == Forma.Reta) return listOf(android.graphics.PointF(x1, y1), android.graphics.PointF(x2, y2))
     var x = x2
     var y = y2
     if (forma == Forma.Quadrado || forma == Forma.Circulo) {
@@ -487,6 +488,8 @@ fun Leitor(
     val coresEscolhidas = remember { androidx.compose.runtime.mutableStateMapOf<Ferramenta, Color>() }
     var pincelForma by remember { mutableStateOf(Pincel(coresDesenho[1], 4)) }
     var forma by remember { mutableStateOf(Forma.Retangulo) }
+    // Forma escolhida para arrastar (a última feita ou a tocada).
+    var selForma by remember { mutableStateOf<Marca?>(null) }
     val desfazer = remember { mutableStateListOf<Marca>() }
     val refazer = remember { mutableStateListOf<Marca>() }
     // Linha de base e tamanho da fonte do texto, para o riscado e o sublinhado caírem no lugar certo.
@@ -1395,9 +1398,20 @@ fun Leitor(
                             if (u == null || kotlin.math.hypot(p.x - u.x, p.y - u.y) > 0.6f) pontos.add(android.graphics.PointF(p.x, p.y))
                         }
                         fun tracoDe() = TracoPdf(
-                            inicio!!.pageNum, pontos.toList(), pincel.grossura / 2f, pincel.cor.toArgb(), f == Ferramenta.Marcador,
+                            inicio!!.pageNum, pontos.toList(), pincel.grossura / 2f, pincel.cor.toArgb(), f == Ferramenta.Marcador, ehForma,
                         )
-                        if (desenho && inicio != null) {
+                        // Tocar na forma escolhida (ou no contorno de outra) arrasta em vez de desenhar.
+                        val movendo: Marca? = if (ehForma && inicio != null && !escondido) {
+                            selForma?.takeIf { it in desfazer && it.pagina == inicio.pageNum && it.traco?.envolve(inicio.x, inicio.y) == true }
+                                ?: desfazer.lastOrNull {
+                                    it.pagina == inicio.pageNum && it.traco?.forma == true && it.traco.toca(inicio.x, inicio.y)
+                                }
+                        } else {
+                            null
+                        }
+                        var movida = movendo
+                        if (ehForma) selForma = movendo
+                        if (desenho && movendo == null && inicio != null) {
                             painelPincel = false
                             escondido = false
                             juntar(down.position)
@@ -1444,7 +1458,22 @@ fun Leitor(
                             c.consume()
                             if (modo == 0 && (c.position - down.position).getDistance() > viewConfiguration.touchSlop) modo = 1
                             estado.visibleOffsetToPdfPoint(c.position)?.let { fim = it }
-                            if (desenho) {
+                            if (movendo != null) {
+                                val p = estado.visibleOffsetToPdfPoint(c.position)
+                                val de = movida
+                                if (modo == 1 && p != null && de != null && inicio != null && p.pageNum == inicio.pageNum) {
+                                    val i = desfazer.indexOf(de)
+                                    if (i >= 0) {
+                                        val nova = Marca(
+                                            emptyList(), inicio.pageNum, emptyList(), 0, emptyList(),
+                                            traco = movendo.traco!!.movido(p.x - inicio.x, p.y - inicio.y),
+                                        )
+                                        desfazer[i] = nova
+                                        movida = nova
+                                        selForma = nova
+                                    }
+                                }
+                            } else if (desenho) {
                                 if (inicio != null) {
                                     @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
                                     c.historical.forEach { juntar(it.position) }
@@ -1466,11 +1495,13 @@ fun Leitor(
                             }
                             if (!c.pressed) break
                         }
-                        if (modo == 2 || inicio == null) return@awaitEachGesture
+                        if (modo == 2 || inicio == null || movendo != null) return@awaitEachGesture
                         if (desenho) {
                             if (pontos.isNotEmpty()) {
-                                desfazer.add(Marca(emptyList(), inicio.pageNum, emptyList(), 0, emptyList(), traco = tracoDe()))
+                                val feita = Marca(emptyList(), inicio.pageNum, emptyList(), 0, emptyList(), traco = tracoDe())
+                                desfazer.add(feita)
                                 refazer.clear()
+                                if (ehForma) selForma = feita
                             }
                             tracoAtual = null
                         } else if (!porToque) {
@@ -1644,6 +1675,28 @@ fun Leitor(
                                     blendMode = if (t.marcador) androidx.compose.ui.graphics.BlendMode.Multiply
                                     else androidx.compose.ui.graphics.BlendMode.SrcOver,
                                 )
+                            } catch (_: Exception) {
+                            }
+                        }
+                        val escolhida = selForma
+                        if (ferramenta == Ferramenta.Formas && !escondido && escolhida != null && escolhida in desfazer) {
+                            val t = escolhida.traco!!
+                            try {
+                                val a = estado.pdfPointToVisibleOffset(PdfPoint(t.pagina, t.pontos.minOf { it.x }, t.pontos.minOf { it.y }))
+                                val b = estado.pdfPointToVisibleOffset(PdfPoint(t.pagina, t.pontos.maxOf { it.x }, t.pontos.maxOf { it.y }))
+                                if (a.isSpecified && b.isSpecified) {
+                                    val folga = 8.dp.toPx()
+                                    drawRoundRect(
+                                        acentoCaixa,
+                                        topLeft = a - Offset(folga, folga),
+                                        size = androidx.compose.ui.geometry.Size(b.x - a.x + 2 * folga, b.y - a.y + 2 * folga),
+                                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(8.dp.toPx()),
+                                        style = androidx.compose.ui.graphics.drawscope.Stroke(
+                                            1.5.dp.toPx(),
+                                            pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx())),
+                                        ),
+                                    )
+                                }
                             } catch (_: Exception) {
                             }
                         }
@@ -2519,7 +2572,12 @@ private fun PainelDeCores(
                                 val largo = if (fo == Forma.Quadrado || fo == Forma.Circulo) alto else size.width
                                 val canto = Offset((size.width - largo) / 2f, if (largo > alto) alto * 0.1f else 0f)
                                 val area = androidx.compose.ui.geometry.Size(largo, if (largo > alto) alto * 0.8f else alto)
-                                if (fo == Forma.Retangulo || fo == Forma.Quadrado) {
+                                if (fo == Forma.Reta) {
+                                    drawLine(
+                                        tinta, Offset(size.width * 0.1f, alto), Offset(size.width * 0.9f, 0f), 2.dp.toPx(),
+                                        androidx.compose.ui.graphics.StrokeCap.Round,
+                                    )
+                                } else if (fo == Forma.Retangulo || fo == Forma.Quadrado) {
                                     drawRect(tinta, canto, area, style = traco)
                                 } else {
                                     drawOval(tinta, canto, area, style = traco)
