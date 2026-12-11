@@ -1,5 +1,7 @@
 package com.wenes.leitorpdf
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.material.icons.rounded.Category
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.LineWeight
@@ -2556,14 +2558,16 @@ private fun PainelDeCores(
     ) {
         Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
             if (forma != null) {
-                Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                     Forma.entries.forEach { fo ->
                         val ativa = fo == forma
                         val tinta = if (ativa) esquema.onPrimaryContainer else esquema.onSurfaceVariant
                         Column(
                             Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
                                 .background(if (ativa) esquema.primaryContainer else Color.Transparent)
-                                .clickable { onForma(fo) }.padding(vertical = 6.dp),
+                                .clickable { onForma(fo) }.padding(vertical = 12.dp)
+                                // Sem nome na tela: o desenho já diz qual é; o leitor de tela ouve o nome.
+                                .semantics { contentDescription = fo.rotulo },
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
                             androidx.compose.foundation.Canvas(Modifier.size(width = 30.dp, height = 22.dp)) {
@@ -2583,7 +2587,6 @@ private fun PainelDeCores(
                                     drawOval(tinta, canto, area, style = traco)
                                 }
                             }
-                            Text(fo.rotulo, style = MaterialTheme.typography.labelSmall, color = tinta, maxLines = 1, softWrap = false)
                         }
                     }
                 }
