@@ -793,6 +793,9 @@ class TracoPdf(
     fun movido(dx: Float, dy: Float) =
         TracoPdf(pagina, pontos.map { android.graphics.PointF(it.x + dx, it.y + dy) }, espessura, cor, marcador, forma, seta)
 
+    /** O mesmo desenho com outra grossura e outra cor. */
+    fun comEstilo(espessura: Float, cor: Int) = TracoPdf(pagina, pontos, espessura, cor, marcador, forma, seta)
+
     val ehReta get() = forma && pontos.size == 2
 
     /** Onde se puxa para mudar o tamanho: as duas pontas da reta, ou o canto de baixo à direita das outras formas. */

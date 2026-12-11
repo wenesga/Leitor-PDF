@@ -1932,7 +1932,24 @@ fun Leitor(
                 onPincel = { p ->
                     when (ferramenta) {
                         Ferramenta.Marcador -> marcador = p
-                        Ferramenta.Formas -> pincelForma = p
+                        Ferramenta.Formas -> {
+                            // Com uma forma escolhida, a grossura e a cor mudam nela também (só o que foi mexido).
+                            val m = selForma
+                            val i = if (m == null) -1 else desfazer.indexOf(m)
+                            if (m != null && i >= 0) {
+                                val t = m.traco!!
+                                val nova = Marca(
+                                    emptyList(), m.pagina, emptyList(), 0, emptyList(),
+                                    traco = t.comEstilo(
+                                        if (p.grossura != pincelForma.grossura) p.grossura / 2f else t.espessura,
+                                        if (p.cor != pincelForma.cor) p.cor.toArgb() else t.cor,
+                                    ),
+                                )
+                                desfazer[i] = nova
+                                selForma = nova
+                            }
+                            pincelForma = p
+                        }
                         else -> caneta = p
                     }
                 },
