@@ -1,5 +1,9 @@
 package com.wenes.leitorpdf
 
+import androidx.compose.material.icons.rounded.Category
+import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material.icons.rounded.LineWeight
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.luminance
 import android.annotation.SuppressLint
@@ -227,6 +231,8 @@ private class Marca(
     val caixa: Caixa? = null,
     /** Só para riscado e sublinhado: linhas vetoriais que ficam só na tela e entram no PDF ao salvar. */
     val linhas: List<LinhaPdf> = emptyList(),
+    /** Só para desenho à mão: fica só na tela e entra no PDF ao salvar. */
+    val traco: TracoPdf? = null,
 )
 
 /** Ajustes da caixa de texto ou comentário selecionada (faixa de formatação da barra de baixo). */
@@ -242,21 +248,22 @@ private class AcoesFormato(
     val onEstilo: () -> Unit,
 )
 
-/** Marcador de ponta grossa (o ícone do Material para isso parece uma lanterna). */
+/** Marca-texto em pé, de ponta chanfrada (diferente da borracha). */
 private val IconeMarcador: ImageVector = ImageVector.Builder(
     defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f,
 ).apply {
-    // corpo do marcador
+    // corpo
     path(fill = SolidColor(Color.Black)) {
-        moveTo(15.4f, 2.6f); lineTo(21.4f, 8.6f); lineTo(12.0f, 18.0f); lineTo(6.0f, 12.0f); close()
+        moveTo(8f, 3f); curveTo(8f, 2.4f, 8.4f, 2f, 9f, 2f); lineTo(15f, 2f); curveTo(15.6f, 2f, 16f, 2.4f, 16f, 3f)
+        lineTo(16f, 12f); lineTo(8f, 12f); close()
     }
-    // ponta chanfrada
+    // gola
     path(fill = SolidColor(Color.Black)) {
-        moveTo(5.0f, 13.0f); lineTo(11.0f, 19.0f); lineTo(9.2f, 20.8f); lineTo(3.2f, 14.8f); close()
+        moveTo(7f, 13.5f); lineTo(17f, 13.5f); lineTo(15f, 17.5f); lineTo(9f, 17.5f); close()
     }
-    // traço de marca-texto embaixo
+    // ponta
     path(fill = SolidColor(Color.Black)) {
-        moveTo(11.5f, 21.2f); lineTo(21.0f, 21.2f); lineTo(21.0f, 23.0f); lineTo(11.5f, 23.0f); close()
+        moveTo(10f, 18.7f); lineTo(14f, 18.7f); lineTo(14f, 20.3f); lineTo(10f, 22.5f); close()
     }
 }.build()
 
@@ -282,7 +289,54 @@ enum class Ferramenta(val rotulo: String, val icone: ImageVector) {
     Texto("Texto", Icons.Rounded.Title),
     Comentario("Comentário", Icons.Rounded.StickyNote2),
     Apagar("Borracha", IconeBorracha),
+    Caneta("Caneta", Icons.Rounded.Edit),
+    Marcador("Marcador", IconeMarcador),
+    Formas("Formas", Icons.Rounded.Category),
 }
+
+private enum class Forma(val rotulo: String) {
+    Retangulo("Retângulo"), Quadrado("Quadrado"), Elipse("Elipse"), Circulo("Círculo")
+}
+
+/** Contorno da forma entre o ponto onde o dedo desceu e onde está. Quadrado e círculo têm os lados iguais. */
+private fun pontosDaForma(forma: Forma, x1: Float, y1: Float, x2: Float, y2: Float): List<android.graphics.PointF> {
+    var x = x2
+    var y = y2
+    if (forma == Forma.Quadrado || forma == Forma.Circulo) {
+        val lado = max(kotlin.math.abs(x2 - x1), kotlin.math.abs(y2 - y1))
+        x = x1 + if (x2 < x1) -lado else lado
+        y = y1 + if (y2 < y1) -lado else lado
+    }
+    return if (forma == Forma.Retangulo || forma == Forma.Quadrado) {
+        listOf(x1 to y1, x to y1, x to y, x1 to y, x1 to y1).map { android.graphics.PointF(it.first, it.second) }
+    } else {
+        val cx = (x1 + x) / 2f
+        val cy = (y1 + y) / 2f
+        (0..72).map { i ->
+            val a = i * (Math.PI * 2 / 72)
+            android.graphics.PointF(cx + (x - x1) / 2f * kotlin.math.cos(a).toFloat(), cy + (y - y1) / 2f * kotlin.math.sin(a).toFloat())
+        }
+    }
+}
+
+/** Ferramentas da faixa "Marcar texto"; as de desenho ficam na faixa "Desenhar". */
+private val ferramentasDeTexto = listOf(
+    Ferramenta.Marcar, Ferramenta.Sublinhar, Ferramenta.Riscar, Ferramenta.Texto, Ferramenta.Comentario, Ferramenta.Apagar,
+)
+
+private val coresDesenho = listOf(
+    Color(0xFF1A1C1E), Color(0xFFE53935), Color(0xFF1E88E5), Color(0xFF0E9F6E), Color(0xFFFDD835), Color(0xFFE040FB),
+)
+
+private val gradeDesenho = listOf(
+    0xFFF8BBD0, 0xFFF06292, 0xFFEC407A, 0xFFD81B60, 0xFFB71C1C,
+    0xFFFFB74D, 0xFFFF9800, 0xFFFFCA28, 0xFFFFEE58, 0xFF8D6E63,
+    0xFF4DD0E1, 0xFF00BCD4, 0xFF26A69A, 0xFF66BB6A, 0xFFC6FF00,
+    0xFFAB47BC, 0xFF5E35B1, 0xFF3949AB, 0xFF757575, 0xFFFFFFFF,
+).map { Color(it) }
+
+/** Cor e espessura de cada uma: a caneta e o marcador guardam as suas. */
+private class Pincel(val cor: Color, val grossura: Int)
 
 /** Cores do marca-texto. */
 private val coresMarcar = listOf(
@@ -422,7 +476,17 @@ fun Leitor(
         }
     }
     LaunchedEffect(ferramenta) { if (ferramenta != null) selTexto = null }
-    var indiceCor by remember { mutableIntStateOf(0) }
+    var desenhando by remember { mutableStateOf(false) }
+    var caneta by remember { mutableStateOf(Pincel(coresDesenho[1], 4)) }
+    var marcador by remember { mutableStateOf(Pincel(coresDesenho[4], 24)) }
+    // Painel de espessura e cores: some quando o desenho começa.
+    var painelPincel by remember { mutableStateOf(false) }
+    var escondido by remember { mutableStateOf(false) }
+    var tracoAtual by remember { mutableStateOf<TracoPdf?>(null) }
+    // Cada ferramenta guarda a sua cor.
+    val coresEscolhidas = remember { androidx.compose.runtime.mutableStateMapOf<Ferramenta, Color>() }
+    var pincelForma by remember { mutableStateOf(Pincel(coresDesenho[1], 4)) }
+    var forma by remember { mutableStateOf(Forma.Retangulo) }
     val desfazer = remember { mutableStateListOf<Marca>() }
     val refazer = remember { mutableStateListOf<Marca>() }
     // Linha de base e tamanho da fonte do texto, para o riscado e o sublinhado caírem no lugar certo.
@@ -430,8 +494,9 @@ fun Leitor(
     androidx.compose.runtime.DisposableEffect(medidor) { onDispose { medidor.fechar() } }
     // Linhas da marcação em andamento (enquanto o dedo arrasta).
     var previaLinhas by remember { mutableStateOf<List<LinhaPdf>>(emptyList()) }
-    val paleta = if (ferramenta == Ferramenta.Marcar || ferramenta == Ferramenta.Comentario) coresMarcar else coresLinha
-    val cor = paleta[indiceCor.coerceIn(paleta.indices)]
+    fun corDe(f: Ferramenta?): Color = coresEscolhidas[f]
+        ?: if (f == Ferramenta.Marcar || f == Ferramenta.Comentario) coresMarcar[0] else coresLinha[0]
+    val cor = corDe(ferramenta)
     var confirmaSair by remember { mutableStateOf(false) }
     // Formulário preenchido e ainda não salvo; ao sair, pergunta se salva ou descarta.
     var formMudou by remember { mutableStateOf(false) }
@@ -456,12 +521,13 @@ fun Leitor(
     fun aviso(t: String) = Toast.makeText(ctx, t, Toast.LENGTH_SHORT).show()
 
     /** O visualizador não redesenha na hora uma anotação nova: as marcações feitas aparecem como destaques. */
-    fun marcasVisuais(): List<Highlight> = desfazer.filter { it.caixa == null && it.linhas.isEmpty() }.flatMap { m ->
+    fun marcasVisuais(): List<Highlight> = desfazer.filter { it.caixa == null && it.linhas.isEmpty() && it.traco == null }.flatMap { m ->
         m.formas.map { r -> Highlight(PdfRect(m.pagina, r.left, r.top, r.right, r.bottom), m.visual) }
     }
 
     fun pintarMarcas() {
         previaLinhas = emptyList()
+        tracoAtual = null
         estado.setHighlights(marcasVisuais())
     }
 
@@ -662,7 +728,7 @@ fun Leitor(
                     ids = editavel.applyEdits(rascunho.toEditsDraft())
                 }
                 refazer.removeAt(refazer.lastIndex)
-                desfazer.add(Marca(ids, marca.pagina, marca.formas, marca.visual, marca.anotacoes, marca.caixa, marca.linhas))
+                desfazer.add(Marca(ids, marca.pagina, marca.formas, marca.visual, marca.anotacoes, marca.caixa, marca.linhas, marca.traco))
                 pintarMarcas()
                 atualizarVisor()
             } catch (e: Exception) {
@@ -741,10 +807,13 @@ fun Leitor(
     /** Apaga a marcação que está sob o toque (só as feitas nesta edição). */
     fun apagarEm(p: PdfPoint) {
         val alvo = desfazer.lastOrNull { m ->
-            m.pagina == p.pageNum && m.formas.any { r ->
-                p.x in (min(r.left, r.right) - 4f)..(max(r.left, r.right) + 4f) &&
-                    p.y in (min(r.top, r.bottom) - 4f)..(max(r.top, r.bottom) + 4f)
-            }
+            m.pagina == p.pageNum && (
+                // O que está escondido não pode ser apagado sem ver.
+                (!escondido && m.traco?.toca(p.x, p.y) == true) || m.formas.any { r ->
+                    p.x in (min(r.left, r.right) - 4f)..(max(r.left, r.right) + 4f) &&
+                        p.y in (min(r.top, r.bottom) - 4f)..(max(r.top, r.bottom) + 4f)
+                }
+                )
         } ?: return
         val editavel = doc as? EditablePdfDocument ?: return
         // Sai da lista na hora: ao arrastar a borracha, a mesma marca não pode ser apagada duas vezes.
@@ -772,6 +841,7 @@ fun Leitor(
         recolhida = false
         ferramenta = null
         selCaixa = null
+        escondido = false
         desfazer.clear()
         refazer.clear()
         formMudou = false
@@ -782,7 +852,9 @@ fun Leitor(
         recarga++
     }
 
-    val sugestao = nome.removeSuffix(".pdf").removeSuffix(".PDF") + (if (desfazer.isEmpty() && formMudou) "-preenchido" else "-marcado")
+    // A palavra não se repete: marcar de novo uma cópia já marcada não vira "-marcado-marcado".
+    val sugestao = nome.removeSuffix(".pdf").removeSuffix(".PDF")
+        .replace(Regex("((-marcado|-preenchido)( ?\\(\\d+\\))?)+$"), "") + (if (desfazer.isEmpty() && formMudou) "-preenchido" else "-marcado")
     var dialogoSalvar by remember { mutableStateOf(false) }
     // Enquanto grava, uma caixa trava a tela: um segundo toque em Salvar começava outra gravação junto.
     var salvando by remember { mutableStateOf(false) }
@@ -802,6 +874,7 @@ fun Leitor(
                 // Textos e comentários só entram no PDF agora, escritos como texto de verdade (PdfBox).
                 val caixas = desfazer.mapNotNull { it.caixa }
                 val linhas = desfazer.flatMap { it.linhas }
+                val tracos = desfazer.mapNotNull { it.traco }
                 // Sem marca-texto nem formulário, o arquivo original já serve: não precisa passar pelo editor (lento).
                 // Arquivo na nuvem é sempre pelo editor: reler o original sem internet travaria o "Salvando".
                 val peloEditor = formMudou || desfazer.any { it.ids.isNotEmpty() } || !ehLocal(ctx, Uri.parse(uri))
@@ -825,8 +898,8 @@ fun Leitor(
                     val saida = ctx.contentResolver.openOutputStream(saidaUri, "wt")
                         ?: throw IllegalStateException("sem acesso ao destino")
                     saida.use { out ->
-                        if (caixas.isEmpty() && linhas.isEmpty()) copia.inputStream().use { it.copyTo(out) }
-                        else gravarCaixas(ctx, copia, caixas, out, senha, linhas)
+                        if (caixas.isEmpty() && linhas.isEmpty() && tracos.isEmpty()) copia.inputStream().use { it.copyTo(out) }
+                        else gravarCaixas(ctx, copia, caixas, out, senha, linhas, tracos)
                     }
                 }
                 aviso("Salvo em Documentos/Leitor PDF")
@@ -1214,7 +1287,7 @@ fun Leitor(
             else -> {
                 // Com uma ferramenta ligada, um dedo só marca as palavras. Para rolar ou dar zoom,
                 // toque na ferramenta de novo para desligar.
-                val gestos = Modifier.pointerInput(ferramenta, indiceCor) {
+                val gestos = Modifier.pointerInput(ferramenta, cor) {
                     val f = ferramenta ?: return@pointerInput
                     val porToque = f == Ferramenta.Texto || f == Ferramenta.Comentario || f == Ferramenta.Apagar
                     awaitEachGesture {
@@ -1295,6 +1368,41 @@ fun Leitor(
                             }
                         }
                         var fim = inicio
+                        // Desenho à mão: os pontos começam no toque e ficam na página onde começou.
+                        val ehForma = f == Ferramenta.Formas
+                        val desenho = ehForma || f == Ferramenta.Caneta || f == Ferramenta.Marcador
+                        // Marcando, o painel de cores sai da frente.
+                        if (f == Ferramenta.Marcar || f == Ferramenta.Sublinhar || f == Ferramenta.Riscar) painelPincel = false
+                        val pontos = ArrayList<android.graphics.PointF>()
+                        val pincel = when (f) {
+                            Ferramenta.Marcador -> marcador
+                            Ferramenta.Formas -> pincelForma
+                            else -> caneta
+                        }
+                        fun juntar(posicao: Offset) {
+                            val p = estado.visibleOffsetToPdfPoint(posicao) ?: return
+                            if (inicio == null || p.pageNum != inicio.pageNum) return
+                            if (ehForma) {
+                                pontos.clear()
+                                // Só um toque não vira forma.
+                                if ((posicao - down.position).getDistance() > viewConfiguration.touchSlop) {
+                                    pontos.addAll(pontosDaForma(forma, inicio.x, inicio.y, p.x, p.y))
+                                }
+                                return
+                            }
+                            val u = pontos.lastOrNull()
+                            // Pontos quase em cima um do outro não mudam o desenho.
+                            if (u == null || kotlin.math.hypot(p.x - u.x, p.y - u.y) > 0.6f) pontos.add(android.graphics.PointF(p.x, p.y))
+                        }
+                        fun tracoDe() = TracoPdf(
+                            inicio!!.pageNum, pontos.toList(), pincel.grossura / 2f, pincel.cor.toArgb(), f == Ferramenta.Marcador,
+                        )
+                        if (desenho && inicio != null) {
+                            painelPincel = false
+                            escondido = false
+                            juntar(down.position)
+                        }
+                        var anterior = down.position
                         // 0 aguardando, 1 marcando, 2 pinça (dois dedos)
                         var modo = 0
                         var distAnterior = 0f
@@ -1336,15 +1444,36 @@ fun Leitor(
                             c.consume()
                             if (modo == 0 && (c.position - down.position).getDistance() > viewConfiguration.touchSlop) modo = 1
                             estado.visibleOffsetToPdfPoint(c.position)?.let { fim = it }
-                            if (modo == 1 && !porToque && inicio != null) previa(f, inicio, fim ?: inicio)
+                            if (desenho) {
+                                if (inicio != null) {
+                                    @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+                                    c.historical.forEach { juntar(it.position) }
+                                    juntar(c.position)
+                                    if (pontos.isNotEmpty()) tracoAtual = tracoDe()
+                                }
+                            } else if (modo == 1 && !porToque && inicio != null) {
+                                previa(f, inicio, fim ?: inicio)
+                            }
                             if (modo == 1 && f == Ferramenta.Apagar) {
                                 inicio?.let { apagarEm(it) }
-                                estado.visibleOffsetToPdfPoint(c.position)?.let { apagarEm(it) }
+                                // Dedo rápido pula pedaços: passa a borracha em todo o caminho.
+                                val passos = ((c.position - anterior).getDistance() / 6.dp.toPx()).toInt().coerceIn(1, 40)
+                                for (i in 1..passos) {
+                                    estado.visibleOffsetToPdfPoint(anterior + (c.position - anterior) * (i / passos.toFloat()))
+                                        ?.let { apagarEm(it) }
+                                }
+                                anterior = c.position
                             }
                             if (!c.pressed) break
                         }
                         if (modo == 2 || inicio == null) return@awaitEachGesture
-                        if (!porToque) {
+                        if (desenho) {
+                            if (pontos.isNotEmpty()) {
+                                desfazer.add(Marca(emptyList(), inicio.pageNum, emptyList(), 0, emptyList(), traco = tracoDe()))
+                                refazer.clear()
+                            }
+                            tracoAtual = null
+                        } else if (!porToque) {
                             if (modo == 1) aplicar(f, inicio, fim ?: inicio)
                         } else if (modo == 0) {
                             if (f == Ferramenta.Apagar) apagarEm(inicio)
@@ -1491,6 +1620,33 @@ fun Leitor(
                             } catch (_: Exception) {
                             }
                         }
+                        // Desenhos à mão: um caminho só por traço, para o marcador não escurecer nas emendas.
+                        if (!escondido) (desfazer.mapNotNull { it.traco } + listOfNotNull(tracoAtual)).forEach { t ->
+                            try {
+                                val pxs = t.pontos.map { estado.pdfPointToVisibleOffset(PdfPoint(t.pagina, it.x, it.y)) }
+                                val a = pxs.firstOrNull() ?: return@forEach
+                                if (pxs.any { !it.isSpecified }) return@forEach
+                                val b = estado.pdfPointToVisibleOffset(PdfPoint(t.pagina, t.pontos.first().x, t.pontos.first().y + 10f))
+                                if (!b.isSpecified) return@forEach
+                                val caminho = androidx.compose.ui.graphics.Path().apply {
+                                    moveTo(a.x, a.y)
+                                    if (pxs.size == 1) lineTo(a.x + 0.1f, a.y)
+                                    for (i in 1 until pxs.size) lineTo(pxs[i].x, pxs[i].y)
+                                }
+                                drawPath(
+                                    caminho,
+                                    Color(t.cor).copy(alpha = if (t.marcador) ALFA_MARCADOR else 1f),
+                                    style = androidx.compose.ui.graphics.drawscope.Stroke(
+                                        width = max(1f, t.espessura * (b.y - a.y) / 10f),
+                                        cap = androidx.compose.ui.graphics.StrokeCap.Round,
+                                        join = androidx.compose.ui.graphics.StrokeJoin.Round,
+                                    ),
+                                    blendMode = if (t.marcador) androidx.compose.ui.graphics.BlendMode.Multiply
+                                    else androidx.compose.ui.graphics.BlendMode.SrcOver,
+                                )
+                            } catch (_: Exception) {
+                            }
+                        }
                         desfazer.forEach { m ->
                             val c = m.caixa ?: return@forEach
                             val r = m.formas.first()
@@ -1576,7 +1732,8 @@ fun Leitor(
                     if (editorOk) {
                         barra = true
                         recolhida = false
-                        ferramenta = Ferramenta.Marcar
+                        ferramenta = if (desenhando) Ferramenta.Caneta else Ferramenta.Marcar
+                                        painelPincel = true
                     } else {
                         aviso("Indisponível neste aparelho")
                     }
@@ -1613,13 +1770,52 @@ fun Leitor(
             BarraDeMarcacao(
                 formato = formato,
                 ferramenta = ferramenta,
-                paleta = paleta,
-                indiceCor = indiceCor,
-                onFerramenta = { f -> ferramenta = if (ferramenta == f) null else f },
-                onCor = { i ->
-                    indiceCor = i
+                desenhando = desenhando,
+                onModo = { d ->
+                    if (d != desenhando) {
+                        desenhando = d
+                        selCaixa = null
+                        pintarMarcas()
+                        ferramenta = if (d) Ferramenta.Caneta else Ferramenta.Marcar
+                        painelPincel = true
+                    }
+                },
+                onFerramenta = { f ->
+                    val pincel = f != Ferramenta.Apagar
+                    // Tocar de novo na caneta reabre o painel; com ele aberto, desliga a ferramenta (um dedo rola).
+                    if (ferramenta != f) {
+                        ferramenta = f
+                        painelPincel = pincel
+                    } else if (pincel && !painelPincel) {
+                        painelPincel = true
+                    } else {
+                        ferramenta = null
+                    }
+                },
+                caneta = caneta,
+                marcador = marcador,
+                onPincel = { p ->
+                    when (ferramenta) {
+                        Ferramenta.Marcador -> marcador = p
+                        Ferramenta.Formas -> pincelForma = p
+                        else -> caneta = p
+                    }
+                },
+                pincelForma = pincelForma,
+                forma = forma,
+                onForma = { forma = it },
+                corDe = { corDe(it) },
+                painelPincel = painelPincel,
+                escondido = escondido,
+                onEsconder = { escondido = !escondido },
+                temDesfazer = desfazer.isNotEmpty(),
+                temRefazer = refazer.isNotEmpty(),
+                onDesfazer = { desfazerUltima() },
+                onRefazer = { refazerUltima() },
+                onCor = { c ->
+                    ferramenta?.let { coresEscolhidas[it] = c }
                     if (ferramenta == Ferramenta.Texto || ferramenta == Ferramenta.Comentario) {
-                        alterarCaixa { it.copia(cor = paleta[i.coerceIn(paleta.indices)].toArgb()) }
+                        alterarCaixa { it.copia(cor = c.toArgb()) }
                     }
                 },
                 onLimpar = { if (desfazer.isNotEmpty()) confirmaLimpar = true },
@@ -2088,10 +2284,24 @@ fun Leitor(
 private fun BarraDeMarcacao(
     formato: AcoesFormato?,
     ferramenta: Ferramenta?,
-    paleta: List<Color>,
-    indiceCor: Int,
+    desenhando: Boolean,
+    onModo: (Boolean) -> Unit,
     onFerramenta: (Ferramenta) -> Unit,
-    onCor: (Int) -> Unit,
+    caneta: Pincel,
+    marcador: Pincel,
+    onPincel: (Pincel) -> Unit,
+    painelPincel: Boolean,
+    escondido: Boolean,
+    onEsconder: () -> Unit,
+    temDesfazer: Boolean,
+    temRefazer: Boolean,
+    onDesfazer: () -> Unit,
+    onRefazer: () -> Unit,
+    onCor: (Color) -> Unit,
+    pincelForma: Pincel,
+    forma: Forma,
+    onForma: (Forma) -> Unit,
+    corDe: (Ferramenta) -> Color,
     onLimpar: () -> Unit,
     onRecolher: () -> Unit,
     modifier: Modifier = Modifier,
@@ -2150,70 +2360,234 @@ private fun BarraDeMarcacao(
             }
         }
         // Faixa escura com as cores, só enquanto uma ferramenta está ligada
-        if (ferramenta != null && ferramenta != Ferramenta.Apagar) {
-            Surface(
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp).fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                shadowElevation = 6.dp,
-            ) {
-                Row(
-                    Modifier.height(48.dp).padding(horizontal = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                ) {
-                    paleta.forEachIndexed { i, c ->
-                        Box(
-                            Modifier.size(26.dp).background(c, CircleShape).clickable { onCor(i) },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            if (i == indiceCor) {
-                                val claro = c.red * 0.299f + c.green * 0.587f + c.blue * 0.114f > 0.6f
-                                Icon(
-                                    Icons.Rounded.Check, contentDescription = null,
-                                    tint = if (claro) Color(0xFF141414) else Color.White,
-                                    modifier = Modifier.size(16.dp),
-                                )
-                            }
-                        }
+        if (painelPincel && ferramenta != null && ferramenta != Ferramenta.Apagar) {
+            when (ferramenta) {
+                Ferramenta.Caneta, Ferramenta.Marcador, Ferramenta.Formas -> {
+                    val p = when (ferramenta) {
+                        Ferramenta.Marcador -> marcador
+                        Ferramenta.Formas -> pincelForma
+                        else -> caneta
                     }
+                    PainelDeCores(
+                        coresDesenho, p.cor, { onPincel(Pincel(it, p.grossura)) },
+                        grossura = p.grossura, onGrossura = { onPincel(Pincel(p.cor, it)) },
+                        forma = if (ferramenta == Ferramenta.Formas) forma else null, onForma = onForma,
+                    )
                 }
+                else -> PainelDeCores(
+                    if (ferramenta == Ferramenta.Marcar || ferramenta == Ferramenta.Comentario) coresMarcar else coresLinha,
+                    corDe(ferramenta), onCor,
+                    // Marca-texto e comentário ficam por baixo da letra: cor escura tamparia o texto.
+                    grade = if (ferramenta == Ferramenta.Marcar || ferramenta == Ferramenta.Comentario) {
+                        gradeDesenho.filter { it.luminance() > 0.25f }
+                    } else gradeDesenho,
+                )
             }
         }
         // Barra de ferramentas
         Surface(
             modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
             color = MaterialTheme.colorScheme.surfaceContainer,
             shadowElevation = 8.dp,
         ) {
-            Row(
-                Modifier.navigationBarsPadding().height(64.dp).padding(horizontal = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceEvenly,
-            ) {
-                Ferramenta.entries.forEach { f ->
-                    val ativa = ferramenta == f
-                    Box(
-                        Modifier.size(44.dp)
-                            .background(
-                                if (ativa) MaterialTheme.colorScheme.surfaceContainerHighest else Color.Transparent,
-                                RoundedCornerShape(12.dp),
-                            )
-                            .clickable { onFerramenta(f) },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            f.icone, contentDescription = f.rotulo,
-                            tint = if (ativa) LocalAcento.current else cinza,
-                            modifier = Modifier.size(26.dp),
+            Column(Modifier.navigationBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp)) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    if (desenhando) {
+                        BotaoDaBarra(
+                            Ferramenta.Caneta.icone, "Caneta", ferramenta == Ferramenta.Caneta, risco = caneta.cor,
+                        ) { onFerramenta(Ferramenta.Caneta) }
+                        BotaoDaBarra(
+                            Ferramenta.Marcador.icone, "Marcador", ferramenta == Ferramenta.Marcador, risco = marcador.cor,
+                        ) { onFerramenta(Ferramenta.Marcador) }
+                        BotaoDaBarra(
+                            Ferramenta.Formas.icone, "Formas", ferramenta == Ferramenta.Formas, risco = pincelForma.cor,
+                        ) { onFerramenta(Ferramenta.Formas) }
+                        BotaoDaBarra(IconeBorracha, "Borracha", ferramenta == Ferramenta.Apagar) { onFerramenta(Ferramenta.Apagar) }
+                        BotaoDaBarra(Icons.AutoMirrored.Rounded.Undo, "Desfazer", ligado = temDesfazer, acao = onDesfazer)
+                        BotaoDaBarra(Icons.AutoMirrored.Rounded.Redo, "Refazer", ligado = temRefazer, acao = onRefazer)
+                        BotaoDaBarra(
+                            if (escondido) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                            if (escondido) "Mostrar desenhos" else "Esconder desenhos", escondido, acao = onEsconder,
                         )
+                    } else {
+                        ferramentasDeTexto.forEach { f ->
+                            BotaoDaBarra(
+                                f.icone, f.rotulo, ferramenta == f, risco = if (f == Ferramenta.Apagar) null else corDe(f),
+                            ) { onFerramenta(f) }
+                        }
+                        BotaoDaBarra(Icons.Rounded.DeleteOutline, "Limpar", acao = onLimpar)
+                    }
+                    BotaoDaBarra(Icons.Rounded.KeyboardArrowDown, "Recolher", acao = onRecolher)
+                }
+                Segmentado(
+                    listOf("Marcar texto", "Desenhar"), if (desenhando) 1 else 0,
+                    Modifier.padding(top = 8.dp), compacto = true,
+                ) { onModo(it == 1) }
+            }
+        }
+    }
+}
+
+/** Botão da barra: o escolhido ganha fundo; caneta e marcador mostram a cor num risco embaixo. */
+@Composable
+private fun BotaoDaBarra(
+    icone: ImageVector,
+    descricao: String,
+    ativo: Boolean = false,
+    risco: Color? = null,
+    ligado: Boolean = true,
+    acao: () -> Unit,
+) {
+    val esquema = MaterialTheme.colorScheme
+    val tinta = if (ativo) esquema.onPrimaryContainer else esquema.onSurfaceVariant
+    Column(
+        Modifier.size(width = 42.dp, height = 50.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(if (ativo) esquema.primaryContainer else Color.Transparent)
+            .clickable(enabled = ligado, onClick = acao),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Icon(icone, contentDescription = descricao, tint = if (ligado) tinta else tinta.copy(alpha = 0.35f), modifier = Modifier.size(24.dp))
+        if (risco != null) {
+            Box(
+                Modifier.padding(top = 3.dp).size(width = 22.dp, height = 5.dp)
+                    .background(risco, RoundedCornerShape(3.dp))
+                    .border(0.5.dp, esquema.outline.copy(alpha = 0.4f), RoundedCornerShape(3.dp)),
+            )
+        }
+    }
+}
+
+/** Painel de cores das duas faixas; no desenho tem também a espessura e, nas formas, a escolha da forma. */
+@Composable
+private fun PainelDeCores(
+    cores: List<Color>,
+    escolhida: Color,
+    onCor: (Color) -> Unit,
+    grossura: Int? = null,
+    onGrossura: (Int) -> Unit = {},
+    forma: Forma? = null,
+    onForma: (Forma) -> Unit = {},
+    grade: List<Color> = gradeDesenho,
+) {
+    val esquema = MaterialTheme.colorScheme
+    var todas by remember { mutableStateOf(false) }
+    // O gesto da faixa vive mais que uma composição: usa sempre os valores de agora.
+    val agora by androidx.compose.runtime.rememberUpdatedState(grossura)
+    val mudar by androidx.compose.runtime.rememberUpdatedState(onGrossura)
+
+    @Composable
+    fun Bolinha(c: Color) {
+        Box(
+            Modifier.size(34.dp)
+                .border(2.dp, if (c == escolhida) esquema.onSurface else Color.Transparent, CircleShape)
+                .padding(4.dp)
+                .background(c, CircleShape)
+                .border(0.5.dp, esquema.outline.copy(alpha = 0.5f), CircleShape)
+                .clip(CircleShape)
+                .clickable { onCor(c) },
+        )
+    }
+
+    Surface(
+        modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 10.dp).fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        color = esquema.surfaceContainerHigh,
+        shadowElevation = 6.dp,
+    ) {
+        Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+            if (forma != null) {
+                Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Forma.entries.forEach { fo ->
+                        val ativa = fo == forma
+                        val tinta = if (ativa) esquema.onPrimaryContainer else esquema.onSurfaceVariant
+                        Column(
+                            Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
+                                .background(if (ativa) esquema.primaryContainer else Color.Transparent)
+                                .clickable { onForma(fo) }.padding(vertical = 6.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            androidx.compose.foundation.Canvas(Modifier.size(width = 30.dp, height = 22.dp)) {
+                                val traco = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx())
+                                val alto = size.height
+                                val largo = if (fo == Forma.Quadrado || fo == Forma.Circulo) alto else size.width
+                                val canto = Offset((size.width - largo) / 2f, if (largo > alto) alto * 0.1f else 0f)
+                                val area = androidx.compose.ui.geometry.Size(largo, if (largo > alto) alto * 0.8f else alto)
+                                if (fo == Forma.Retangulo || fo == Forma.Quadrado) {
+                                    drawRect(tinta, canto, area, style = traco)
+                                } else {
+                                    drawOval(tinta, canto, area, style = traco)
+                                }
+                            }
+                            Text(fo.rotulo, style = MaterialTheme.typography.labelSmall, color = tinta, maxLines = 1, softWrap = false)
+                        }
                     }
                 }
-                Box(Modifier.size(44.dp).clickable { onLimpar() }, contentAlignment = Alignment.Center) {
-                    Icon(Icons.Rounded.DeleteOutline, contentDescription = "Limpar", tint = cinza, modifier = Modifier.size(26.dp))
+            }
+            if (grossura != null) Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.LineWeight, contentDescription = null, tint = esquema.onSurfaceVariant, modifier = Modifier.size(22.dp))
+                val trilho = esquema.surfaceContainerHighest
+                val cheio = esquema.primary
+                androidx.compose.foundation.Canvas(
+                    Modifier.weight(1f).height(36.dp).padding(horizontal = 12.dp).pointerInput(Unit) {
+                        fun ir(x: Float) {
+                            val n = 1 + (39f * (x / size.width).coerceIn(0f, 1f)).roundToInt()
+                            if (n != agora) mudar(n)
+                        }
+                        awaitEachGesture {
+                            val d = awaitFirstDown()
+                            ir(d.position.x)
+                            while (true) {
+                                val c = awaitPointerEvent().changes.firstOrNull { it.id == d.id } ?: break
+                                c.consume()
+                                ir(c.position.x)
+                                if (!c.pressed) break
+                            }
+                        }
+                    },
+                ) {
+                    val y = size.height / 2f
+                    val x = size.width * (grossura - 1) / 39f
+                    val ponta = androidx.compose.ui.graphics.StrokeCap.Round
+                    drawLine(trilho, Offset(0f, y), Offset(size.width, y), 6.dp.toPx(), ponta)
+                    drawLine(cheio, Offset(0f, y), Offset(x, y), 6.dp.toPx(), ponta)
+                    drawCircle(cheio, 10.dp.toPx(), Offset(x, y))
                 }
-                Box(Modifier.size(44.dp).clickable { onRecolher() }, contentAlignment = Alignment.Center) {
-                    Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = "Recolher", tint = cinza, modifier = Modifier.size(26.dp))
+                Text(
+                    grossura.toString(),
+                    style = MaterialTheme.typography.labelLarge, color = esquema.onSurface,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.width(24.dp),
+                )
+            }
+            Row(
+                Modifier.fillMaxWidth().padding(top = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                cores.forEach { Bolinha(it) }
+                Box(
+                    Modifier.size(34.dp).padding(4.dp).clip(CircleShape)
+                        .background(if (todas) esquema.primaryContainer else Color.Transparent)
+                        .border(1.dp, esquema.outline, CircleShape)
+                        .clickable { todas = !todas },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(Icons.Rounded.Add, contentDescription = "Mais cores", tint = esquema.onSurface, modifier = Modifier.size(18.dp))
+                }
+            }
+            androidx.compose.animation.AnimatedVisibility(todas) {
+                Column {
+                    grade.chunked(5).forEach { fileira ->
+                        Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                            fileira.forEach { Bolinha(it) }
+                        }
+                    }
                 }
             }
         }

@@ -443,11 +443,12 @@ fun desenharCaixa(tela: android.graphics.Canvas, c: Caixa, esq: Float, topo: Flo
 fun gravarCaixas(
     ctx: Context, entrada: java.io.File, caixas: List<Caixa>, saida: java.io.OutputStream, senha: String? = null,
     linhas: List<LinhaPdf> = emptyList(),
+    tracos: List<TracoPdf> = emptyList(),
 ) {
     com.tom_roush.pdfbox.android.PDFBoxResourceLoader.init(ctx)
     com.tom_roush.pdfbox.pdmodel.PDDocument.load(entrada, senha ?: "").use { doc ->
         val fonte = com.tom_roush.pdfbox.pdmodel.font.PDType1Font.HELVETICA
-        (caixas.map { it.pagina } + linhas.map { it.pagina }).toSortedSet().forEach { n ->
+        (caixas.map { it.pagina } + linhas.map { it.pagina } + tracos.map { it.pagina }).toSortedSet().forEach { n ->
             val lista = caixas.filter { it.pagina == n }
             val retas = linhas.filter { it.pagina == n }
             val pagina = doc.getPage(n)
@@ -540,6 +541,33 @@ fun gravarCaixas(
                         cs.showText(seguro)
                         cs.endText()
                     }
+                }
+                // Desenhos à mão, em vetor. Página girada: os pontos da tela voltam para os eixos do PDF.
+                val giro = ((pagina.rotation % 360) + 360) % 360
+                tracos.filter { it.pagina == n }.forEach { t ->
+                    fun ponto(p: android.graphics.PointF): Pair<Float, Float> = when (giro) {
+                        90 -> area.lowerLeftX + p.y to area.lowerLeftY + p.x
+                        180 -> area.upperRightX - p.x to area.lowerLeftY + p.y
+                        270 -> area.upperRightX - p.y to area.upperRightY - p.x
+                        else -> px(p.x) to py(p.y)
+                    }
+                    cs.saveGraphicsState()
+                    if (t.marcador) {
+                        val gs = com.tom_roush.pdfbox.pdmodel.graphics.state.PDExtendedGraphicsState()
+                        gs.strokingAlphaConstant = ALFA_MARCADOR
+                        gs.blendMode = com.tom_roush.pdfbox.pdmodel.graphics.blend.BlendMode.MULTIPLY
+                        cs.setGraphicsStateParameters(gs)
+                    }
+                    cs.setStrokingColor((t.cor shr 16) and 0xFF, (t.cor shr 8) and 0xFF, t.cor and 0xFF)
+                    cs.setLineWidth(t.espessura)
+                    cs.setLineCapStyle(1)
+                    cs.setLineJoinStyle(1)
+                    val (x0, y0) = ponto(t.pontos.first())
+                    cs.moveTo(x0, y0)
+                    if (t.pontos.size == 1) cs.lineTo(x0 + 0.1f, y0)
+                    t.pontos.drop(1).forEach { p -> ponto(p).let { (x, y) -> cs.lineTo(x, y) } }
+                    cs.stroke()
+                    cs.restoreGraphicsState()
                 }
                 // Riscado e sublinhado: linha vetorial na altura medida pela linha de base do texto.
                 retas.forEach { r ->
@@ -737,6 +765,35 @@ fun definirSenhaPdf(ctx: Context, origem: Uri, nome: String, senhaAtual: String?
 
 /** Linha reta no PDF (riscado ou sublinhado), em pontos da página contados do canto de cima à esquerda. */
 class LinhaPdf(val pagina: Int, val x1: Float, val x2: Float, val y: Float, val espessura: Float, val cor: Int)
+
+/** Desenho à mão livre: pontos e espessura em pontos da página, contados do canto de cima à esquerda. */
+class TracoPdf(
+    val pagina: Int,
+    val pontos: List<android.graphics.PointF>,
+    val espessura: Float,
+    val cor: Int,
+    /** Marcador: transparente, deixa ler o que está embaixo. */
+    val marcador: Boolean,
+) {
+    /** Verdadeiro se o ponto está em cima do traço (e não só dentro da área em volta dele). */
+    fun toca(x: Float, y: Float): Boolean {
+        val folga = maxOf(espessura / 2f, 8f)
+        return pontos.indices.any { i ->
+            val a = pontos[i]
+            val b = pontos.getOrElse(i + 1) { a }
+            val dx = b.x - a.x
+            val dy = b.y - a.y
+            val tam = dx * dx + dy * dy
+            val t = if (tam == 0f) 0f else (((x - a.x) * dx + (y - a.y) * dy) / tam).coerceIn(0f, 1f)
+            val px = x - (a.x + t * dx)
+            val py = y - (a.y + t * dy)
+            px * px + py * py <= folga * folga
+        }
+    }
+}
+
+/** Transparência do marcador, na tela e no PDF. */
+const val ALFA_MARCADOR = 0.45f
 
 /** Uma letra do texto da página: onde começa e termina, a linha de base e o tamanho da fonte. */
 class Glifo(val x: Float, val x2: Float, val base: Float, val tam: Float)
