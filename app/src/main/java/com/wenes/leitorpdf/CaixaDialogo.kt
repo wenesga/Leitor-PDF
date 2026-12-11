@@ -18,8 +18,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
@@ -65,6 +69,18 @@ fun PainelLateral(fechar: () -> Unit, conteudo: @Composable androidx.compose.fou
             fechar()
         }
     }
+    // Arrasto para fechar: o painel acompanha o dedo (x vai de 0 até -largura).
+    var x by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    var largura by remember { androidx.compose.runtime.mutableFloatStateOf(1f) }
+    fun soltar(velocidade: Float) {
+        val fecha = x < -largura * 0.3f || velocidade < -1500f
+        escopo.launch {
+            androidx.compose.animation.core.animate(
+                x, if (fecha) -largura else 0f, animationSpec = tween(250, easing = FastOutSlowInEasing),
+            ) { v, _ -> x = v }
+            if (fecha) fechar()
+        }
+    }
     Dialog(
         onDismissRequest = { sair() },
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
@@ -72,7 +88,7 @@ fun PainelLateral(fechar: () -> Unit, conteudo: @Composable androidx.compose.fou
         Box(Modifier.fillMaxSize()) {
             AnimatedVisibility(visivel, enter = fadeIn(tween(320)), exit = fadeOut(tween(260))) {
                 Box(
-                    Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f))
+                    Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f * (1f + x / largura).coerceIn(0f, 1f)))
                         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { sair() },
                 )
             }
@@ -82,18 +98,15 @@ fun PainelLateral(fechar: () -> Unit, conteudo: @Composable androidx.compose.fou
                 enter = androidx.compose.animation.slideInHorizontally(tween(320, easing = FastOutSlowInEasing)) { -it },
                 exit = androidx.compose.animation.slideOutHorizontally(tween(260, easing = FastOutSlowInEasing)) { -it },
             ) {
-                var arrasto by remember { mutableStateOf(0f) }
                 Surface(
                     modifier = Modifier.fillMaxHeight().fillMaxWidth(0.84f)
-                        .pointerInput(Unit) {
-                            detectHorizontalDragGestures(
-                                onDragStart = { arrasto = 0f },
-                                onHorizontalDrag = { _, d ->
-                                    arrasto += d
-                                    if (arrasto < -60f) { arrasto = 0f; sair() }
-                                },
-                            )
-                        },
+                        .onSizeChanged { largura = it.width.toFloat().coerceAtLeast(1f) }
+                        .offset { IntOffset(x.toInt(), 0) }
+                        .draggable(
+                            state = rememberDraggableState { d -> x = (x + d).coerceIn(-largura, 0f) },
+                            orientation = Orientation.Horizontal,
+                            onDragStopped = { v -> soltar(v) },
+                        ),
                     shape = RoundedCornerShape(topEnd = 28.dp, bottomEnd = 28.dp),
                     color = MaterialTheme.colorScheme.surface,
                     shadowElevation = 8.dp,
@@ -102,6 +115,22 @@ fun PainelLateral(fechar: () -> Unit, conteudo: @Composable androidx.compose.fou
                         conteudo { depois -> sair(depois) }
                     }
                 }
+            }
+        }
+    }
+}
+
+/** Aviso de espera que trava a tela enquanto algo demorado termina. */
+@Composable
+fun CaixaEspera(texto: String) {
+    Dialog(
+        onDismissRequest = {},
+        properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false),
+    ) {
+        Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, shadowElevation = 6.dp) {
+            Row(Modifier.padding(24.dp), verticalAlignment = Alignment.CenterVertically) {
+                androidx.compose.material3.CircularProgressIndicator(Modifier.width(28.dp).height(28.dp))
+                Text(texto, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 16.dp))
             }
         }
     }

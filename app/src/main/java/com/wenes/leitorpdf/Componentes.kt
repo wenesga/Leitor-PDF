@@ -157,7 +157,7 @@ fun CampoNativo(
                     numerico -> android.text.InputType.TYPE_CLASS_NUMBER
                     linhas > 1 -> android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or
                         android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
-                    else -> android.text.InputType.TYPE_CLASS_TEXT
+                    else -> android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
                 }
                 // O modo senha troca a fonte para monoespaçada: volta para a padrão.
                 typeface = android.graphics.Typeface.DEFAULT
@@ -171,12 +171,35 @@ fun CampoNativo(
                 // setSingleLine tira a máscara da senha: põe de volta.
                 if (senha) transformationMethod = android.text.method.PasswordTransformationMethod.getInstance()
                 setSelectAllOnFocus(selecionar)
+                // Nome de arquivo começa com maiúscula mesmo com a maiúscula automática do teclado desligada.
+                if (selecionar && linhas == 1 && !senha && !numerico) {
+                    filters = filters + android.text.InputFilter { texto, ini, fim, _, onde, _ ->
+                        if (onde != 0 || ini >= fim || !texto[ini].isLowerCase()) {
+                            null
+                        } else {
+                            android.text.SpannableStringBuilder(texto, ini, fim).apply { replace(0, 1, texto[ini].uppercase()) }
+                        }
+                    }
+                }
                 addTextChangedListener(object : android.text.TextWatcher {
                     override fun afterTextChanged(s: android.text.Editable?) { aoMudar(s?.toString() ?: "") }
                     override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
                     override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
                 })
-                if (foco) post { requestFocus(); if (selecionar) selectAll() }
+                if (foco) {
+                    // A janela da caixa demora a ganhar o foco; antes disso o teclado não abre.
+                    val campo = this
+                    fun abrirTeclado(tentativa: Int) {
+                        if (campo.hasWindowFocus() && campo.requestFocus()) {
+                            if (selecionar) campo.selectAll()
+                            (c.getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager)
+                                .showSoftInput(campo, 0)
+                        } else if (tentativa < 20) {
+                            campo.postDelayed({ abrirTeclado(tentativa + 1) }, 50)
+                        }
+                    }
+                    post { abrirTeclado(0) }
+                }
             }
         },
         update = { v ->

@@ -151,7 +151,7 @@ fun Inicio(vm: MainViewModel, onAjustes: () -> Unit) {
     val abrirArquivo = rememberLauncherForActivityResult(AbrirVariosComEscrita()) { uris ->
         when {
             uris.isEmpty() -> {}
-            uris.size == 1 -> vm.abrir(uris[0], persistir = true)
+            uris.size == 1 -> vm.abrirEscolhido(uris[0])
             else -> {
                 vm.adicionarVarios(uris)
                 vm.aba.value = 0
@@ -455,6 +455,19 @@ fun Inicio(vm: MainViewModel, onAjustes: () -> Unit) {
                             onRemover = { removerUm = item },
                             onRenomear = { renomear = item },
                             onPropriedades = { propriedades = item },
+                            onSalvarDownload = {
+                                escopo.launch {
+                                    val texto = withContext(Dispatchers.IO) {
+                                        val origem = Uri.parse(item.uri)
+                                        when {
+                                            jaEstaEmDownload(ctx, origem, item.nome) -> "Já foi salvo"
+                                            salvarEmDownload(ctx, origem, item.nome) -> "Salvo em Download"
+                                            else -> "Não foi possível salvar"
+                                        }
+                                    }
+                                    android.widget.Toast.makeText(ctx, texto, android.widget.Toast.LENGTH_SHORT).show()
+                                }
+                            },
                             onCompartilhar = {
                                 val envio = Intent(Intent.ACTION_SEND).apply {
                                     type = "application/pdf"
@@ -620,6 +633,7 @@ private fun CartaoPdf(
     onRenomear: () -> Unit,
     onPropriedades: () -> Unit,
     onCompartilhar: () -> Unit,
+    onSalvarDownload: () -> Unit,
 ) {
     var menu by remember { mutableStateOf(false) }
     val ctx = LocalContext.current
@@ -679,10 +693,13 @@ private fun CartaoPdf(
             Box(Modifier.fillMaxSize().wrapContentSize(Alignment.Center).aspectRatio(0.707f)) {
             Box(Modifier.align(Alignment.TopEnd).offset(x = 9.dp, y = (-5).dp)) {
                 IconButton(onClick = { menu = true }, modifier = Modifier.size(28.dp)) {
-                    Icon(Icons.Rounded.MoreVert, contentDescription = "Menu", tint = corPontos)
+                    Icon(Icons.Rounded.MoreVert, contentDescription = "Menu", tint = corPontos.copy(alpha = 0.55f), modifier = Modifier.size(20.dp))
                 }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, shape = RoundedCornerShape(16.dp), containerColor = MaterialTheme.colorScheme.surfaceContainerHigh) {
                     DropdownMenuItem(text = { Text("Compartilhar") }, onClick = { menu = false; onCompartilhar() })
+                    if (descreverLocal(Uri.parse(item.uri)) != "Download") {
+                        DropdownMenuItem(text = { Text("Download") }, onClick = { menu = false; onSalvarDownload() })
+                    }
                     DropdownMenuItem(text = { Text("Renomear") }, onClick = { menu = false; onRenomear() })
                     DropdownMenuItem(text = { Text("Propriedades") }, onClick = { menu = false; onPropriedades() })
                     DropdownMenuItem(text = { Text("Remover") }, onClick = { menu = false; onRemover() })

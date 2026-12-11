@@ -174,6 +174,9 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
+/** Já houve um PDF aberto desde que o app iniciou. */
+private var visorAquecido = false
+
 private class Achado(val pagina: Int, val retangulos: List<RectF>)
 
 /** Uma marcação já aplicada ao documento (para Desfazer, Refazer e Apagar). */
@@ -400,6 +403,8 @@ fun Leitor(
     var confirmaForm by remember { mutableStateOf(false) }
     var pendente by remember { mutableStateOf<EditablePdfDocument?>(null) }
     val ocupado = remember { booleanArrayOf(false) }
+    // Último ponto do dedo que chegou enquanto a prévia anterior ainda era calculada.
+    val proxima = remember { arrayOfNulls<Triple<Ferramenta, PdfPoint, PdfPoint>>(1) }
     val geracao = remember { intArrayOf(0) }
 
     // Busca
@@ -518,17 +523,20 @@ fun Leitor(
 
     fun previa(f: Ferramenta, a: PdfPoint, b: PdfPoint) {
         val d = doc ?: return
-        if (ocupado[0]) return
+        if (ocupado[0]) {
+            proxima[0] = Triple(f, a, b)
+            return
+        }
         ocupado[0] = true
         val g = geracao[0]
         escopo.launch {
             try {
                 if (ehLinha(f)) {
-                    val ls = linhasDe(f, a.pageNum, retangulosDoTexto(d, a, b, true))
+                    val ls = linhasDe(f, a.pageNum, retangulosDoTexto(d, a, b))
                     if (g == geracao[0]) previaLinhas = ls
                     return@launch
                 }
-                val formas = formasMarca(a.pageNum, retangulosDoTexto(d, a, b, true))
+                val formas = formasMarca(a.pageNum, retangulosDoTexto(d, a, b))
                 if (g == geracao[0]) {
                     estado.setHighlights(
                         marcasVisuais() +
@@ -537,6 +545,9 @@ fun Leitor(
                 }
             } finally {
                 ocupado[0] = false
+                val resto = proxima[0]
+                proxima[0] = null
+                if (resto != null && g == geracao[0]) previa(resto.first, resto.second, resto.third)
             }
         }
     }
@@ -544,6 +555,7 @@ fun Leitor(
     fun aplicar(f: Ferramenta, a: PdfPoint, b: PdfPoint) {
         val d = doc ?: return
         geracao[0]++
+        proxima[0] = null
         escopo.launch {
             try {
                 if (ehLinha(f)) {
@@ -557,7 +569,11 @@ fun Leitor(
                     return@launch
                 }
                 val formas = formasMarca(a.pageNum, retangulosDoTexto(d, a, b, true))
-                pintarMarcas()
+                // Mostra a marca já, antes de o editor guardar: sem isso ela sumia e voltava.
+                estado.setHighlights(
+                    marcasVisuais() +
+                        formas.map { Highlight(PdfRect(a.pageNum, it.left, it.top, it.right, it.bottom), corDaMarca(f, true)) },
+                )
                 val editavel = d as? EditablePdfDocument ?: return@launch
                 if (formas.isEmpty()) return@launch
                 val argb = corDaMarca(f, false)
@@ -733,36 +749,50 @@ fun Leitor(
 
     val sugestao = nome.removeSuffix(".pdf").removeSuffix(".PDF") + (if (desfazer.isEmpty() && formMudou) "-preenchido" else "-marcado")
     var dialogoSalvar by remember { mutableStateOf(false) }
+    // Enquanto grava, uma caixa trava a tela: um segundo toque em Salvar começava outra gravação junto.
+    var salvando by remember { mutableStateOf(false) }
     // Grava a cópia em Documentos/Leitor PDF com o nome escolhido (sem ".pdf": a extensão é posta aqui).
     fun gravarCopia(nomeEscolhido: String) {
         val editavel = pendente
         pendente = null
-        if (editavel == null) return
+        if (editavel == null || salvando) return
+        salvando = true
         escopo.launch {
+            var destino: Uri? = null
+            var temp: java.io.File? = null
             try {
-                val destino = withContext(Dispatchers.IO) { criarEmDocumentos(ctx, "$nomeEscolhido.pdf") }
+                val saidaUri = withContext(Dispatchers.IO) { criarEmDocumentos(ctx, "$nomeEscolhido.pdf") }
                     ?: throw IllegalStateException("sem acesso ao destino")
+                destino = saidaUri
                 // Textos e comentários só entram no PDF agora, escritos como texto de verdade (PdfBox).
                 val caixas = desfazer.mapNotNull { it.caixa }
                 val linhas = desfazer.flatMap { it.linhas }
+                // Sem marca-texto nem formulário, o arquivo original já serve: não precisa passar pelo editor (lento).
+                // Arquivo na nuvem é sempre pelo editor: reler o original sem internet travaria o "Salvando".
+                val peloEditor = formMudou || desfazer.any { it.ids.isNotEmpty() } || !ehLocal(ctx, Uri.parse(uri))
                 withContext(Dispatchers.IO) {
-                    val temp = java.io.File(ctx.cacheDir, "salvar.pdf")
-                    android.os.ParcelFileDescriptor.open(
-                        temp,
-                        android.os.ParcelFileDescriptor.MODE_READ_WRITE or android.os.ParcelFileDescriptor.MODE_CREATE or
-                            android.os.ParcelFileDescriptor.MODE_TRUNCATE,
-                    ).use { pfd ->
-                        val handle = editavel.createWriteHandle()
-                        handle.writeTo(pfd)
-                        handle.close()
+                    val copia = java.io.File.createTempFile("salvar", ".pdf", ctx.cacheDir)
+                    temp = copia
+                    if (peloEditor) {
+                        android.os.ParcelFileDescriptor.open(
+                            copia,
+                            android.os.ParcelFileDescriptor.MODE_READ_WRITE or android.os.ParcelFileDescriptor.MODE_TRUNCATE,
+                        ).use { pfd ->
+                            val handle = editavel.createWriteHandle()
+                            handle.writeTo(pfd)
+                            handle.close()
+                        }
+                    } else {
+                        val entrada = ctx.contentResolver.openInputStream(Uri.parse(uri))
+                            ?: throw IllegalStateException("sem acesso ao arquivo")
+                        entrada.use { i -> copia.outputStream().use { i.copyTo(it) } }
                     }
-                    val saida = ctx.contentResolver.openOutputStream(destino, "wt")
+                    val saida = ctx.contentResolver.openOutputStream(saidaUri, "wt")
                         ?: throw IllegalStateException("sem acesso ao destino")
                     saida.use { out ->
-                        if (caixas.isEmpty() && linhas.isEmpty()) temp.inputStream().use { it.copyTo(out) }
-                        else gravarCaixas(ctx, temp, caixas, out, senha, linhas)
+                        if (caixas.isEmpty() && linhas.isEmpty()) copia.inputStream().use { it.copyTo(out) }
+                        else gravarCaixas(ctx, copia, caixas, out, senha, linhas)
                     }
-                    temp.delete()
                 }
                 aviso("Salvo em Documentos/Leitor PDF")
                 formMudou = false
@@ -772,10 +802,15 @@ fun Leitor(
                 selCaixa = null
                 desfazer.clear()
                 refazer.clear()
-                onSalvou(destino)
+                onSalvou(saidaUri)
             } catch (e: Exception) {
                 android.util.Log.e("LeitorPdf", "salvar", e)
+                // Não deixa um arquivo vazio para trás.
+                destino?.let { try { ctx.contentResolver.delete(it, null, null) } catch (_: Exception) {} }
                 aviso("Não foi possível salvar")
+            } finally {
+                temp?.delete()
+                salvando = false
             }
         }
     }
@@ -795,6 +830,7 @@ fun Leitor(
 
     fun salvar() {
         val editavel = doc as? EditablePdfDocument ?: return
+        if (salvando) return
         if (desfazer.isEmpty() && !formMudou) {
             fecharBarra()
             return
@@ -873,10 +909,21 @@ fun Leitor(
                         RenderParams.FLAG_RENDER_FREETEXT,
                 )
                 // Fora da thread principal: arquivo na nuvem sem internet trava aqui e dava "não está respondendo".
-                val pfd = withContext(Dispatchers.IO) {
-                    ctx.contentResolver.openFileDescriptor(Uri.parse(uri), "r")
-                } ?: throw java.io.IOException("sem acesso ao arquivo")
-                doc = pfd.use { SandboxedPdfLoader(ctx).openDocument(Uri.parse(uri), it, senha, parametros) }
+                suspend fun carregar(): PdfDocument {
+                    val pfd = withContext(Dispatchers.IO) {
+                        ctx.contentResolver.openFileDescriptor(Uri.parse(uri), "r")
+                    } ?: throw java.io.IOException("sem acesso ao arquivo")
+                    return pfd.use { SandboxedPdfLoader(ctx).openDocument(Uri.parse(uri), it, senha, parametros) }
+                }
+                // O primeiro PDF aberto depois que o app inicia vem sem os campos de formulário (o componente
+                // do Android ainda está subindo). Abre uma vez antes, e só então a que vai para a tela.
+                val aquecimento = if (visorAquecido) null else carregar()
+                doc = try {
+                    carregar()
+                } finally {
+                    aquecimento?.close()
+                }
+                visorAquecido = true
                 erro = null
                 return@LaunchedEffect
             } catch (e: androidx.pdf.PdfPasswordException) {
@@ -906,6 +953,16 @@ fun Leitor(
     }
 
     LaunchedEffect(buscando) { if (buscando) foco.requestFocus() }
+
+    // Mede o texto da página antes do primeiro traço: na hora de marcar, isso demorava.
+    LaunchedEffect(barra, estado.firstVisiblePage, medidor) {
+        if (!barra) return@LaunchedEffect
+        val primeira = estado.firstVisiblePage
+        val total = doc?.pageCount ?: return@LaunchedEffect
+        withContext(Dispatchers.IO) {
+            for (p in primeira..min(primeira + 1, total - 1)) medidor.glifos(p)
+        }
+    }
 
     // Guarda a página atual quando a leitura para de mudar.
     LaunchedEffect(estado.firstVisiblePage, restaurou) {
@@ -1309,7 +1366,15 @@ fun Leitor(
                     }
                 }
                 Box(corpo.then(aplicaFiltro).then(gestos).then(toqueFecha).then(toqueOculta).onSizeChanged { tamanhoPdf = it }) {
-                    PdfViewer(
+                    // O visor pede o preenchimento automático (gerenciador de senhas) a cada toque num campo do
+                    // formulário, e o Android mostra "Não é possível preencher". Sem o serviço, ele não pede.
+                    val semAutofill = remember(ctx) {
+                        object : android.content.ContextWrapper(ctx) {
+                            override fun getSystemService(name: String): Any? =
+                                if (name == "autofill") null else super.getSystemService(name)
+                        }
+                    }
+                    androidx.compose.runtime.CompositionLocalProvider(LocalContext provides semAutofill) { PdfViewer(
                         pdfDocument = doc,
                         state = estado,
                         modifier = Modifier.fillMaxSize(),
@@ -1354,7 +1419,7 @@ fun Leitor(
                                 if (paginaInicial > 0 && recarga == 0) escopo.launch { estado.scrollToPage(paginaInicial) }
                             }
                         },
-                    )
+                    ) }
                     selTexto?.let { st ->
                         doc?.let { d ->
                             SelecaoTexto(
@@ -1674,8 +1739,13 @@ fun Leitor(
                         divisor = false,
                     ) { onFavorito() }
                     if (descreverLocal(Uri.parse(uri)) != "Download") {
-                        Item(Icons.Rounded.Download, "Salvar em Download") {
+                        Item(Icons.Rounded.Download, "Download") {
                             escopo.launch {
+                                val ja = withContext(Dispatchers.IO) { jaEstaEmDownload(ctx, Uri.parse(uri), nome) }
+                                if (ja) {
+                                    aviso("Já foi salvo")
+                                    return@launch
+                                }
                                 val ok = withContext(Dispatchers.IO) { salvarEmDownload(ctx, Uri.parse(uri), nome) }
                                 if (ok) aviso("Salvo em Download") else copiarParaApp(nome, trocar = false)
                             }
@@ -1826,6 +1896,8 @@ fun Leitor(
             CampoNativo(nomeCopia) { nomeCopia = it }
         }
     }
+
+    if (salvando) CaixaEspera("Salvando…")
 
     if (dialogoRenomear) {
         var novoNome by remember { mutableStateOf(nome.removeSuffix(".pdf").removeSuffix(".PDF")) }

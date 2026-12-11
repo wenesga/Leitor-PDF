@@ -197,8 +197,59 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun abrirExterno(uri: Uri) {
         viewModelScope.launch {
-            val destino = withContext(Dispatchers.IO) { garantirAcesso(uri) }
+            val guardados = ds.data.first()[kItens].paraItens()
+            val destino = withContext(Dispatchers.IO) { jaGuardado(uri, guardados) ?: garantirAcesso(uri) }
             abrir(destino, persistir = false)
+        }
+    }
+
+    private fun nomeSeguro(nome: String) = nome.replace(Regex("[^\\p{L}\\p{N}._ -]"), "_").ifBlank { "arquivo.pdf" }
+
+    /** Mesma pasta, ou pelo menos um dos dois endereços não diz onde está. */
+    private fun podeSerOMesmoLugar(a: Uri, b: Uri): Boolean {
+        val semLugar = setOf("-", "Desconhecido", "Recebido de outro app")
+        val la = descreverLocal(a)
+        val lb = descreverLocal(b)
+        return la == lb || la in semLugar || lb in semLugar
+    }
+
+    /**
+     * Outros apps dão um endereço novo a cada vez para o mesmo arquivo. Se um item da lista tem o mesmo nome,
+     * tamanho e conteúdo, devolve o endereço dele: o cartão é um só. Cartões repetidos que já existiam são
+     * juntados nesse (os arquivos não são apagados).
+     */
+    private fun jaGuardado(uri: Uri, guardados: List<PdfItem>): Uri? {
+        val ctx = getApplication<Application>()
+        return try {
+            val info = lerInfo(ctx, uri)
+            if (info.tamanho <= 0) return null
+            val nome = nomeSeguro(info.nome)
+            val iguais = guardados.sortedByDescending { it.abertoEm }.filter {
+                val outro = Uri.parse(it.uri)
+                nomeSeguro(it.nome) == nome && it.tamanho == info.tamanho && !ehNuvem(outro) &&
+                    podeSerOMesmoLugar(uri, outro) && mesmoConteudo(ctx, uri, outro)
+            }
+            val fica = iguais.firstOrNull { it.uri == uri.toString() } ?: iguais.firstOrNull() ?: return null
+            if (iguais.size > 1) {
+                val junto = fica.copy(
+                    favorito = iguais.any { it.favorito },
+                    marcadores = iguais.flatMap { it.marcadores }.distinct().sorted(),
+                )
+                val sobram = iguais.map { it.uri }.toSet() - fica.uri
+                alterarItens { l -> l.filter { it.uri !in sobram }.map { if (it.uri == fica.uri) junto else it } }
+            }
+            Uri.parse(fica.uri)
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    /** Escolhido em "Abrir": o mesmo arquivo pode vir com outro endereço (Downloads, Recentes do sistema...). */
+    fun abrirEscolhido(uri: Uri) {
+        viewModelScope.launch {
+            val guardados = ds.data.first()[kItens].paraItens()
+            val igual = withContext(Dispatchers.IO) { jaGuardado(uri, guardados) }
+            if (igual != null) abrir(igual, persistir = false) else abrir(uri, persistir = true)
         }
     }
 
@@ -210,9 +261,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (ctx.contentResolver.persistedUriPermissions.any { it.uri == uri }) return uri
         return try {
             val info = lerInfo(ctx, uri)
-            val nomeSeguro = info.nome.replace(Regex("[^\\p{L}\\p{N}._ -]"), "_").ifBlank { "arquivo.pdf" }
             val pasta = java.io.File(ctx.filesDir, "recebidos/" + uri.toString().hashCode().toUInt()).apply { mkdirs() }
-            val arquivo = java.io.File(pasta, nomeSeguro)
+            val arquivo = java.io.File(pasta, nomeSeguro(info.nome))
             // Copia de novo se o original mudou (tamanho ou data de modificação).
             val modOrigem = lerModificado(ctx, uri)
             val igual = arquivo.exists() &&

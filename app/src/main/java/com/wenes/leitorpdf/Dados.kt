@@ -86,6 +86,24 @@ fun lerInfo(ctx: Context, uri: Uri): PdfItem {
     return PdfItem(uri.toString(), nome, tam, 0)
 }
 
+/** Os dois endereços têm os mesmos bytes? Falso se algum não puder ser lido. */
+fun mesmoConteudo(ctx: Context, a: Uri, b: Uri): Boolean = try {
+    fun resumo(u: Uri): ByteArray? = ctx.contentResolver.openInputStream(u)?.use { i ->
+        val md = java.security.MessageDigest.getInstance("MD5")
+        val buf = ByteArray(65536)
+        while (true) {
+            val n = i.read(buf)
+            if (n < 0) break
+            md.update(buf, 0, n)
+        }
+        md.digest()
+    }
+    val ra = resumo(a)
+    ra != null && ra.contentEquals(resumo(b))
+} catch (_: Exception) {
+    false
+}
+
 /** Texto legível do lugar onde o arquivo está (o Android não dá o caminho completo para todos os apps). */
 fun descreverLocal(uri: Uri): String {
     try {
@@ -213,6 +231,27 @@ fun imprimirPdf(ctx: Context, uri: Uri, nome: String) {
         },
         null,
     )
+}
+
+/** Diz se já há em Download um arquivo com o mesmo nome e o mesmo conteúdo. */
+fun jaEstaEmDownload(ctx: Context, uri: Uri, nome: String): Boolean = try {
+    val colecao = android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI
+    ctx.contentResolver.query(
+        colecao,
+        arrayOf(android.provider.MediaStore.Downloads._ID),
+        "${android.provider.MediaStore.Downloads.DISPLAY_NAME} = ?",
+        arrayOf(nome),
+        null,
+    )?.use { c ->
+        var achou = false
+        while (!achou && c.moveToNext()) {
+            achou = mesmoConteudo(ctx, uri, android.content.ContentUris.withAppendedId(colecao, c.getLong(0)))
+        }
+        achou
+    } ?: false
+} catch (e: Exception) {
+    android.util.Log.e("LeitorPdf", "procurar em Download", e)
+    false
 }
 
 /** Grava uma cópia do PDF na pasta Download do aparelho (não precisa de permissão no Android 10 ou mais novo). */
