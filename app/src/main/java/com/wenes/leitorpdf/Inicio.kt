@@ -63,6 +63,7 @@ import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.SelectAll
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.DropdownMenu
@@ -253,6 +254,30 @@ fun Inicio(vm: MainViewModel, onAjustes: () -> Unit) {
                     )
                     IconButton(onClick = { selecionados = listaDaAba(aba).map { it.uri }.toSet() }) {
                         Icon(Icons.Rounded.SelectAll, contentDescription = "Selecionar tudo", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    IconButton(onClick = {
+                        val marcados = listaDaAba(aba).filter { it.uri in selecionados }
+                        selecionados = emptySet()
+                        escopo.launch {
+                            val texto = withContext(Dispatchers.IO) {
+                                var salvos = 0
+                                var falhas = 0
+                                marcados.forEach { item ->
+                                    val origem = Uri.parse(item.uri)
+                                    if (jaNaPastaDestino(ctx, origem) || jaEstaEmDownload(ctx, origem, item.nome)) return@forEach
+                                    if (salvarEmDownload(ctx, origem, item.nome)) salvos++ else falhas++
+                                }
+                                when {
+                                    falhas > 0 -> "Não foi possível salvar $falhas"
+                                    salvos == 0 -> "Já foi salvo"
+                                    salvos == 1 -> "1 salvo em Download"
+                                    else -> "$salvos salvos em Download"
+                                }
+                            }
+                            android.widget.Toast.makeText(ctx, texto, android.widget.Toast.LENGTH_SHORT).show()
+                        }
+                    }) {
+                        Icon(Icons.Rounded.Download, contentDescription = "Download", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     IconButton(onClick = { confirmarRemocao = true }) {
                         Icon(Icons.Rounded.Delete, contentDescription = "Remover", tint = MaterialTheme.colorScheme.onSurfaceVariant)

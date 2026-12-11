@@ -233,6 +233,20 @@ fun imprimirPdf(ctx: Context, uri: Uri, nome: String) {
     )
 }
 
+/** O próprio arquivo já está em Download ou na pasta do Leitor (aí não há o que copiar). */
+fun jaNaPastaDestino(ctx: Context, uri: Uri): Boolean {
+    var local = descreverLocal(uri)
+    if (uri.authority == android.provider.MediaStore.AUTHORITY) {
+        local = try {
+            ctx.contentResolver.query(uri, arrayOf(android.provider.MediaStore.MediaColumns.RELATIVE_PATH), null, null, null)
+                ?.use { c -> if (c.moveToFirst()) c.getString(0) else null }?.trimEnd('/') ?: local
+        } catch (e: Exception) {
+            local
+        }
+    }
+    return local == "Download" || local.startsWith("Download/") || local.endsWith("/Leitor PDF")
+}
+
 /** Diz se já há em Download um arquivo com o mesmo nome e o mesmo conteúdo. */
 fun jaEstaEmDownload(ctx: Context, uri: Uri, nome: String): Boolean = try {
     val colecao = android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI
