@@ -203,7 +203,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private fun nomeSeguro(nome: String) = nome.replace(Regex("[^\\p{L}\\p{N}._ -]"), "_").ifBlank { "arquivo.pdf" }
+    private fun nomeSeguro(nome: String) = nome.replace(Regex("[^\\p{L}\\p{N}._ ()-]"), "_").ifBlank { "arquivo.pdf" }
 
     /** Mesma pasta, ou pelo menos um dos dois endereços não diz onde está. */
     private fun podeSerOMesmoLugar(a: Uri, b: Uri): Boolean {
