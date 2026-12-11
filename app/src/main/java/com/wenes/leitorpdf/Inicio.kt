@@ -649,7 +649,10 @@ private fun CartaoPdf(
     var menu by remember { mutableStateOf(false) }
     val ctx = LocalContext.current
     // Miniatura e "pede senha" saem juntas: o registro de senha só existe depois de tentar gerar a miniatura.
-    val resultado by produceState<Pair<android.graphics.Bitmap?, Boolean>>(null to false, item.uri, item.tamanho, item.data) {
+    val resultado by produceState<Pair<android.graphics.Bitmap?, Boolean>>(null to Miniaturas.lembraSenha(item.uri), item.uri, item.tamanho, item.data) {
+        // O cadeado sai antes da miniatura, que pode demorar (nuvem).
+        val senha = withContext(Dispatchers.IO) { Miniaturas.protegido(ctx, item.uri) }
+        value = value.first to senha
         value = withContext(Dispatchers.IO) {
             val b = Miniaturas.obter(ctx, item.uri)
             b to (b == null && Miniaturas.protegido(ctx, item.uri))

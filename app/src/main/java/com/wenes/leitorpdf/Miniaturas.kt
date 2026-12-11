@@ -30,9 +30,16 @@ object Miniaturas {
     /** O PDF pediu senha ao gerar a miniatura (fica marcado para mostrar o cadeado). */
     fun protegido(ctx: Context, uri: String): Boolean =
         File(pastaDe(ctx), chaveDe(ctx, uri) + ".senha").exists()
+            .also { if (it) comSenha.add(uri) else comSenha.remove(uri) }
+
+    /** O que já se sabe sem consultar o arquivo: o cadeado aparece junto com o cartão. */
+    fun lembraSenha(uri: String) = uri in comSenha
+
+    private val comSenha = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
 
     /** Guarda que o arquivo pede senha (quem abriu descobriu antes da miniatura). */
     fun marcarSenha(ctx: Context, uri: String) {
+        comSenha.add(uri)
         try { File(pastaDe(ctx), chaveDe(ctx, uri) + ".senha").createNewFile() } catch (_: Exception) {}
     }
 
