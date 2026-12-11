@@ -7,6 +7,8 @@ import android.graphics.Color
 import android.graphics.pdf.PdfRenderer
 import android.net.Uri
 import android.util.LruCache
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import java.io.File
 import java.security.MessageDigest
 
@@ -31,6 +33,28 @@ object Miniaturas {
     fun protegido(ctx: Context, uri: String): Boolean =
         File(pastaDe(ctx), chaveDe(ctx, uri) + ".senha").exists()
             .also { if (it) comSenha.add(uri) else comSenha.remove(uri) }
+
+    /** Sobe quando o cache é descartado: os cartões refazem miniatura e cadeado. */
+    var versao by androidx.compose.runtime.mutableIntStateOf(0)
+        private set
+
+    /** Descarta miniatura e marca de senha deste arquivo (senha posta ou tirada), qualquer que seja o tamanho lido. */
+    fun esquecer(ctx: Context, uri: String) {
+        val chave = chaveDe(ctx, uri)
+        File(pastaDe(ctx), "$chave.png").delete()
+        File(pastaDe(ctx), "$chave.senha").delete()
+        memoria.remove(chave)
+        comSenha.remove(uri)
+        versao++
+    }
+
+    /** Puxar para atualizar: tudo é lido de novo do arquivo. */
+    fun esquecerTudo(ctx: Context) {
+        pastaDe(ctx).listFiles()?.forEach { it.delete() }
+        memoria.evictAll()
+        comSenha.clear()
+        versao++
+    }
 
     /** O que já se sabe sem consultar o arquivo: o cadeado aparece junto com o cartão. */
     fun lembraSenha(uri: String) = uri in comSenha

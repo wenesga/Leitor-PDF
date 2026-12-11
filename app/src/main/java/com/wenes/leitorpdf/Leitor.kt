@@ -4,6 +4,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.material.icons.rounded.Category
 import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material.icons.rounded.Gesture
 import androidx.compose.material.icons.rounded.LineWeight
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.ui.draw.clipToBounds
@@ -35,11 +36,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.unit.sp
@@ -328,12 +331,14 @@ private val coresDesenho = listOf(
     Color(0xFF1A1C1E), Color(0xFFE53935), Color(0xFF1E88E5), Color(0xFF0E9F6E), Color(0xFFFDD835), Color(0xFFE040FB),
 )
 
+// Duas fileiras de 10: vivas em ordem de tom (vermelho ao roxo); depois claras, escuras e neutras.
 private val gradeDesenho = listOf(
-    0xFFF8BBD0, 0xFFF06292, 0xFFEC407A, 0xFFD81B60, 0xFFB71C1C,
-    0xFFFFB74D, 0xFFFF9800, 0xFFFFCA28, 0xFFFFEE58, 0xFF8D6E63,
-    0xFF4DD0E1, 0xFF00BCD4, 0xFF26A69A, 0xFF66BB6A, 0xFFC6FF00,
-    0xFFAB47BC, 0xFF5E35B1, 0xFF3949AB, 0xFF757575, 0xFFFFFFFF,
+    0xFFB71C1C, 0xFFD81B60, 0xFFEC407A, 0xFFFF9800, 0xFFFFCA28, 0xFF66BB6A, 0xFF26A69A, 0xFF00BCD4, 0xFF1E88E5, 0xFFAB47BC,
+    0xFFF8BBD0, 0xFFF06292, 0xFF4DD0E1, 0xFF64B5F6, 0xFF0D47A1, 0xFF3949AB, 0xFF5E35B1, 0xFF8D6E63, 0xFF757575, 0xFFFFFFFF,
 ).map { Color(it) }
+
+/** O último traço à mão feito, para continuar se o contato voltar logo. */
+private class UltimoTraco(val marca: Marca, val fim: Offset, val quando: Long, val ferramenta: Ferramenta)
 
 /** Cor e espessura de cada uma: a caneta e o marcador guardam as suas. */
 private class Pincel(val cor: Color, val grossura: Int)
@@ -422,9 +427,16 @@ fun Leitor(
     destaque: Int,
     onNoturno: (Boolean) -> Unit,
     onLeitura: (Boolean) -> Unit,
+    suavidade: Int,
+    onSuavidade: (Int) -> Unit,
+    somenteCaneta: Boolean,
+    onSomenteCaneta: (Boolean) -> Unit,
     onVoltar: () -> Unit,
 ) {
     val ctx = LocalContext.current
+    val somenteCanetaAgora by androidx.compose.runtime.rememberUpdatedState(somenteCaneta)
+    // O gesto do desenho vive mais que uma composição: lê sempre a suavidade de agora.
+    val suavidadeAgora by androidx.compose.runtime.rememberUpdatedState(suavidade)
     val escopo = rememberCoroutineScope()
     val suportado = remember { SdkExtensions.getExtensionVersion(Build.VERSION_CODES.S) >= 13 }
     val editorOk = remember { edicaoSuportada() }
@@ -483,6 +495,8 @@ fun Leitor(
     var painelPincel by remember { mutableStateOf(false) }
     var escondido by remember { mutableStateOf(false) }
     var tracoAtual by remember { mutableStateOf<TracoPdf?>(null) }
+    // Último traço à mão: se a caneta perde o contato por um instante e volta ao lado, o traço continua.
+    val ultimoTraco = remember { arrayOfNulls<UltimoTraco>(1) }
     // Cada ferramenta guarda a sua cor.
     val coresEscolhidas = remember { androidx.compose.runtime.mutableStateMapOf<Ferramenta, Color>() }
     var pincelForma by remember { mutableStateOf(Pincel(coresDesenho[1], 4)) }
@@ -1315,6 +1329,11 @@ fun Leitor(
                     val porToque = f == Ferramenta.Texto || f == Ferramenta.Comentario || f == Ferramenta.Apagar
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                        // Modo caneta: o dedo não desenha; passa direto e o visor rola e dá zoom.
+                        val desenhaAqui = f == Ferramenta.Caneta || f == Ferramenta.Marcador || f == Ferramenta.Formas
+                        if (desenhaAqui && somenteCanetaAgora && down.type != androidx.compose.ui.input.pointer.PointerType.Stylus) {
+                            return@awaitEachGesture
+                        }
                         down.consume()
                         val inicio = estado.visibleOffsetToPdfPoint(down.position)
                         // Texto e comentário já colocados: arrastar move, a alça do canto muda o tamanho,
@@ -1402,8 +1421,25 @@ fun Leitor(
                             Ferramenta.Formas -> pincelForma
                             else -> caneta
                         }
+                        // Traço à mão: média móvel exponencial dos pontos da tela, para alisar o tremor da caneta.
+                        // Suavidade 0 não filtra; 10 alisa bastante (e o traço chega um pouco atrasado ao dedo).
+                        // Dois estágios em cascata: o segundo alisa o que sobrou do primeiro.
+                        val alfa = 1f - 0.094f * suavidadeAgora.coerceIn(0, 10)
+                        var suave = Offset.Zero
+                        var suave2 = Offset.Zero
+                        var ultimoCru: Offset? = null
                         fun juntar(posicao: Offset) {
-                            val p = estado.visibleOffsetToPdfPoint(posicao) ?: return
+                            val alvo = if (ehForma) posicao else {
+                                if (pontos.isEmpty()) {
+                                    suave = posicao
+                                    suave2 = posicao
+                                } else {
+                                    suave += (posicao - suave) * alfa
+                                    suave2 += (suave - suave2) * alfa
+                                }
+                                suave2
+                            }
+                            val p = estado.visibleOffsetToPdfPoint(alvo) ?: return
                             if (inicio == null || p.pageNum != inicio.pageNum) return
                             if (ehForma) {
                                 pontos.clear()
@@ -1444,7 +1480,20 @@ fun Leitor(
                         if (desenho && movendo == null && inicio != null) {
                             painelPincel = false
                             escondido = false
+                            // Contato que voltou logo (menos de 150 ms) e perto de onde o traço parou: é o mesmo traço.
+                            val ret = ultimoTraco[0]
+                            if (!ehForma && ret != null && ret.ferramenta == f && desfazer.lastOrNull() === ret.marca &&
+                                ret.marca.pagina == inicio.pageNum && down.uptimeMillis - ret.quando < 150 &&
+                                (down.position - ret.fim).getDistance() < 40.dp.toPx()
+                            ) {
+                                desfazer.removeAt(desfazer.lastIndex)
+                                pontos.addAll(ret.marca.traco!!.pontos)
+                                suave = ret.fim
+                                suave2 = ret.fim
+                            }
+                            ultimoTraco[0] = null
                             juntar(down.position)
+                            if (pontos.isNotEmpty()) tracoAtual = tracoDe()
                         }
                         var anterior = down.position
                         // 0 aguardando, 1 marcando, 2 pinça (dois dedos)
@@ -1453,7 +1502,10 @@ fun Leitor(
                         var centroAnterior = Offset.Zero
                         while (true) {
                             val ev = awaitPointerEvent(PointerEventPass.Initial)
-                            val ativos = ev.changes.filter { it.pressed }
+                            // Com a caneta, a palma da mão apoiada não vale como segundo dedo (nem pinça, nem rolagem).
+                            val comCaneta = desenho && down.type == androidx.compose.ui.input.pointer.PointerType.Stylus
+                            if (comCaneta) ev.changes.forEach { if (it.id != down.id) it.consume() }
+                            val ativos = ev.changes.filter { it.pressed && (!comCaneta || it.id == down.id) }
                             if (ativos.size >= 2) {
                                 val dist = (ativos[0].position - ativos[1].position).getDistance()
                                 val centro = (ativos[0].position + ativos[1].position) / 2f
@@ -1510,6 +1562,7 @@ fun Leitor(
                                     @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
                                     c.historical.forEach { juntar(it.position) }
                                     juntar(c.position)
+                                    ultimoCru = c.position
                                     if (pontos.isNotEmpty()) tracoAtual = tracoDe()
                                 }
                             } else if (modo == 1 && !porToque && inicio != null) {
@@ -1530,11 +1583,14 @@ fun Leitor(
                         esticando = false
                         if (modo == 2 || inicio == null || movendo != null) return@awaitEachGesture
                         if (desenho) {
+                            // O filtro fica atrás do dedo: ao soltar, o traço anda até onde o dedo parou.
+                            if (!ehForma && pontos.isNotEmpty()) ultimoCru?.let { u -> repeat(80) { juntar(u) } }
                             if (pontos.isNotEmpty()) {
                                 val feita = Marca(emptyList(), inicio.pageNum, emptyList(), 0, emptyList(), traco = tracoDe())
                                 desfazer.add(feita)
                                 refazer.clear()
                                 if (ehForma) selForma = feita
+                                else ultimoCru?.let { ultimoTraco[0] = UltimoTraco(feita, it, android.os.SystemClock.uptimeMillis(), f) }
                             }
                             tracoAtual = null
                         } else if (!porToque) {
@@ -1609,7 +1665,10 @@ fun Leitor(
                     androidx.compose.runtime.CompositionLocalProvider(LocalContext provides semAutofill) { PdfViewer(
                         pdfDocument = doc,
                         state = estado,
-                        modifier = Modifier.fillMaxSize(),
+                        // clipToBounds: com o espaçamento, a folha rolava por cima da barra do topo.
+                        modifier = Modifier.fillMaxSize().clipToBounds(),
+                        // Respiro entre a barra do topo e a primeira folha.
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 4.dp),
                         // Campos de formulário (AcroForm): o componente detecta e deixa preencher.
                         isFormFillingEnabled = true,
                         // O visor só avisa: quem grava a mudança no documento é o app.
@@ -1699,7 +1758,18 @@ fun Leitor(
                                 val caminho = androidx.compose.ui.graphics.Path().apply {
                                     moveTo(linha[0].x, linha[0].y)
                                     if (linha.size == 1) lineTo(a.x + 0.1f, a.y)
-                                    for (i in 1 until linha.size) lineTo(linha[i].x, linha[i].y)
+                                    // Traço à mão: curva pelos pontos médios (a mesma gravada no PDF). Formas ficam com cantos.
+                                    if (!t.forma && t.seta == 0 && linha.size >= 3) {
+                                        for (i in 1 until linha.size - 1) {
+                                            quadraticTo(
+                                                linha[i].x, linha[i].y,
+                                                (linha[i].x + linha[i + 1].x) / 2f, (linha[i].y + linha[i + 1].y) / 2f,
+                                            )
+                                        }
+                                        lineTo(linha.last().x, linha.last().y)
+                                    } else {
+                                        for (i in 1 until linha.size) lineTo(linha[i].x, linha[i].y)
+                                    }
                                     if (t.seta != 0) close()
                                 }
                                 drawPath(
@@ -1954,6 +2024,10 @@ fun Leitor(
                     }
                 },
                 pincelForma = pincelForma,
+                suavidade = suavidade,
+                onSuavidade = onSuavidade,
+                somenteCaneta = somenteCaneta,
+                onSomenteCaneta = onSomenteCaneta,
                 forma = forma,
                 onForma = { forma = it },
                 corDe = { corDe(it) },
@@ -2397,7 +2471,14 @@ fun Leitor(
                 when {
                     novo == null -> aviso("Não foi possível salvar")
                     novo.toString() != uri -> { aviso("Salvo em Documentos/Leitor PDF"); onRenomeado(novo, nome) }
-                    else -> { aviso(if (nv != null) "Senha definida" else "Senha removida"); senha = nv; recarga++; onArquivoMudou() }
+                    else -> {
+                        // O cartão da lista não pode depender do tamanho lido do provedor, que pode vir atrasado.
+                        withContext(Dispatchers.IO) {
+                            Miniaturas.esquecer(ctx, uri)
+                            if (nv != null) Miniaturas.marcarSenha(ctx, uri)
+                        }
+                        aviso(if (nv != null) "Senha definida" else "Senha removida"); senha = nv; recarga++; onArquivoMudou()
+                    }
                 }
             }
         }
@@ -2451,6 +2532,10 @@ private fun BarraDeMarcacao(
     onRefazer: () -> Unit,
     onCor: (Color) -> Unit,
     pincelForma: Pincel,
+    suavidade: Int,
+    onSuavidade: (Int) -> Unit,
+    somenteCaneta: Boolean,
+    onSomenteCaneta: (Boolean) -> Unit,
     forma: Forma,
     onForma: (Forma) -> Unit,
     corDe: (Ferramenta) -> Color,
@@ -2526,6 +2611,9 @@ private fun BarraDeMarcacao(
                     PainelDeCores(
                         coresDesenho, p.cor, { onPincel(Pincel(it, p.grossura)) },
                         grossura = p.grossura, onGrossura = { onPincel(Pincel(p.cor, it)) },
+                        // Forma tem cantos: só o traço à mão (caneta e marcador) ganha suavidade.
+                        suavidade = if (ferramenta == Ferramenta.Formas) null else suavidade, onSuavidade = onSuavidade,
+                        somenteCaneta = somenteCaneta, onSomenteCaneta = onSomenteCaneta,
                         forma = if (ferramenta == Ferramenta.Formas) forma else null, onForma = onForma,
                     )
                 }
@@ -2628,6 +2716,10 @@ private fun PainelDeCores(
     onCor: (Color) -> Unit,
     grossura: Int? = null,
     onGrossura: (Int) -> Unit = {},
+    suavidade: Int? = null,
+    onSuavidade: (Int) -> Unit = {},
+    somenteCaneta: Boolean? = null,
+    onSomenteCaneta: (Boolean) -> Unit = {},
     forma: Forma? = null,
     onForma: (Forma) -> Unit = {},
     grade: List<Color> = gradeDesenho,
@@ -2639,22 +2731,27 @@ private fun PainelDeCores(
     // O gesto da faixa vive mais que uma composição: usa sempre os valores de agora.
     val agora by androidx.compose.runtime.rememberUpdatedState(grossura)
     val mudar by androidx.compose.runtime.rememberUpdatedState(onGrossura)
+    val suaveAgora by androidx.compose.runtime.rememberUpdatedState(suavidade)
+    val mudarSuave by androidx.compose.runtime.rememberUpdatedState(onSuavidade)
 
     @Composable
-    fun Bolinha(c: Color) {
+    fun Bolinha(c: Color, tamanho: Modifier = Modifier.size(34.dp)) {
         Box(
-            Modifier.size(34.dp)
-                .border(2.dp, if (c == escolhida) esquema.onSurface else Color.Transparent, CircleShape)
-                .padding(4.dp)
-                .background(c, CircleShape)
-                .border(0.5.dp, esquema.outline.copy(alpha = 0.5f), CircleShape)
-                .clip(CircleShape)
+            // Quadradinho de cantos suaves; a cor escolhida ganha um contorno por fora.
+            tamanho
+                .border(2.dp, if (c == escolhida) esquema.onSurface else Color.Transparent, RoundedCornerShape(9.dp))
+                .padding(3.dp)
+                .background(c, RoundedCornerShape(6.dp))
+                .border(0.5.dp, esquema.outline.copy(alpha = 0.5f), RoundedCornerShape(6.dp))
+                .clip(RoundedCornerShape(6.dp))
                 .clickable { onCor(c) },
         )
     }
 
     Surface(
-        modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 10.dp).fillMaxWidth(),
+        // Em tela larga (tablet) o painel não estica: fica com largura de celular, centralizado.
+        modifier = Modifier.fillMaxWidth().wrapContentWidth(Alignment.CenterHorizontally).widthIn(max = 520.dp)
+            .padding(horizontal = 16.dp).padding(bottom = 10.dp).fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
         color = esquema.surfaceContainerHigh,
         shadowElevation = 6.dp,
@@ -2755,27 +2852,80 @@ private fun PainelDeCores(
                     textAlign = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.width(24.dp),
                 )
             }
+            if (suavidade != null) Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.Gesture, contentDescription = "Suavidade", tint = esquema.onSurfaceVariant, modifier = Modifier.size(22.dp))
+                val trilho = esquema.surfaceContainerHighest
+                val cheio = esquema.primary
+                androidx.compose.foundation.Canvas(
+                    Modifier.weight(1f).height(36.dp).padding(horizontal = 12.dp).pointerInput(Unit) {
+                        fun ir(x: Float) {
+                            val n = (10f * (x / size.width).coerceIn(0f, 1f)).roundToInt()
+                            if (n != suaveAgora) mudarSuave(n)
+                        }
+                        awaitEachGesture {
+                            val d = awaitFirstDown()
+                            ir(d.position.x)
+                            while (true) {
+                                val c = awaitPointerEvent().changes.firstOrNull { it.id == d.id } ?: break
+                                c.consume()
+                                ir(c.position.x)
+                                if (!c.pressed) break
+                            }
+                        }
+                    },
+                ) {
+                    val y = size.height / 2f
+                    val x = size.width * suavidade / 10f
+                    val ponta = androidx.compose.ui.graphics.StrokeCap.Round
+                    drawLine(trilho, Offset(0f, y), Offset(size.width, y), 6.dp.toPx(), ponta)
+                    drawLine(cheio, Offset(0f, y), Offset(x, y), 6.dp.toPx(), ponta)
+                    drawCircle(cheio, 10.dp.toPx(), Offset(x, y))
+                }
+                Text(
+                    suavidade.toString(),
+                    style = MaterialTheme.typography.labelLarge, color = esquema.onSurface,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.width(24.dp),
+                )
+            }
+            if (somenteCaneta != null) {
+                val tinta = if (somenteCaneta) esquema.onPrimary else esquema.onSurfaceVariant
+                Box(
+                    Modifier.padding(top = 2.dp, bottom = 4.dp).clip(RoundedCornerShape(12.dp))
+                        .background(if (somenteCaneta) esquema.primary else esquema.surfaceContainerHighest)
+                        .clickable { onSomenteCaneta(!somenteCaneta) }
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Icon(Icons.Rounded.Edit, contentDescription = null, tint = tinta, modifier = Modifier.size(18.dp))
+                        Text("Só caneta", style = MaterialTheme.typography.labelLarge, color = tinta)
+                    }
+                }
+            }
             Row(
                 Modifier.fillMaxWidth().padding(top = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
+                // Mesmas colunas do mosaico de baixo: as cores ficam juntas, à esquerda, alinhadas com ele.
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                cores.forEach { Bolinha(it) }
+                cores.forEach { Bolinha(it, Modifier.weight(1f).aspectRatio(1f)) }
                 Box(
-                    Modifier.size(34.dp).padding(4.dp).clip(CircleShape)
+                    Modifier.weight(1f).aspectRatio(1f).padding(3.dp).clip(RoundedCornerShape(6.dp))
                         .background(if (todas) esquema.primaryContainer else Color.Transparent)
-                        .border(1.dp, esquema.outline, CircleShape)
+                        .border(1.dp, esquema.outline, RoundedCornerShape(6.dp))
                         .clickable { todas = !todas },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(Icons.Rounded.Add, contentDescription = "Mais cores", tint = esquema.onSurface, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Rounded.Add, contentDescription = "Mais cores", tint = esquema.onSurface, modifier = Modifier.size(16.dp))
                 }
+                repeat((10 - cores.size - 1).coerceAtLeast(0)) { Spacer(Modifier.weight(1f)) }
             }
             androidx.compose.animation.AnimatedVisibility(todas) {
                 Column {
-                    grade.chunked(5).forEach { fileira ->
-                        Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                            fileira.forEach { Bolinha(it) }
+                    // Mosaico compacto: 10 por fileira, todas do mesmo tamanho e coladas.
+                    grade.chunked(10).forEach { fileira ->
+                        Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                            fileira.forEach { Bolinha(it, Modifier.weight(1f).aspectRatio(1f)) }
+                            repeat(10 - fileira.size) { Spacer(Modifier.weight(1f)) }
                         }
                     }
                 }

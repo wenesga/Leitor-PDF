@@ -41,13 +41,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val kAcoes = intPreferencesKey("acoes")
     private val kCheia = booleanPreferencesKey("cheia")
     private val kGuia = booleanPreferencesKey("guia")
+    private val kSuavidade = intPreferencesKey("suavidade")
+    private val kSoCaneta = booleanPreferencesKey("so_caneta")
 
     /** Nulo até ler o DataStore, para a tela não piscar com o tema errado. */
     val config: StateFlow<Config?> = ds.data.map {
         Config(
             it[kTema] ?: 1, it[kFundo] ?: 2, it[kDestaque] ?: 5, it[kOrdem] ?: 0,
             it[kNoturno] ?: false, it[kLeitura] ?: false, (it[kAcoes] ?: 0).coerceIn(0, 2),
-            it[kCheia] ?: true,
+            it[kCheia] ?: true, (it[kSuavidade] ?: 8).coerceIn(0, 10), it[kSoCaneta] ?: false,
         )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
@@ -125,6 +127,25 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
             // Se a cópia falhou, não marca: tenta de novo na próxima abertura.
             if (guia != null) ds.edit { it[kItens] = listOf(guia).paraJson(); it[kGuia] = true }
+        }
+    }
+
+    val atualizando = MutableStateFlow(false)
+
+    /** Puxar para atualizar: relê pastas, tamanhos, miniaturas e cadeados. */
+    fun recarregar() {
+        if (atualizando.value) return
+        viewModelScope.launch {
+            atualizando.value = true
+            withContext(Dispatchers.IO) {
+                Miniaturas.esquecerTudo(getApplication())
+                val lidos = itens.value.map { it.copy(tamanho = lerInfo(getApplication(), Uri.parse(it.uri)).tamanho) }
+                    .filter { it.tamanho > 0 }.associateBy { it.uri }
+                alterarItens { l -> l.map { i -> lidos[i.uri]?.let { i.copy(tamanho = it.tamanho) } ?: i } }
+            }
+            atualizar()
+            kotlinx.coroutines.delay(600)
+            atualizando.value = false
         }
     }
 
@@ -306,7 +327,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** O arquivo mudou por dentro (senha posta ou tirada): guarda o tamanho novo para o cartão refazer a miniatura e o cadeado. */
     fun arquivoMudou(uri: String) {
         viewModelScope.launch {
-            val tamanho = withContext(Dispatchers.IO) { lerInfo(getApplication(), Uri.parse(uri)).tamanho }
+            val tamanho = withContext(Dispatchers.IO) {
+                val t = lerInfo(getApplication(), Uri.parse(uri)).tamanho
+                // A marca de senha é guardada pela chave com o tamanho: refaz com o tamanho novo, senão o cartão não a acha.
+                if (Miniaturas.lembraSenha(uri)) Miniaturas.marcarSenha(getApplication(), uri)
+                t
+            }
             alterarItens { lista -> lista.map { if (it.uri == uri) it.copy(tamanho = tamanho) else it } }
             atualizar()
         }
@@ -378,6 +404,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun definirNoturno(v: Boolean) { viewModelScope.launch { ds.edit { it[kNoturno] = v } } }
     fun definirAcoes(v: Int) { viewModelScope.launch { ds.edit { it[kAcoes] = v } } }
     fun definirLeitura(v: Boolean) { viewModelScope.launch { ds.edit { it[kLeitura] = v } } }
+    fun definirSuavidade(v: Int) { viewModelScope.launch { ds.edit { it[kSuavidade] = v.coerceIn(0, 10) } } }
+    fun definirSomenteCaneta(v: Boolean) { viewModelScope.launch { ds.edit { it[kSoCaneta] = v } } }
 
     /** Põe ou tira um marcador na página (0 é a primeira). */
     fun alternarMarcador(uri: String, pagina: Int) = alterarItens { l ->

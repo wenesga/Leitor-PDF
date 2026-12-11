@@ -88,6 +88,10 @@ private fun Raiz(vm: MainViewModel) {
                 destaque = cfg?.destaque ?: 5,
                 onNoturno = { vm.definirNoturno(it) },
                 onLeitura = { vm.definirLeitura(it) },
+                suavidade = cfg?.suavidade ?: 8,
+                onSuavidade = { vm.definirSuavidade(it) },
+                somenteCaneta = cfg?.somenteCaneta ?: false,
+                onSomenteCaneta = { vm.definirSomenteCaneta(it) },
                 onVoltar = { vm.fechar() },
             )
         }

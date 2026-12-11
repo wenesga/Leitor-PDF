@@ -27,6 +27,8 @@ data class Config(
     val leitura: Boolean = false,
     val acoes: Int = 0,     // 0 botões, 1 cartões neutros, 2 cartões coloridos (Abrir, Pasta, Escanear)
     val cheia: Boolean = true, // cor de destaque cheia ou suave (tonal do Material 3)
+    val suavidade: Int = 8, // 0 a 10: quanto o traço à mão é alisado (0 liga os pontos como vieram)
+    val somenteCaneta: Boolean = false, // desenhar só com a caneta; o dedo rola e dá zoom
 )
 
 fun List<PdfItem>.paraJson(): String = JSONArray().also { arr ->
@@ -570,7 +572,26 @@ fun gravarCaixas(
                     val (x0, y0) = ponto(linha.first())
                     cs.moveTo(x0, y0)
                     if (linha.size == 1) cs.lineTo(x0 + 0.1f, y0)
-                    linha.drop(1).forEach { p -> ponto(p).let { (x, y) -> cs.lineTo(x, y) } }
+                    val alvos = linha.drop(1).map { ponto(it) }
+                    if (!t.forma && t.seta == 0 && alvos.size >= 2) {
+                        // Traço à mão: curva pelos pontos médios, igual à da tela (quadrática vira cúbica).
+                        var cx = x0
+                        var cy = y0
+                        for (i in 0 until alvos.size - 1) {
+                            val (qx, qy) = alvos[i]
+                            val mx = (qx + alvos[i + 1].first) / 2f
+                            val my = (qy + alvos[i + 1].second) / 2f
+                            cs.curveTo(
+                                cx + 2f / 3f * (qx - cx), cy + 2f / 3f * (qy - cy),
+                                mx + 2f / 3f * (qx - mx), my + 2f / 3f * (qy - my), mx, my,
+                            )
+                            cx = mx
+                            cy = my
+                        }
+                        alvos.last().let { (x, y) -> cs.lineTo(x, y) }
+                    } else {
+                        alvos.forEach { (x, y) -> cs.lineTo(x, y) }
+                    }
                     if (t.seta == 0) {
                         cs.stroke()
                     } else {
