@@ -857,25 +857,21 @@ fun Leitor(
         recarga++
     }
 
-    // A palavra não se repete: marcar de novo uma cópia já marcada não vira "-marcado-marcado".
+    // Mantendo o nome, salva em cima do próprio arquivo; com outro nome, cria um arquivo novo.
     val sugestao = nome.removeSuffix(".pdf").removeSuffix(".PDF")
-        .replace(Regex("((-marcado|-preenchido)( ?\\(\\d+\\))?)+$"), "") + (if (desfazer.isEmpty() && formMudou) "-preenchido" else "-marcado")
     var dialogoSalvar by remember { mutableStateOf(false) }
     // Enquanto grava, uma caixa trava a tela: um segundo toque em Salvar começava outra gravação junto.
     var salvando by remember { mutableStateOf(false) }
-    // Grava a cópia em Documentos/Leitor PDF com o nome escolhido (sem ".pdf": a extensão é posta aqui).
-    fun gravarCopia(nomeEscolhido: String) {
+    // Grava no próprio arquivo (nome igual) ou num novo em Documentos/Leitor PDF (sem ".pdf": a extensão é posta aqui).
+    fun gravar(nomeEscolhido: String) {
         val editavel = pendente
         pendente = null
         if (editavel == null || salvando) return
         salvando = true
         escopo.launch {
             var destino: Uri? = null
-            var temp: java.io.File? = null
+            val temps = ArrayList<java.io.File>()
             try {
-                val saidaUri = withContext(Dispatchers.IO) { criarEmDocumentos(ctx, "$nomeEscolhido.pdf") }
-                    ?: throw IllegalStateException("sem acesso ao destino")
-                destino = saidaUri
                 // Textos e comentários só entram no PDF agora, escritos como texto de verdade (PdfBox).
                 val caixas = desfazer.mapNotNull { it.caixa }
                 val linhas = desfazer.flatMap { it.linhas }
@@ -883,9 +879,9 @@ fun Leitor(
                 // Sem marca-texto nem formulário, o arquivo original já serve: não precisa passar pelo editor (lento).
                 // Arquivo na nuvem é sempre pelo editor: reler o original sem internet travaria o "Salvando".
                 val peloEditor = formMudou || desfazer.any { it.ids.isNotEmpty() } || !ehLocal(ctx, Uri.parse(uri))
-                withContext(Dispatchers.IO) {
-                    val copia = java.io.File.createTempFile("salvar", ".pdf", ctx.cacheDir)
-                    temp = copia
+                val pronto = withContext(Dispatchers.IO) {
+                    fun novoTemp() = java.io.File.createTempFile("salvar", ".pdf", ctx.cacheDir).also { temps.add(it) }
+                    val copia = novoTemp()
                     if (peloEditor) {
                         android.os.ParcelFileDescriptor.open(
                             copia,
@@ -900,14 +896,28 @@ fun Leitor(
                             ?: throw IllegalStateException("sem acesso ao arquivo")
                         entrada.use { i -> copia.outputStream().use { i.copyTo(it) } }
                     }
-                    val saida = ctx.contentResolver.openOutputStream(saidaUri, "wt")
-                        ?: throw IllegalStateException("sem acesso ao destino")
-                    saida.use { out ->
-                        if (caixas.isEmpty() && linhas.isEmpty() && tracos.isEmpty()) copia.inputStream().use { it.copyTo(out) }
-                        else gravarCaixas(ctx, copia, caixas, out, senha, linhas, tracos)
+                    // Com senha, passa sempre pela PdfBox: é ela que protege de novo.
+                    if (caixas.isEmpty() && linhas.isEmpty() && tracos.isEmpty() && senha == null) {
+                        copia
+                    } else {
+                        novoTemp().also { f -> f.outputStream().use { gravarCaixas(ctx, copia, caixas, it, senha, linhas, tracos) } }
                     }
                 }
-                aviso("Salvo em Documentos/Leitor PDF")
+                // O arquivo já está pronto no temporário: só então o original é tocado.
+                val noOriginal = nomeEscolhido == sugestao.trim() && withContext(Dispatchers.IO) {
+                    regravar(ctx, Uri.parse(uri), pronto, java.io.File.createTempFile("antes", ".pdf", ctx.cacheDir).also { temps.add(it) })
+                }
+                if (!noOriginal) {
+                    withContext(Dispatchers.IO) {
+                        val saidaUri = criarEmDocumentos(ctx, "$nomeEscolhido.pdf")
+                            ?: throw IllegalStateException("sem acesso ao destino")
+                        destino = saidaUri
+                        val saida = ctx.contentResolver.openOutputStream(saidaUri, "wt")
+                            ?: throw IllegalStateException("sem acesso ao destino")
+                        saida.use { out -> pronto.inputStream().use { it.copyTo(out) } }
+                    }
+                }
+                aviso(if (noOriginal) "Salvo" else "Salvo em Documentos/Leitor PDF")
                 formMudou = false
                 barra = false
                 recolhida = false
@@ -915,14 +925,21 @@ fun Leitor(
                 selCaixa = null
                 desfazer.clear()
                 refazer.clear()
-                onSalvou(saidaUri)
+                val novo = destino
+                if (novo != null) {
+                    onSalvou(novo)
+                } else {
+                    // Mesmo arquivo: relê do disco, já com o que foi desenhado.
+                    fecharBarra()
+                    onArquivoMudou()
+                }
             } catch (e: Exception) {
                 android.util.Log.e("LeitorPdf", "salvar", e)
                 // Não deixa um arquivo vazio para trás.
                 destino?.let { try { ctx.contentResolver.delete(it, null, null) } catch (_: Exception) {} }
                 aviso("Não foi possível salvar")
             } finally {
-                temp?.delete()
+                temps.forEach { it.delete() }
                 salvando = false
             }
         }
@@ -2174,13 +2191,13 @@ fun Leitor(
     if (dialogoSalvar) {
         var nomeCopia by remember { mutableStateOf(sugestao) }
         CaixaDialogo(
-            "Salvar cópia",
+            "Salvar",
             onFechar = { dialogoSalvar = false; pendente = null },
             textoAcao = "Salvar",
             onAcao = {
                 // Se a pessoa digitar ".pdf", não duplica a extensão.
                 val limpo = nomeCopia.trim().replace("/", "").removeSuffix(".pdf").removeSuffix(".PDF")
-                if (limpo.isNotEmpty()) gravarCopia(limpo)
+                if (limpo.isNotEmpty()) gravar(limpo)
             },
         ) {
             CampoNativo(nomeCopia) { nomeCopia = it }

@@ -876,3 +876,26 @@ class Medidor(private val ctx: Context, private val uri: Uri, private val senha:
 }
 
 class FaixaMedida(val x1: Float, val x2: Float, val base: Float, val tam: Float)
+
+/**
+ * Escreve [pronto] por cima de [origem]. Falso quando o app não pode escrever nele (WhatsApp, Drive etc.),
+ * sem mexer em nada. Se a escrita parar no meio, devolve o conteúdo de antes (guardado em [antes]).
+ */
+fun regravar(ctx: Context, origem: Uri, pronto: java.io.File, antes: java.io.File): Boolean {
+    // Arquivo recebido de outro app e o guia são cópias internas: gravar neles ninguém veria fora daqui.
+    if (origem.authority == ctx.packageName + ".arquivos") return false
+    val saida = try {
+        // Sem a cópia de antes não há como desfazer: então não mexe.
+        ctx.contentResolver.openInputStream(origem)!!.use { i -> antes.outputStream().use { i.copyTo(it) } }
+        ctx.contentResolver.openOutputStream(origem, "wt") ?: return false
+    } catch (_: Exception) {
+        return false
+    }
+    try {
+        saida.use { o -> pronto.inputStream().use { it.copyTo(o) } }
+    } catch (e: Exception) {
+        ctx.contentResolver.openOutputStream(origem, "wt")?.use { o -> antes.inputStream().use { it.copyTo(o) } }
+        throw e
+    }
+    return true
+}

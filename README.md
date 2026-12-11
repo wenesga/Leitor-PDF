@@ -44,7 +44,7 @@ Abra um PDF, leia com rolagem contínua e volte sempre de onde parou. O que impo
 
 - 🖍️ **Marca-texto**, **sublinhado** e **riscado**.
 - 💬 **Texto** e **comentário** (balão), que você move, redimensiona e edita antes de salvar.
-- 💾 Tudo é salvo numa **cópia** do arquivo, com o texto em vetor, nítido em qualquer zoom.
+- 💾 Salve no **próprio arquivo** ou, trocando o nome, num arquivo novo, com o texto em vetor, nítido em qualquer zoom.
 
 ### 🔒 Senha
 
