@@ -302,7 +302,7 @@ fun Inicio(vm: MainViewModel, onAjustes: () -> Unit) {
                     }
                 } else {
                     Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                        IconeDoApp(30.dp, 8.dp)
+                        IconeDoApp()
                         Spacer(Modifier.width(10.dp))
                         Text(
                             "Leitor PDF",
@@ -803,17 +803,12 @@ private fun corSobre(b: android.graphics.Bitmap): Color {
     return if (soma / n > 140f) Color(0xFF3C4043) else Color(0xFFE8EAED)
 }
 
-/** Ícone do app: fundo + camada de frente (o ícone adaptativo não abre direto no Compose). */
+/** O desenho do ícone do app, sem o fundo (a camada de frente tem margem, por isso a escala). */
 @Composable
-private fun IconeDoApp(tamanho: androidx.compose.ui.unit.Dp, canto: androidx.compose.ui.unit.Dp) {
-    Box(
-        Modifier.size(tamanho).shadow(2.dp, RoundedCornerShape(canto)).clip(RoundedCornerShape(canto))
-            .background(androidx.compose.ui.res.colorResource(R.color.icone_fundo)),
-    ) {
-        Image(
-            painter = androidx.compose.ui.res.painterResource(R.drawable.ic_launcher_foreground),
-            contentDescription = null,
-            modifier = Modifier.fillMaxSize().graphicsLayer(scaleX = 1.3f, scaleY = 1.3f),
-        )
-    }
+private fun IconeDoApp() {
+    Image(
+        painter = androidx.compose.ui.res.painterResource(R.drawable.ic_launcher_foreground),
+        contentDescription = null,
+        modifier = Modifier.size(36.dp).graphicsLayer(scaleX = 1.4f, scaleY = 1.4f),
+    )
 }
