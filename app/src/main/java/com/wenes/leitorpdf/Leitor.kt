@@ -1,5 +1,7 @@
 package com.wenes.leitorpdf
 
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.luminance
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.graphics.Bitmap
@@ -173,6 +175,39 @@ import java.util.Locale
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
+
+/** Fundo da área de leitura e a sombra de cada folha visível, desenhados por baixo do visor. */
+@kotlin.OptIn(androidx.pdf.ExperimentalPdfApi::class)
+@Composable
+private fun SombraDasPaginas(doc: PdfDocument?, estado: PdfViewerState, fundo: Color) {
+    val medidas = remember(doc) { androidx.compose.runtime.mutableStateMapOf<Int, Pair<Float, Float>>() }
+    LaunchedEffect(doc, estado.firstVisiblePage, estado.visiblePagesCount) {
+        val d = doc ?: return@LaunchedEffect
+        for (n in estado.firstVisiblePage until estado.firstVisiblePage + estado.visiblePagesCount) {
+            if (n < 0 || n >= d.pageCount || n in medidas) continue
+            val info = d.getPageInfo(n)
+            medidas[n] = info.width.toFloat() to info.height.toFloat()
+        }
+    }
+    val pincel = remember { android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG) }
+    androidx.compose.foundation.Canvas(Modifier.fillMaxSize().clipToBounds()) {
+        drawRect(fundo)
+        pincel.color = android.graphics.Color.WHITE
+        pincel.setShadowLayer(6.dp.toPx(), 0f, 1.5.dp.toPx(), 0x40000000)
+        // Lê o estado do visualizador para redesenhar ao rolar ou dar zoom.
+        val zoom = estado.zoom
+        @Suppress("UNUSED_VARIABLE") val acompanha = estado.firstVisiblePageOffset
+        for (n in estado.firstVisiblePage until estado.firstVisiblePage + estado.visiblePagesCount) {
+            val (largura, altura) = medidas[n] ?: continue
+            val cima = estado.pdfPointToVisibleOffset(PdfPoint(n, 0f, 0f))
+            val baixo = estado.pdfPointToVisibleOffset(PdfPoint(n, largura, altura))
+            // Com a folha cortada pela tela, um dos cantos pode não vir: calcula pelo outro e pelo zoom.
+            val a = cima ?: baixo?.let { Offset(it.x - largura * zoom, it.y - altura * zoom) } ?: continue
+            val b = baixo ?: Offset(a.x + largura * zoom, a.y + altura * zoom)
+            drawContext.canvas.nativeCanvas.drawRect(a.x, a.y, b.x, b.y, pincel)
+        }
+    }
+}
 
 /** Já houve um PDF aberto desde que o app iniciou. */
 private var visorAquecido = false
@@ -1373,6 +1408,10 @@ fun Leitor(
                             override fun getSystemService(name: String): Any? =
                                 if (name == "autofill") null else super.getSystemService(name)
                         }
+                    }
+                    // No claro, o fundo escurece um pouco e cada folha ganha sombra, para separar uma da outra.
+                    if (!noturno && MaterialTheme.colorScheme.background.luminance() > 0.5f) {
+                        SombraDasPaginas(doc, estado, MaterialTheme.colorScheme.surfaceContainerHighest)
                     }
                     androidx.compose.runtime.CompositionLocalProvider(LocalContext provides semAutofill) { PdfViewer(
                         pdfDocument = doc,
