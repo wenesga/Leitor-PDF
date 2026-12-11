@@ -304,7 +304,7 @@ fun Inicio(vm: MainViewModel, onAjustes: () -> Unit) {
                     Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                         // Ícone do app: fundo + camada de frente (o ícone adaptativo não abre direto no Compose).
                         Box(
-                            Modifier.size(30.dp).clip(RoundedCornerShape(8.dp))
+                            Modifier.size(30.dp).shadow(2.dp, RoundedCornerShape(8.dp)).clip(RoundedCornerShape(8.dp))
                                 .background(androidx.compose.ui.res.colorResource(R.color.icone_fundo)),
                         ) {
                             Image(
