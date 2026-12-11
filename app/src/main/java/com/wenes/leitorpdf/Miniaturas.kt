@@ -29,7 +29,12 @@ object Miniaturas {
 
     /** O PDF pediu senha ao gerar a miniatura (fica marcado para mostrar o cadeado). */
     fun protegido(ctx: Context, uri: String): Boolean =
-        !ehNuvem(Uri.parse(uri)) && File(pastaDe(ctx), chaveDe(ctx, uri) + ".senha").exists()
+        File(pastaDe(ctx), chaveDe(ctx, uri) + ".senha").exists()
+
+    /** Guarda que o arquivo pede senha (quem abriu descobriu antes da miniatura). */
+    fun marcarSenha(ctx: Context, uri: String) {
+        try { File(pastaDe(ctx), chaveDe(ctx, uri) + ".senha").createNewFile() } catch (_: Exception) {}
+    }
 
     fun obter(ctx: Context, uri: String): Bitmap? {
         val u = Uri.parse(uri)

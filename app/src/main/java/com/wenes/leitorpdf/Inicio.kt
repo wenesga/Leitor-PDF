@@ -302,17 +302,7 @@ fun Inicio(vm: MainViewModel, onAjustes: () -> Unit) {
                     }
                 } else {
                     Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                        // Ícone do app: fundo + camada de frente (o ícone adaptativo não abre direto no Compose).
-                        Box(
-                            Modifier.size(30.dp).shadow(2.dp, RoundedCornerShape(8.dp)).clip(RoundedCornerShape(8.dp))
-                                .background(androidx.compose.ui.res.colorResource(R.color.icone_fundo)),
-                        ) {
-                            Image(
-                                painter = androidx.compose.ui.res.painterResource(R.drawable.ic_launcher_foreground),
-                                contentDescription = null,
-                                modifier = Modifier.fillMaxSize().graphicsLayer(scaleX = 1.3f, scaleY = 1.3f),
-                            )
-                        }
+                        IconeDoApp(30.dp, 8.dp)
                         Spacer(Modifier.width(10.dp))
                         Text(
                             "Leitor PDF",
@@ -710,9 +700,10 @@ private fun CartaoPdf(
                     modifier = Modifier.fillMaxSize(),
                 )
             } else {
-                Box(Modifier.background(Color(0xFFE53935), RoundedCornerShape(4.dp)).padding(horizontal = 8.dp, vertical = 3.dp)) {
-                    Text("PDF", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                }
+                Icon(
+                    androidx.compose.ui.res.painterResource(R.drawable.ic_launcher_monochrome), contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f), modifier = Modifier.size(96.dp),
+                )
             }
             }
             // Menu: sempre na posição de uma folha A4 (canto de cima à direita), qualquer que seja o formato.
@@ -819,4 +810,19 @@ private fun corSobre(b: android.graphics.Bitmap): Color {
         n++
     }
     return if (soma / n > 140f) Color(0xFF3C4043) else Color(0xFFE8EAED)
+}
+
+/** Ícone do app: fundo + camada de frente (o ícone adaptativo não abre direto no Compose). */
+@Composable
+private fun IconeDoApp(tamanho: androidx.compose.ui.unit.Dp, canto: androidx.compose.ui.unit.Dp) {
+    Box(
+        Modifier.size(tamanho).shadow(2.dp, RoundedCornerShape(canto)).clip(RoundedCornerShape(canto))
+            .background(androidx.compose.ui.res.colorResource(R.color.icone_fundo)),
+    ) {
+        Image(
+            painter = androidx.compose.ui.res.painterResource(R.drawable.ic_launcher_foreground),
+            contentDescription = null,
+            modifier = Modifier.fillMaxSize().graphicsLayer(scaleX = 1.3f, scaleY = 1.3f),
+        )
+    }
 }

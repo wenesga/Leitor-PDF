@@ -302,7 +302,7 @@ private enum class Forma(val rotulo: String) {
 
 /** Contorno da forma entre o ponto onde o dedo desceu e onde está. Quadrado e círculo têm os lados iguais. */
 private fun pontosDaForma(forma: Forma, x1: Float, y1: Float, x2: Float, y2: Float): List<android.graphics.PointF> {
-    if (forma == Forma.Reta) return listOf(android.graphics.PointF(x1, y1), android.graphics.PointF(x2, y2))
+    if (forma == Forma.Reta) return listOf(android.graphics.PointF(x1, y1), retaExata(x1, y1, x2, y2))
     var x = x2
     var y = y2
     if (forma == Forma.Quadrado || forma == Forma.Circulo) {
@@ -492,6 +492,7 @@ fun Leitor(
     var forma by remember { mutableStateOf(Forma.Retangulo) }
     // Forma escolhida para arrastar (a última feita ou a tocada).
     var selForma by remember { mutableStateOf<Marca?>(null) }
+    var esticando by remember { mutableStateOf(false) }
     val desfazer = remember { mutableStateListOf<Marca>() }
     val refazer = remember { mutableStateListOf<Marca>() }
     // Linha de base e tamanho da fonte do texto, para o riscado e o sublinhado caírem no lugar certo.
@@ -1054,12 +1055,15 @@ fun Leitor(
                     aquecimento?.close()
                 }
                 visorAquecido = true
+                if (senha != null) withContext(Dispatchers.IO) { Miniaturas.marcarSenha(ctx, uri) }
                 erro = null
                 return@LaunchedEffect
             } catch (e: androidx.pdf.PdfPasswordException) {
                 // Pede a senha numa janela; se já havia uma senha, ela estava errada.
                 senhaErrada = senha != null
                 pedirSenha = true
+                // Na nuvem não há miniatura que descubra a senha: o cartão fica sabendo por aqui.
+                withContext(Dispatchers.IO) { Miniaturas.marcarSenha(ctx, uri) }
                 erro = null
                 return@LaunchedEffect
             } catch (e: SecurityException) {
@@ -1420,7 +1424,16 @@ fun Leitor(
                             inicio!!.pageNum, pontos.toList(), pincel.grossura / 2f, pincel.cor.toArgb(), f == Ferramenta.Marcador, ehForma,
                         )
                         // Tocar na forma escolhida (ou no contorno de outra) arrasta em vez de desenhar.
-                        val movendo: Marca? = if (ehForma && inicio != null && !escondido) {
+                        // Tocar numa alça da forma escolhida muda o tamanho dela.
+                        val escolhida = selForma?.takeIf { ehForma && !escondido && it in desfazer }
+                        val alca = escolhida?.traco?.let { t ->
+                            t.alcas().map { estado.pdfPointToVisibleOffset(PdfPoint(t.pagina, it.x, it.y)) }
+                                .indexOfFirst { it.isSpecified && (it - down.position).getDistance() < 24.dp.toPx() }
+                        } ?: -1
+                        esticando = false
+                        val movendo: Marca? = if (alca >= 0) {
+                            escolhida
+                        } else if (ehForma && inicio != null && !escondido) {
                             selForma?.takeIf { it in desfazer && it.pagina == inicio.pageNum && it.traco?.envolve(inicio.x, inicio.y) == true }
                                 ?: desfazer.lastOrNull {
                                     it.pagina == inicio.pageNum && it.traco?.forma == true && it.traco.toca(inicio.x, inicio.y)
@@ -1485,11 +1498,13 @@ fun Leitor(
                                     if (i >= 0) {
                                         val nova = Marca(
                                             emptyList(), inicio.pageNum, emptyList(), 0, emptyList(),
-                                            traco = movendo.traco!!.movido(p.x - inicio.x, p.y - inicio.y),
+                                            traco = if (alca >= 0) movendo.traco!!.esticado(alca, p.x, p.y)
+                                            else movendo.traco!!.movido(p.x - inicio.x, p.y - inicio.y),
                                         )
                                         desfazer[i] = nova
                                         movida = nova
                                         selForma = nova
+                                        esticando = alca >= 0
                                     }
                                 }
                             } else if (desenho) {
@@ -1514,6 +1529,7 @@ fun Leitor(
                             }
                             if (!c.pressed) break
                         }
+                        esticando = false
                         if (modo == 2 || inicio == null || movendo != null) return@awaitEachGesture
                         if (desenho) {
                             if (pontos.isNotEmpty()) {
@@ -1697,6 +1713,24 @@ fun Leitor(
                             } catch (_: Exception) {
                             }
                         }
+                        // Guia tracejada de ponta a ponta quando a reta que está sendo puxada encaixa.
+                        (tracoAtual ?: selForma?.traco?.takeIf { esticando })?.takeIf { it.ehReta }?.let { t ->
+                            try {
+                                val de = estado.pdfPointToVisibleOffset(PdfPoint(t.pagina, t.pontos[0].x, t.pontos[0].y))
+                                val ate = estado.pdfPointToVisibleOffset(PdfPoint(t.pagina, t.pontos[1].x, t.pontos[1].y))
+                                val ax = kotlin.math.abs(t.pontos[1].x - t.pontos[0].x)
+                                val ay = kotlin.math.abs(t.pontos[1].y - t.pontos[0].y)
+                                val encaixada = ax == 0f || ay == 0f || kotlin.math.abs(ax - ay) < 0.05f
+                                if (de.isSpecified && ate.isSpecified && encaixada && ate != de) {
+                                    val rumo = (ate - de) / (ate - de).getDistance() * (size.width + size.height)
+                                    drawLine(
+                                        acentoCaixa, de - rumo, de + rumo, strokeWidth = 1.dp.toPx(),
+                                        pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 6.dp.toPx())),
+                                    )
+                                }
+                            } catch (_: Exception) {
+                            }
+                        }
                         val escolhida = selForma
                         if (ferramenta == Ferramenta.Formas && !escondido && escolhida != null && escolhida in desfazer) {
                             val t = escolhida.traco!!
@@ -1715,6 +1749,14 @@ fun Leitor(
                                             pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx())),
                                         ),
                                     )
+                                }
+                                // Alças para mudar o tamanho.
+                                t.alcas().forEach {
+                                    val p = estado.pdfPointToVisibleOffset(PdfPoint(t.pagina, it.x, it.y))
+                                    if (p.isSpecified) {
+                                        drawCircle(Color.White, 8.dp.toPx(), p)
+                                        drawCircle(acentoCaixa, 6.dp.toPx(), p)
+                                    }
                                 }
                             } catch (_: Exception) {
                             }

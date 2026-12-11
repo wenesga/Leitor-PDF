@@ -780,6 +780,34 @@ class TracoPdf(
     fun movido(dx: Float, dy: Float) =
         TracoPdf(pagina, pontos.map { android.graphics.PointF(it.x + dx, it.y + dy) }, espessura, cor, marcador, forma)
 
+    val ehReta get() = forma && pontos.size == 2
+
+    /** Onde se puxa para mudar o tamanho: as duas pontas da reta, ou o canto de baixo à direita das outras formas. */
+    fun alcas(): List<android.graphics.PointF> =
+        if (ehReta) pontos else listOf(android.graphics.PointF(pontos.maxOf { it.x }, pontos.maxOf { it.y }))
+
+    /** A forma com a alça levada até (x, y). Quadrado e círculo continuam com os lados iguais. */
+    fun esticado(alca: Int, x: Float, y: Float): TracoPdf {
+        val novos = if (ehReta) {
+            val fixo = pontos[1 - alca]
+            val solto = retaExata(fixo.x, fixo.y, x, y)
+            if (alca == 0) listOf(solto, fixo) else listOf(fixo, solto)
+        } else {
+            val x0 = pontos.minOf { it.x }
+            val y0 = pontos.minOf { it.y }
+            val larg = maxOf(pontos.maxOf { it.x } - x0, 0.1f)
+            val alt = maxOf(pontos.maxOf { it.y } - y0, 0.1f)
+            var sx = maxOf(x - x0, 8f) / larg
+            var sy = maxOf(y - y0, 8f) / alt
+            if (kotlin.math.abs(larg - alt) < 0.5f) {
+                sx = maxOf(sx, sy)
+                sy = sx
+            }
+            pontos.map { android.graphics.PointF(x0 + (it.x - x0) * sx, y0 + (it.y - y0) * sy) }
+        }
+        return TracoPdf(pagina, novos, espessura, cor, marcador, forma)
+    }
+
     /** Verdadeiro se o ponto está dentro do retângulo que envolve o traço. */
     fun envolve(x: Float, y: Float): Boolean =
         x >= pontos.minOf { it.x } - 8f && x <= pontos.maxOf { it.x } + 8f &&
@@ -799,6 +827,24 @@ class TracoPdf(
             val py = y - (a.y + t * dy)
             px * px + py * py <= folga * folga
         }
+    }
+}
+
+/** Ponta da reta: livre, mas encaixa na horizontal, na vertical ou nos 45 graus quando falta pouco (até 6 graus). */
+fun retaExata(x1: Float, y1: Float, x2: Float, y2: Float): android.graphics.PointF {
+    val dx = x2 - x1
+    val dy = y2 - y1
+    val ax = kotlin.math.abs(dx)
+    val ay = kotlin.math.abs(dy)
+    return when {
+        ay <= ax * 0.105f -> android.graphics.PointF(x2, y1)
+        ax <= ay * 0.105f -> android.graphics.PointF(x1, y2)
+        // tangente de 39 e de 51 graus
+        ay >= ax * 0.81f && ay <= ax * 1.235f -> {
+            val lado = (ax + ay) / 2f
+            android.graphics.PointF(x1 + kotlin.math.sign(dx) * lado, y1 + kotlin.math.sign(dy) * lado)
+        }
+        else -> android.graphics.PointF(x2, y2)
     }
 }
 
