@@ -191,7 +191,7 @@ fun CaixaDialogo(
                         conteudo()
                         Spacer(Modifier.height(20.dp))
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            BotaoPilula(
+                            BotaoDaCaixa(
                                 if (onAcao == null) "OK" else textoRecusa ?: "Cancelar",
                                 if (onAcao == null) MaterialTheme.colorScheme.primary
                                 else if (onRecusa != null) MaterialTheme.colorScheme.error
@@ -199,7 +199,7 @@ fun CaixaDialogo(
                                 Modifier.weight(1f), cheio = onAcao == null,
                             ) { fechar(onRecusa) }
                             if (onAcao != null && textoAcao != null) {
-                                BotaoPilula(textoAcao, MaterialTheme.colorScheme.primary, Modifier.weight(1f), cheio = true) { if (podeConfirmar) fechar(onAcao) }
+                                BotaoDaCaixa(textoAcao, MaterialTheme.colorScheme.primary, Modifier.weight(1f), cheio = true) { if (podeConfirmar) fechar(onAcao) }
                             }
                         }
                     }
@@ -210,10 +210,10 @@ fun CaixaDialogo(
 }
 
 @Composable
-private fun BotaoPilula(texto: String, cor: Color, modifier: Modifier, cheio: Boolean = false, onClick: () -> Unit) {
+private fun BotaoDaCaixa(texto: String, cor: Color, modifier: Modifier, cheio: Boolean = false, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(26.dp),
+        shape = RoundedCornerShape(12.dp),
         color = if (cheio) cor else MaterialTheme.colorScheme.surfaceContainerHighest,
         modifier = modifier.height(52.dp),
     ) {

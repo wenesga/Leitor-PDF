@@ -1200,9 +1200,9 @@ fun Leitor(
                     color = Color.White,
                     modifier = Modifier
                         .padding(start = 12.dp)
-                        .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(50))
+                        .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(12.dp))
                         .clickable { salvar() }
-                        .padding(horizontal = 18.dp, vertical = 3.dp),
+                        .padding(horizontal = 18.dp, vertical = 8.dp),
                 )
                 Box(Modifier.weight(1f))
                 IconButton(enabled = desfazer.isNotEmpty(), onClick = { desfazerUltima() }) {
@@ -1821,8 +1821,8 @@ fun Leitor(
         if ((!barra || recolhida) && !buscando && doc != null && !(cheia && ocultar)) {
             Row(
                 Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 20.dp)
-                    .shadow(6.dp, RoundedCornerShape(50))
-                    .clip(RoundedCornerShape(50))
+                    .shadow(6.dp, RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(12.dp))
                     .background(MaterialTheme.colorScheme.primary)
                     // Tocar no contador abre o sumário (só se o PDF tiver). "Ir para a página" fica no menu.
                     .clickable(enabled = sumario.isNotEmpty()) { painelSumario = true }
