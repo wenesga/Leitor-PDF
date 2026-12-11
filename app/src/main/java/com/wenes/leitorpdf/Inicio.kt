@@ -353,13 +353,13 @@ fun Inicio(vm: MainViewModel, onAjustes: () -> Unit) {
                     Modifier.fillMaxWidth().padding(horizontal = 20.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    CartaoAcao("Abrir", Icons.Rounded.FileOpen, MaterialTheme.colorScheme.primary, colorido, Modifier.weight(1f)) {
+                    CartaoAcao("Abrir", R.drawable.acao_abrir, MaterialTheme.colorScheme.primary, colorido, Modifier.weight(1f)) {
                         abrirArquivo.launch(arrayOf("application/pdf"))
                     }
-                    CartaoAcao("Pasta", Icons.Rounded.FolderOpen, corPasta, colorido, Modifier.weight(1f)) {
+                    CartaoAcao("Pasta", R.drawable.acao_pasta_corpo, corPasta, colorido, Modifier.weight(1f)) {
                         abrirPasta.launch(null)
                     }
-                    CartaoAcao("Escanear", Icons.Rounded.DocumentScanner, if (escuro && !colorido) Color(0xFFB4B7BD) else Color(0xFF44484F), colorido, Modifier.weight(1f)) {
+                    CartaoAcao("Escanear", R.drawable.acao_escanear, if (escuro && !colorido) Color(0xFFB4B7BD) else Color(0xFF44484F), colorido, Modifier.weight(1f)) {
                         iniciarScan()
                     }
                 }
@@ -368,13 +368,13 @@ fun Inicio(vm: MainViewModel, onAjustes: () -> Unit) {
                     Modifier.fillMaxWidth().padding(horizontal = 20.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    BotaoGrande("Abrir", Icons.Rounded.FileOpen, MaterialTheme.colorScheme.primary, Modifier.weight(1f)) {
+                    BotaoGrande("Abrir", R.drawable.acao_abrir, MaterialTheme.colorScheme.primary, Modifier.weight(1f)) {
                         abrirArquivo.launch(arrayOf("application/pdf"))
                     }
-                    BotaoGrande("Pasta", Icons.Rounded.FolderOpen, corPasta, Modifier.weight(1f)) {
+                    BotaoGrande("Pasta", R.drawable.acao_pasta_branca, corPasta, Modifier.weight(1f)) {
                         abrirPasta.launch(null)
                     }
-                    BotaoGrande("Escanear", Icons.Rounded.DocumentScanner, Color(0xFF44484F), Modifier.weight(1f)) {
+                    BotaoGrande("Escanear", R.drawable.acao_escanear, Color(0xFF44484F), Modifier.weight(1f)) {
                         iniciarScan()
                     }
                 }
@@ -571,7 +571,7 @@ fun Inicio(vm: MainViewModel, onAjustes: () -> Unit) {
 @Composable
 private fun CartaoAcao(
     texto: String,
-    icone: androidx.compose.ui.graphics.vector.ImageVector,
+    desenho: Int,
     cor: Color,
     colorido: Boolean,
     modifier: Modifier,
@@ -596,18 +596,23 @@ private fun CartaoAcao(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Icon(
-            icone, contentDescription = null, tint = if (colorido) Color.White else cor,
-            modifier = Modifier.size(44.dp)
-                .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
-                .drawWithContent {
-                    drawContent()
-                    drawRect(
-                        androidx.compose.ui.graphics.Brush.verticalGradient(0f to Color.Black, 0.4f to Color.Black, 1f to Color.Transparent),
-                        blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
-                    )
-                },
+        // Os mesmos desenhos nos dois estilos de cartão, tingidos: branco sobre o fundo de cor, a cor da ação no neutro.
+        @Composable
+        fun camada(id: Int, tom: Color) = androidx.compose.foundation.Image(
+            androidx.compose.ui.res.painterResource(id), contentDescription = null, modifier = Modifier.size(44.dp),
+            colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(tom),
         )
+        // No cartão neutro a pasta tem três camadas (pasta, folha clara e sigla), todas a partir da mesma cor.
+        if (desenho == R.drawable.acao_pasta_corpo && !colorido) {
+            Box {
+                camada(desenho, cor)
+                camada(R.drawable.acao_pasta_folha, androidx.compose.ui.graphics.lerp(cor, Color.White, 0.72f))
+                camada(R.drawable.acao_pasta_sigla, androidx.compose.ui.graphics.lerp(cor, Color.Black, 0.2f))
+            }
+        } else {
+            val id = if (desenho == R.drawable.acao_pasta_corpo) R.drawable.acao_pasta_branca else desenho
+            camada(id, if (colorido) Color.White else cor)
+        }
         Text(
             texto, color = if (colorido) Color.White else MaterialTheme.colorScheme.onSurface,
             fontSize = 12.sp, fontWeight = if (colorido) FontWeight.Bold else FontWeight.Normal, maxLines = 1,
@@ -619,7 +624,7 @@ private fun CartaoAcao(
 @Composable
 private fun BotaoGrande(
     texto: String,
-    icone: androidx.compose.ui.graphics.vector.ImageVector,
+    desenho: Int,
     cor: Color,
     modifier: Modifier,
     onClick: () -> Unit,
@@ -639,7 +644,7 @@ private fun BotaoGrande(
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(icone, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+            Icon(androidx.compose.ui.res.painterResource(desenho), contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(3.dp))
             Text(texto, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
         }
