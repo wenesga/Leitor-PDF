@@ -563,11 +563,21 @@ fun gravarCaixas(
                     cs.setLineWidth(t.espessura)
                     cs.setLineCapStyle(1)
                     cs.setLineJoinStyle(1)
-                    val (x0, y0) = ponto(t.pontos.first())
+                    // A seta é uma figura cheia; os outros traços são linhas.
+                    val linha = if (t.seta == 0) t.pontos else t.pontos.let { (a, b) ->
+                        contornoSeta(a.x, a.y, b.x, b.y, t.espessura, t.seta == 2)
+                    }
+                    val (x0, y0) = ponto(linha.first())
                     cs.moveTo(x0, y0)
-                    if (t.pontos.size == 1) cs.lineTo(x0 + 0.1f, y0)
-                    t.pontos.drop(1).forEach { p -> ponto(p).let { (x, y) -> cs.lineTo(x, y) } }
-                    cs.stroke()
+                    if (linha.size == 1) cs.lineTo(x0 + 0.1f, y0)
+                    linha.drop(1).forEach { p -> ponto(p).let { (x, y) -> cs.lineTo(x, y) } }
+                    if (t.seta == 0) {
+                        cs.stroke()
+                    } else {
+                        cs.setNonStrokingColor((t.cor shr 16) and 0xFF, (t.cor shr 8) and 0xFF, t.cor and 0xFF)
+                        cs.closePath()
+                        cs.fill()
+                    }
                     cs.restoreGraphicsState()
                 }
                 // Riscado e sublinhado: linha vetorial na altura medida pela linha de base do texto.
@@ -777,9 +787,11 @@ class TracoPdf(
     val marcador: Boolean,
     /** Forma (reta, retângulo etc.): pode ser arrastada depois de feita. */
     val forma: Boolean = false,
+    /** 0 sem seta, 1 seta para um lado, 2 para os dois. Os pontos são as duas pontas, como na reta. */
+    val seta: Int = 0,
 ) {
     fun movido(dx: Float, dy: Float) =
-        TracoPdf(pagina, pontos.map { android.graphics.PointF(it.x + dx, it.y + dy) }, espessura, cor, marcador, forma)
+        TracoPdf(pagina, pontos.map { android.graphics.PointF(it.x + dx, it.y + dy) }, espessura, cor, marcador, forma, seta)
 
     val ehReta get() = forma && pontos.size == 2
 
@@ -787,7 +799,7 @@ class TracoPdf(
     fun alcas(): List<android.graphics.PointF> =
         if (ehReta) pontos else listOf(android.graphics.PointF(pontos.maxOf { it.x }, pontos.maxOf { it.y }))
 
-    /** A forma com a alça levada até (x, y). Quadrado e círculo continuam com os lados iguais. */
+    /** A forma com a alça levada até (x, y). */
     fun esticado(alca: Int, x: Float, y: Float): TracoPdf {
         val novos = if (ehReta) {
             val fixo = pontos[1 - alca]
@@ -798,15 +810,12 @@ class TracoPdf(
             val y0 = pontos.minOf { it.y }
             val larg = maxOf(pontos.maxOf { it.x } - x0, 0.1f)
             val alt = maxOf(pontos.maxOf { it.y } - y0, 0.1f)
-            var sx = maxOf(x - x0, 8f) / larg
-            var sy = maxOf(y - y0, 8f) / alt
-            if (kotlin.math.abs(larg - alt) < 0.5f) {
-                sx = maxOf(sx, sy)
-                sy = sx
-            }
+            val canto = cantoExato(x0, y0, maxOf(x, x0 + 8f), maxOf(y, y0 + 8f))
+            val sx = (canto.x - x0) / larg
+            val sy = (canto.y - y0) / alt
             pontos.map { android.graphics.PointF(x0 + (it.x - x0) * sx, y0 + (it.y - y0) * sy) }
         }
-        return TracoPdf(pagina, novos, espessura, cor, marcador, forma)
+        return TracoPdf(pagina, novos, espessura, cor, marcador, forma, seta)
     }
 
     /** Verdadeiro se o ponto está dentro do retângulo que envolve o traço. */
@@ -847,6 +856,60 @@ fun retaExata(x1: Float, y1: Float, x2: Float, y2: Float): android.graphics.Poin
         }
         else -> android.graphics.PointF(x2, y2)
     }
+}
+
+/** Canto da forma: livre, mas encaixa em lados iguais (quadrado e círculo) quando a diagonal está perto dos 45 graus. */
+fun cantoExato(x1: Float, y1: Float, x2: Float, y2: Float): android.graphics.PointF {
+    val dx = x2 - x1
+    val dy = y2 - y1
+    val ax = kotlin.math.abs(dx)
+    val ay = kotlin.math.abs(dy)
+    if (ay < ax * 0.81f || ay > ax * 1.235f) return android.graphics.PointF(x2, y2)
+    val lado = (ax + ay) / 2f
+    return android.graphics.PointF(x1 + kotlin.math.sign(dx) * lado, y1 + kotlin.math.sign(dy) * lado)
+}
+
+/**
+ * Contorno cheio da seta entre (x1, y1) e (x2, y2), para a grossura w: começa fina e engrossa até a cabeça.
+ * Com [dupla], é fina no meio e tem cabeça nas duas pontas.
+ */
+fun contornoSeta(x1: Float, y1: Float, x2: Float, y2: Float, w: Float, dupla: Boolean): List<android.graphics.PointF> {
+    val tam = maxOf(kotlin.math.hypot(x2 - x1, y2 - y1), 0.1f)
+    val ux = (x2 - x1) / tam
+    val uy = (y2 - y1) / tam
+    val cabeca = minOf(w * 6f, tam * if (dupla) 0.3f else 0.45f)
+    val aba = cabeca * 0.6f
+    val haste = cabeca * 0.24f
+    val fina = minOf(w * if (dupla) 0.5f else 0.25f, haste)
+    // d: distância ao longo da seta; l: afastamento para o lado.
+    fun p(d: Float, l: Float) = android.graphics.PointF(x1 + ux * d - uy * l, y1 + uy * d + ux * l)
+    val b = tam - cabeca
+    val ponta = listOf(p(b, haste), p(b, aba), p(tam, 0f), p(b, -aba), p(b, -haste))
+    return if (!dupla) {
+        listOf(p(0f, fina)) + ponta + p(0f, -fina)
+    } else {
+        listOf(p(0f, 0f), p(cabeca, aba), p(cabeca, haste), p(tam / 2f, fina)) + ponta +
+            listOf(p(tam / 2f, -fina), p(cabeca, -haste), p(cabeca, -aba))
+    }
+}
+
+/** Contorno de um balão de fala dentro da área entre os dois cantos, com o rabo embaixo à esquerda. */
+fun contornoBalao(x1: Float, y1: Float, x2: Float, y2: Float): List<android.graphics.PointF> {
+    val e = minOf(x1, x2)
+    val d = maxOf(x1, x2)
+    val c = minOf(y1, y2)
+    val rabo = maxOf(y1, y2)
+    val larg = d - e
+    val base = c + (rabo - c) * 0.76f
+    val r = minOf(larg, base - c) * 0.25f
+    fun canto(cx: Float, cy: Float, inicio: Int) = (0..8).map {
+        val a = Math.toRadians(inicio + it * 90.0 / 8)
+        android.graphics.PointF(cx + r * kotlin.math.cos(a).toFloat(), cy + r * kotlin.math.sin(a).toFloat())
+    }
+    val contorno = canto(e + r, c + r, 180) + canto(d - r, c + r, 270) + canto(d - r, base - r, 0) +
+        android.graphics.PointF(e + larg * 0.45f, base) + android.graphics.PointF(e + larg * 0.16f, rabo) +
+        android.graphics.PointF(e + larg * 0.25f, base) + canto(e + r, base - r, 90)
+    return contorno + contorno.first()
 }
 
 /** Transparência do marcador, na tela e no PDF. */

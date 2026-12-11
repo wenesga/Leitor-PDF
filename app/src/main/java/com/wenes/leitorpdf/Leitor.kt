@@ -297,20 +297,17 @@ enum class Ferramenta(val rotulo: String, val icone: ImageVector) {
 }
 
 private enum class Forma(val rotulo: String) {
-    Reta("Reta"), Retangulo("Retângulo"), Quadrado("Quadrado"), Elipse("Elipse"), Circulo("Círculo")
+    Reta("Reta"), Seta("Seta"), SetaDupla("Seta dupla"), Quadrado("Quadrado"), Circulo("Círculo"), Balao("Balão")
 }
 
-/** Contorno da forma entre o ponto onde o dedo desceu e onde está. Quadrado e círculo têm os lados iguais. */
+/** Contorno da forma entre o ponto onde o dedo desceu e onde está. Na diagonal, vira quadrado ou círculo exato. */
 private fun pontosDaForma(forma: Forma, x1: Float, y1: Float, x2: Float, y2: Float): List<android.graphics.PointF> {
-    if (forma == Forma.Reta) return listOf(android.graphics.PointF(x1, y1), retaExata(x1, y1, x2, y2))
-    var x = x2
-    var y = y2
-    if (forma == Forma.Quadrado || forma == Forma.Circulo) {
-        val lado = max(kotlin.math.abs(x2 - x1), kotlin.math.abs(y2 - y1))
-        x = x1 + if (x2 < x1) -lado else lado
-        y = y1 + if (y2 < y1) -lado else lado
-    }
-    return if (forma == Forma.Retangulo || forma == Forma.Quadrado) {
+    if (forma == Forma.Reta || forma == Forma.Seta || forma == Forma.SetaDupla) return listOf(android.graphics.PointF(x1, y1), retaExata(x1, y1, x2, y2))
+    val canto = cantoExato(x1, y1, x2, y2)
+    val x = canto.x
+    val y = canto.y
+    if (forma == Forma.Balao) return contornoBalao(x1, y1, x2, y2)
+    return if (forma == Forma.Quadrado) {
         listOf(x1 to y1, x to y1, x to y, x1 to y, x1 to y1).map { android.graphics.PointF(it.first, it.second) }
     } else {
         val cx = (x1 + x) / 2f
@@ -489,7 +486,7 @@ fun Leitor(
     // Cada ferramenta guarda a sua cor.
     val coresEscolhidas = remember { androidx.compose.runtime.mutableStateMapOf<Ferramenta, Color>() }
     var pincelForma by remember { mutableStateOf(Pincel(coresDesenho[1], 4)) }
-    var forma by remember { mutableStateOf(Forma.Retangulo) }
+    var forma by remember { mutableStateOf(Forma.Quadrado) }
     // Forma escolhida para arrastar (a última feita ou a tocada).
     var selForma by remember { mutableStateOf<Marca?>(null) }
     var esticando by remember { mutableStateOf(false) }
@@ -1422,6 +1419,7 @@ fun Leitor(
                         }
                         fun tracoDe() = TracoPdf(
                             inicio!!.pageNum, pontos.toList(), pincel.grossura / 2f, pincel.cor.toArgb(), f == Ferramenta.Marcador, ehForma,
+                            if (!ehForma) 0 else when (forma) { Forma.Seta -> 1; Forma.SetaDupla -> 2; else -> 0 },
                         )
                         // Tocar na forma escolhida (ou no contorno de outra) arrasta em vez de desenhar.
                         // Tocar numa alça da forma escolhida muda o tamanho dela.
@@ -1669,7 +1667,7 @@ fun Leitor(
                     }
                     // Texto e comentário: o visualizador não os redesenha na hora, então vão por cima.
                     val acentoCaixa = MaterialTheme.colorScheme.primary
-                    androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                    androidx.compose.foundation.Canvas(Modifier.fillMaxSize().clipToBounds()) {
                         // Lê o estado do visualizador para redesenhar ao rolar ou dar zoom.
                         @Suppress("UNUSED_VARIABLE") val acompanha =
                             estado.zoom + estado.firstVisiblePage + estado.firstVisiblePageOffset.x + estado.firstVisiblePageOffset.y + estado.visiblePagesCount
@@ -1694,16 +1692,22 @@ fun Leitor(
                                 if (pxs.any { !it.isSpecified }) return@forEach
                                 val b = estado.pdfPointToVisibleOffset(PdfPoint(t.pagina, t.pontos.first().x, t.pontos.first().y + 10f))
                                 if (!b.isSpecified) return@forEach
+                                val grossura = max(1f, t.espessura * (b.y - a.y) / 10f)
+                                // A seta é uma figura cheia; os outros traços são linhas.
+                                val linha = if (t.seta == 0) pxs else
+                                    contornoSeta(pxs[0].x, pxs[0].y, pxs[1].x, pxs[1].y, grossura, t.seta == 2).map { Offset(it.x, it.y) }
                                 val caminho = androidx.compose.ui.graphics.Path().apply {
-                                    moveTo(a.x, a.y)
-                                    if (pxs.size == 1) lineTo(a.x + 0.1f, a.y)
-                                    for (i in 1 until pxs.size) lineTo(pxs[i].x, pxs[i].y)
+                                    moveTo(linha[0].x, linha[0].y)
+                                    if (linha.size == 1) lineTo(a.x + 0.1f, a.y)
+                                    for (i in 1 until linha.size) lineTo(linha[i].x, linha[i].y)
+                                    if (t.seta != 0) close()
                                 }
                                 drawPath(
                                     caminho,
                                     Color(t.cor).copy(alpha = if (t.marcador) ALFA_MARCADOR else 1f),
-                                    style = androidx.compose.ui.graphics.drawscope.Stroke(
-                                        width = max(1f, t.espessura * (b.y - a.y) / 10f),
+                                    style = if (t.seta != 0) androidx.compose.ui.graphics.drawscope.Fill
+                                    else androidx.compose.ui.graphics.drawscope.Stroke(
+                                        width = grossura,
                                         cap = androidx.compose.ui.graphics.StrokeCap.Round,
                                         join = androidx.compose.ui.graphics.StrokeJoin.Round,
                                     ),
@@ -1722,6 +1726,25 @@ fun Leitor(
                                 val ay = kotlin.math.abs(t.pontos[1].y - t.pontos[0].y)
                                 val encaixada = ax == 0f || ay == 0f || kotlin.math.abs(ax - ay) < 0.05f
                                 if (de.isSpecified && ate.isSpecified && encaixada && ate != de) {
+                                    val rumo = (ate - de) / (ate - de).getDistance() * (size.width + size.height)
+                                    drawLine(
+                                        acentoCaixa, de - rumo, de + rumo, strokeWidth = 1.dp.toPx(),
+                                        pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 6.dp.toPx())),
+                                    )
+                                }
+                            } catch (_: Exception) {
+                            }
+                        }
+                        // A mesma guia, na diagonal, quando a forma está com os lados iguais.
+                        (tracoAtual?.takeIf { it.forma } ?: selForma?.traco?.takeIf { esticando })?.takeIf { !it.ehReta }?.let { t ->
+                            try {
+                                val x0 = t.pontos.minOf { it.x }
+                                val y0 = t.pontos.minOf { it.y }
+                                val x1 = t.pontos.maxOf { it.x }
+                                val y1 = t.pontos.maxOf { it.y }
+                                val de = estado.pdfPointToVisibleOffset(PdfPoint(t.pagina, x0, y0))
+                                val ate = estado.pdfPointToVisibleOffset(PdfPoint(t.pagina, x1, y1))
+                                if (de.isSpecified && ate.isSpecified && ate != de && kotlin.math.abs((x1 - x0) - (y1 - y0)) < 0.5f) {
                                     val rumo = (ate - de) / (ate - de).getDistance() * (size.width + size.height)
                                     drawLine(
                                         acentoCaixa, de - rumo, de + rumo, strokeWidth = 1.dp.toPx(),
@@ -1896,14 +1919,12 @@ fun Leitor(
                 },
                 onFerramenta = { f ->
                     val pincel = f != Ferramenta.Apagar
-                    // Tocar de novo na caneta reabre o painel; com ele aberto, desliga a ferramenta (um dedo rola).
+                    // Tocar de novo só recolhe ou reabre o painel. A ferramenta só desliga ao recolher a barra.
                     if (ferramenta != f) {
                         ferramenta = f
                         painelPincel = pincel
-                    } else if (pincel && !painelPincel) {
-                        painelPincel = true
-                    } else {
-                        ferramenta = null
+                    } else if (pincel) {
+                        painelPincel = !painelPincel
                     }
                 },
                 caneta = caneta,
@@ -2644,15 +2665,35 @@ private fun PainelDeCores(
                             androidx.compose.foundation.Canvas(Modifier.size(width = 30.dp, height = 22.dp)) {
                                 val traco = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx())
                                 val alto = size.height
-                                val largo = if (fo == Forma.Quadrado || fo == Forma.Circulo) alto else size.width
-                                val canto = Offset((size.width - largo) / 2f, if (largo > alto) alto * 0.1f else 0f)
-                                val area = androidx.compose.ui.geometry.Size(largo, if (largo > alto) alto * 0.8f else alto)
+                                val canto = Offset((size.width - alto) / 2f, 0f)
+                                val area = androidx.compose.ui.geometry.Size(alto, alto)
                                 if (fo == Forma.Reta) {
                                     drawLine(
                                         tinta, Offset(size.width * 0.1f, alto), Offset(size.width * 0.9f, 0f), 2.dp.toPx(),
                                         androidx.compose.ui.graphics.StrokeCap.Round,
                                     )
-                                } else if (fo == Forma.Retangulo || fo == Forma.Quadrado) {
+                                } else if (fo == Forma.Seta || fo == Forma.SetaDupla) {
+                                    val pontas = contornoSeta(
+                                        size.width * 0.05f, alto, size.width * 0.95f, 0f, 2.dp.toPx(), fo == Forma.SetaDupla,
+                                    )
+                                    drawPath(
+                                        androidx.compose.ui.graphics.Path().apply {
+                                            moveTo(pontas[0].x, pontas[0].y)
+                                            pontas.drop(1).forEach { lineTo(it.x, it.y) }
+                                            close()
+                                        },
+                                        tinta,
+                                    )
+                                } else if (fo == Forma.Balao) {
+                                    val pontos = contornoBalao((size.width - alto * 1.2f) / 2f, 0f, (size.width + alto * 1.2f) / 2f, alto)
+                                    drawPath(
+                                        androidx.compose.ui.graphics.Path().apply {
+                                            moveTo(pontos[0].x, pontos[0].y)
+                                            pontos.drop(1).forEach { lineTo(it.x, it.y) }
+                                        },
+                                        tinta, style = traco,
+                                    )
+                                } else if (fo == Forma.Quadrado) {
                                     drawRect(tinta, canto, area, style = traco)
                                 } else {
                                     drawOval(tinta, canto, area, style = traco)
