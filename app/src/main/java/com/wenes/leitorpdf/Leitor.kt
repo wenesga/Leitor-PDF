@@ -2363,19 +2363,14 @@ private fun BarraDeMarcacao(
 ) {
     val cinza = MaterialTheme.colorScheme.onSurfaceVariant
     Column(modifier.fillMaxWidth()) {
-        // Formatação da caixa selecionada (texto ou comentário)
-        if (formato != null) {
-            Surface(
-                modifier = Modifier.padding(horizontal = 16.dp).fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                shadowElevation = 6.dp,
-            ) {
+        // Formatação da caixa selecionada (texto ou comentário): no mesmo cartão das cores, se ele estiver aberto.
+        val linhaFormato: (@Composable () -> Unit)? = if (formato == null) null else { {
                 Row(
-                    Modifier.height(48.dp).padding(horizontal = 8.dp),
+                    Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceEvenly,
                 ) {
+                    val cinza = MaterialTheme.colorScheme.onSurfaceVariant
                     @Composable
                     fun Botao(icone: ImageVector, descricao: String, ativo: Boolean, acao: () -> Unit) {
                         Box(
@@ -2412,7 +2407,15 @@ private fun BarraDeMarcacao(
                         "Estilo", false, formato.onEstilo,
                     )
                 }
-            }
+        } }
+        val comCores = painelPincel && ferramenta != null && ferramenta != Ferramenta.Apagar
+        if (linhaFormato != null && !comCores) {
+            Surface(
+                modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 10.dp).fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                shadowElevation = 6.dp,
+            ) { linhaFormato() }
         }
         // Faixa escura com as cores, só enquanto uma ferramenta está ligada
         if (painelPincel && ferramenta != null && ferramenta != Ferramenta.Apagar) {
@@ -2436,6 +2439,7 @@ private fun BarraDeMarcacao(
                     grade = if (ferramenta == Ferramenta.Marcar || ferramenta == Ferramenta.Comentario) {
                         gradeDesenho.filter { it.luminance() > 0.25f }
                     } else gradeDesenho,
+                    topo = linhaFormato,
                 )
             }
         }
@@ -2530,6 +2534,8 @@ private fun PainelDeCores(
     forma: Forma? = null,
     onForma: (Forma) -> Unit = {},
     grade: List<Color> = gradeDesenho,
+    /** Linha de cima do mesmo cartão (formatação do texto). */
+    topo: (@Composable () -> Unit)? = null,
 ) {
     val esquema = MaterialTheme.colorScheme
     var todas by remember { mutableStateOf(false) }
@@ -2557,6 +2563,12 @@ private fun PainelDeCores(
         shadowElevation = 6.dp,
     ) {
         Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+            if (topo != null) {
+                topo()
+                androidx.compose.material3.HorizontalDivider(
+                    Modifier.padding(top = 4.dp, bottom = 10.dp), color = esquema.outlineVariant,
+                )
+            }
             if (forma != null) {
                 Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                     Forma.entries.forEach { fo ->
