@@ -78,6 +78,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Arquivo aberto no leitor (uri), ou nulo na tela inicial. */
     val aberto = MutableStateFlow<String?>(null)
+    /** Muda quando outro app manda um arquivo: o leitor começa do zero, sem nada do arquivo anterior. */
+    var sessao = 0
+        private set
+    /** Arquivo mandado por outro app enquanto há um aberto: o leitor pergunta antes se salva o que mudou. */
+    val esperando = MutableStateFlow<Uri?>(null)
     /** PDF recém-criado em branco: o leitor abre já com o lápis. */
     val desenhar = MutableStateFlow<String?>(null)
 
@@ -181,15 +186,23 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun List<PdfItem>.com(item: PdfItem): List<PdfItem> =
         if (any { it.uri == item.uri }) map { if (it.uri == item.uri) item else it } else this + item
 
-    fun abrir(uri: Uri, persistir: Boolean) {
+    private var abrindo: kotlinx.coroutines.Job? = null
+
+    fun abrir(uri: Uri, persistir: Boolean) = abrir(uri, persistir, novaSessao = false)
+
+    private fun abrir(uri: Uri, persistir: Boolean, novaSessao: Boolean) {
         if (persistir) guardarPermissao(uri)
-        viewModelScope.launch {
+        // Na ordem dos pedidos: a cópia recém-salva não pode passar na frente do arquivo aberto depois dela.
+        val anterior = abrindo
+        abrindo = viewModelScope.launch {
+            anterior?.join()
             val info = withContext(Dispatchers.IO) { lerInfo(getApplication(), uri) }
             val agora = System.currentTimeMillis()
             alterarItens { lista ->
                 val atual = lista.firstOrNull { it.uri == info.uri }
                 lista.com((atual ?: info).copy(nome = info.nome, tamanho = info.tamanho, abertoEm = agora))
             }
+            if (novaSessao) sessao++
             aberto.value = info.uri
             ds.edit { p ->
                 p[kUltimo] = info.uri
@@ -224,8 +237,25 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val guardados = ds.data.first()[kItens].paraItens()
             val destino = withContext(Dispatchers.IO) { jaGuardado(uri, guardados) ?: garantirAcesso(uri) }
-            abrir(destino, persistir = false)
+            when (aberto.value) {
+                null -> abrir(destino, persistir = false, novaSessao = true)
+                // Já é o que está na tela.
+                destino.toString() -> esperando.value = null
+                else -> esperando.value = destino
+            }
         }
+    }
+
+    /** Nada mais a salvar no arquivo atual: abre o que estava esperando. */
+    fun abrirEsperando() {
+        val uri = esperando.value ?: return
+        esperando.value = null
+        abrir(uri, persistir = false, novaSessao = true)
+    }
+
+    /** A pessoa preferiu continuar no arquivo atual. */
+    fun dispensarEsperando() {
+        esperando.value = null
     }
 
     private fun nomeSeguro(nome: String) = nome.replace(Regex("[^\\p{L}\\p{N}._ ()-]"), "_").ifBlank { "arquivo.pdf" }
@@ -351,6 +381,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun fechar() {
         aberto.value = null
+        esperando.value = null
         viewModelScope.launch { ds.edit { it.remove(kUltimo) } }
     }
 

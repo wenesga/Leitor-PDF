@@ -25,6 +25,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -70,12 +71,15 @@ class MainActivity : ComponentActivity() {
 @androidx.compose.runtime.Composable
 private fun Raiz(vm: MainViewModel) {
     val aberto by vm.aberto.collectAsStateWithLifecycle()
+    // Lida só quando o arquivo muda: as duas coisas trocam juntas.
+    val sessao = remember(aberto) { vm.sessao }
+    val esperando by vm.esperando.collectAsStateWithLifecycle()
     val desenhar by vm.desenhar.collectAsStateWithLifecycle()
     val itens by vm.itens.collectAsStateWithLifecycle()
     val cfg by vm.config.collectAsStateWithLifecycle()
     var ajustes by rememberSaveable { mutableStateOf(false) }
 
-    val alvo = aberto?.let { Tela.Pdf(it) } ?: if (ajustes) Tela.Ajustes else Tela.Inicio
+    val alvo = aberto?.let { Tela.Pdf(it, sessao) } ?: if (ajustes) Tela.Ajustes else Tela.Inicio
     // Guarda a rolagem, a aba e a busca da lista enquanto outra tela está na frente.
     val guardado = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
     AnimatedContent(
@@ -102,7 +106,7 @@ private fun Raiz(vm: MainViewModel) {
                     val atual = tela.uri
                     BackHandler(enabled = aberto == atual) { vm.fechar() }
                     val item = itens.firstOrNull { it.uri == atual }
-                    Leitor(
+                    androidx.compose.runtime.key(tela.sessao) { Leitor(
                         uri = atual,
                         nome = item?.nome ?: "PDF",
                         tamanho = item?.tamanho ?: 0,
@@ -130,7 +134,10 @@ private fun Raiz(vm: MainViewModel) {
                         onVoltar = { vm.fechar() },
                         desenharJa = desenhar == atual,
                         onDesenhou = { vm.desenhar.value = null },
-                    )
+                        outroEsperando = esperando != null && aberto == atual,
+                        onAbrirOutro = { vm.abrirEsperando() },
+                        onFicar = { vm.dispensarEsperando() },
+                    ) }
                 }
                 Tela.Ajustes -> {
                     BackHandler(enabled = ajustes && aberto == null) { ajustes = false }
@@ -148,5 +155,5 @@ private fun Raiz(vm: MainViewModel) {
 private sealed class Tela(val nivel: Int) {
     data object Inicio : Tela(0)
     data object Ajustes : Tela(1)
-    data class Pdf(val uri: String) : Tela(2)
+    data class Pdf(val uri: String, val sessao: Int) : Tela(2)
 }

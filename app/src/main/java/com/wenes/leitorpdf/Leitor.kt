@@ -447,6 +447,10 @@ fun Leitor(
     /** Abrir já com o lápis, em Desenhar. */
     desenharJa: Boolean = false,
     onDesenhou: () -> Unit = {},
+    /** Outro app mandou um arquivo: abre depois de salvar ou descartar o que mudou neste. */
+    outroEsperando: Boolean = false,
+    onAbrirOutro: () -> Unit = {},
+    onFicar: () -> Unit = {},
 ) {
     val ctx = LocalContext.current
     val somenteCanetaAgora by androidx.compose.runtime.rememberUpdatedState(somenteCaneta)
@@ -1025,6 +1029,7 @@ fun Leitor(
                 // Não deixa um arquivo vazio para trás.
                 destino?.let { try { ctx.contentResolver.delete(it, null, null) } catch (_: Exception) {} }
                 aviso("Não foi possível salvar")
+                onFicar()
             } finally {
                 temps.forEach { it.delete() }
                 salvando = false
@@ -1061,6 +1066,11 @@ fun Leitor(
     }
 
     val view = androidx.compose.ui.platform.LocalView.current
+    // O teclado de um campo do formulário não continua aberto no documento seguinte (salvo, recarregado ou outro).
+    LaunchedEffect(doc) {
+        val janela = (view.context as? android.app.Activity)?.window ?: return@LaunchedEffect
+        if (doc != null) androidx.core.view.WindowCompat.getInsetsController(janela, view).hide(androidx.core.view.WindowInsetsCompat.Type.ime())
+    }
     androidx.compose.runtime.DisposableEffect(cheia) {
         val janela = (view.context as? android.app.Activity)?.window
         val controle = janela?.let { androidx.core.view.WindowCompat.getInsetsController(it, view) }
@@ -2754,7 +2764,11 @@ fun Leitor(
         var nomeCopia by remember { mutableStateOf(sugestao) }
         CaixaDialogo(
             "Salvar",
-            onFechar = { dialogoSalvar = false; pendente = null },
+            onFechar = {
+                dialogoSalvar = false
+                pendente = null
+                if (!salvando) onFicar()
+            },
             textoAcao = "Salvar",
             onAcao = {
                 // Se a pessoa digitar ".pdf", não duplica a extensão.
@@ -2869,6 +2883,23 @@ fun Leitor(
     if (confirmaSair) {
         CaixaDialogo("Descartar?", onFechar = { confirmaSair = false }, textoAcao = "Descartar", destrutivo = true, onAcao = { fecharBarra() }) {
             Text("As marcações não foram salvas.", textAlign = androidx.compose.ui.text.style.TextAlign.Center, color = cinza)
+        }
+    }
+
+    if (outroEsperando && !salvando && !dialogoSalvar) {
+        if (mudouMarcas() || formMudou) {
+            // Salvar abre a caixa do nome por cima; sem ela (o documento ainda carregando), fica neste arquivo.
+            var escolheu by remember { mutableStateOf(false) }
+            CaixaDialogo(
+                "Salvar alterações?",
+                onFechar = { if (!escolheu) onFicar() },
+                textoAcao = "Salvar",
+                onAcao = { salvar(); escolheu = dialogoSalvar },
+                textoRecusa = "Descartar",
+                onRecusa = { escolheu = true; onAbrirOutro() },
+            )
+        } else {
+            LaunchedEffect(Unit) { onAbrirOutro() }
         }
     }
 

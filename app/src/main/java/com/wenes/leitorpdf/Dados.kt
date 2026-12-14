@@ -93,20 +93,24 @@ fun lerInfo(ctx: Context, uri: Uri): PdfItem {
     return PdfItem(uri.toString(), nome, tam, 0)
 }
 
+/** MD5 do conteúdo, em texto. Com [copia], grava lá o que leu: uma leitura só para as duas coisas. */
+private fun md5De(entrada: java.io.InputStream, copia: java.io.OutputStream? = null): String {
+    val md = java.security.MessageDigest.getInstance("MD5")
+    val bloco = ByteArray(1 shl 16)
+    while (true) {
+        val n = entrada.read(bloco)
+        if (n < 0) break
+        md.update(bloco, 0, n)
+        copia?.write(bloco, 0, n)
+    }
+    return md.digest().joinToString("") { "%02x".format(it) }
+}
+
 /** Os dois endereços têm os mesmos bytes? Falso se algum não puder ser lido. */
 fun mesmoConteudo(ctx: Context, a: Uri, b: Uri): Boolean = try {
-    fun resumo(u: Uri): ByteArray? = ctx.contentResolver.openInputStream(u)?.use { i ->
-        val md = java.security.MessageDigest.getInstance("MD5")
-        val buf = ByteArray(65536)
-        while (true) {
-            val n = i.read(buf)
-            if (n < 0) break
-            md.update(buf, 0, n)
-        }
-        md.digest()
-    }
+    fun resumo(u: Uri) = ctx.contentResolver.openInputStream(u)?.use { md5De(it) }
     val ra = resumo(a)
-    ra != null && ra.contentEquals(resumo(b))
+    ra != null && ra == resumo(b)
 } catch (_: Exception) {
     false
 }
@@ -551,20 +555,27 @@ private fun acrescentarMarcas(entrada: java.io.File, itens: List<ItemMarca>, sai
  */
 private fun indiceConfiavel(arquivo: java.io.File, doc: com.tom_roush.pdfbox.pdmodel.PDDocument): Boolean = try {
     java.io.RandomAccessFile(arquivo, "r").use { f ->
-        fun ler(pos: Long, n: Int): String {
-            f.seek(pos)
-            val b = ByteArray(minOf(n.toLong(), f.length() - pos).toInt())
-            f.readFully(b)
-            return String(b, Charsets.ISO_8859_1)
-        }
-        val fim = ler(maxOf(0L, f.length() - 1024), 1024)
-        val inicio = Regex("startxref\\s+(\\d+)").findAll(fim).lastOrNull()?.groupValues?.get(1)?.toLong()
-        inicio != null && inicio > 0 && inicio == doc.document.startXref && ler(0, 5) == "%PDF-" &&
-            Regex("^\\s*(xref|\\d+\\s+\\d+\\s+obj)").containsMatchIn(ler(inicio, 40))
+        val inicio = f.indiceAntesDe(f.length())
+        inicio != null && inicio > 0 && inicio == doc.document.startXref && f.trecho(0, 5) == "%PDF-" &&
+            Regex("^\\s*(xref|\\d+\\s+\\d+\\s+obj)").containsMatchIn(f.trecho(inicio, inicio + 40))
     }
 } catch (_: Exception) {
     false
 }
+
+private val INICIO_DO_INDICE = Regex("startxref\\s+(\\d+)")
+
+/** Os bytes de [de] até [ate] (ou até o fim do arquivo), como texto. */
+private fun java.io.RandomAccessFile.trecho(de: Long, ate: Long): String {
+    val b = ByteArray((minOf(ate, length()) - de).toInt())
+    seek(de)
+    readFully(b)
+    return String(b, Charsets.ISO_8859_1)
+}
+
+/** Posição do índice de objetos, escrita no fim de um PDF que termina em [fim]. */
+private fun java.io.RandomAccessFile.indiceAntesDe(fim: Long): Long? =
+    INICIO_DO_INDICE.findAll(trecho(maxOf(0L, fim - 1024), fim)).lastOrNull()?.groupValues?.get(1)?.toLong()
 
 /** A marcação guardada na anotação, ou null se ela não é do app. */
 private fun marcaDe(a: com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotation, n: Int): ItemMarca? =
@@ -623,18 +634,11 @@ private fun cortarMarcas(entrada: java.io.File, saida: java.io.File): List<ItemM
     val corte = antes.singleOrNull() ?: return null
     if (corte <= 0 || corte >= entrada.length()) return null
     java.io.RandomAccessFile(entrada, "r").use { f ->
-        fun ler(de: Long, ate: Long): String {
-            val b = ByteArray((ate - de).toInt())
-            f.seek(de)
-            f.readFully(b)
-            return String(b, Charsets.ISO_8859_1)
-        }
-        val inicio = Regex("startxref\\s+(\\d+)")
         // O pedaço do fim tem que ser uma gravação só, feita em cima do arquivo que termina no corte.
-        val fim = ler(corte, entrada.length())
-        val anterior = inicio.findAll(ler(maxOf(0L, corte - 1024), corte)).lastOrNull()?.groupValues?.get(1) ?: return null
-        val citado = Regex("/Prev\\s+(\\d+)").findAll(fim).map { it.groupValues[1] }.toSet()
-        if (inicio.findAll(fim).count() != 1 || citado != setOf(anterior)) return null
+        val fim = f.trecho(corte, f.length())
+        val anterior = f.indiceAntesDe(corte) ?: return null
+        val citado = Regex("/Prev\\s+(\\d+)").findAll(fim).map { it.groupValues[1].toLong() }.toSet()
+        if (INICIO_DO_INDICE.findAll(fim).count() != 1 || citado != setOf(anterior)) return null
     }
     entrada.inputStream().use { i ->
         saida.outputStream().use { o ->
@@ -1116,16 +1120,8 @@ private fun guardarSumario(ctx: Context, md5: String, sumario: List<EntradaSumar
 }
 
 /** Marcar o PDF não muda os capítulos: o sumário do arquivo novo já fica guardado. */
-fun guardarSumarioDe(ctx: Context, arquivo: java.io.File, sumario: List<EntradaSumario>) {
-    val md = java.security.MessageDigest.getInstance("MD5")
-    java.security.DigestInputStream(arquivo.inputStream(), md).use { i ->
-        val bloco = ByteArray(1 shl 16)
-        while (i.read(bloco) >= 0) Unit
-    }
-    guardarSumario(ctx, emTexto(md), sumario)
-}
-
-private fun emTexto(md: java.security.MessageDigest) = md.digest().joinToString("") { "%02x".format(it) }
+fun guardarSumarioDe(ctx: Context, arquivo: java.io.File, sumario: List<EntradaSumario>) =
+    guardarSumario(ctx, arquivo.inputStream().use { md5De(it) }, sumario)
 
 /**
  * Lê de uma vez só o sumário (capítulos) e as marcações salvas que ficam atrás de campos de formulário.
@@ -1137,11 +1133,7 @@ fun lerConteudo(ctx: Context, uri: Uri, senha: String?, aoSumario: (List<Entrada
     val temp = java.io.File(ctx.cacheDir, "sumario-${System.nanoTime()}.pdf")
     return try {
         com.tom_roush.pdfbox.android.PDFBoxResourceLoader.init(ctx)
-        val md = java.security.MessageDigest.getInstance("MD5")
-        ctx.contentResolver.openInputStream(uri)?.use { i ->
-            java.security.DigestOutputStream(temp.outputStream(), md).use { o -> i.copyTo(o, 1 shl 16) }
-        } ?: return Conteudo()
-        val md5 = emTexto(md)
+        val md5 = ctx.contentResolver.openInputStream(uri)?.use { i -> temp.outputStream().use { o -> md5De(i, o) } } ?: return Conteudo()
         val marcado = temp.inputStream().use { temMarcas(it) }
         // PDF com senha: os títulos não ficam guardados fora dele.
         val guardado = if (senha == null) sumarioGuardado(ctx, md5) else null
