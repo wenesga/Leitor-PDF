@@ -1,5 +1,19 @@
 package com.wenes.leitorpdf
 
+import com.wenes.leitorpdf.dados.Config
+import com.wenes.leitorpdf.dados.Miniaturas
+import com.wenes.leitorpdf.dados.PdfItem
+import com.wenes.leitorpdf.dados.descreverLocal
+import com.wenes.leitorpdf.dados.ehLocal
+import com.wenes.leitorpdf.dados.ehNuvem
+import com.wenes.leitorpdf.dados.lerInfo
+import com.wenes.leitorpdf.dados.lerModificado
+import com.wenes.leitorpdf.dados.mesmoConteudo
+import com.wenes.leitorpdf.dados.paraItens
+import com.wenes.leitorpdf.dados.paraJson
+import com.wenes.leitorpdf.dados.paraJsonTexto
+import com.wenes.leitorpdf.dados.paraTextos
+import com.wenes.leitorpdf.dados.varrerPasta
 import android.app.Application
 import android.content.Intent
 import android.net.Uri
@@ -22,6 +36,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+// O que vale para o app inteiro: a lista de PDFs, as pastas, as Configurações, o arquivo aberto e o que espera para abrir.
 
 private val android.content.Context.dataStore by preferencesDataStore("leitor")
 

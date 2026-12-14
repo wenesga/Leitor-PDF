@@ -1,5 +1,16 @@
-package com.wenes.leitorpdf
+package com.wenes.leitorpdf.ajustes
 
+import com.wenes.leitorpdf.MainViewModel
+import com.wenes.leitorpdf.componentes.CaixaDialogo
+import com.wenes.leitorpdf.componentes.Destaque
+import com.wenes.leitorpdf.componentes.Fundo
+import com.wenes.leitorpdf.componentes.LocalAcento
+import com.wenes.leitorpdf.componentes.LocalEscuro
+import com.wenes.leitorpdf.componentes.Segmentado
+import com.wenes.leitorpdf.componentes.corDaBolinha
+import com.wenes.leitorpdf.componentes.destaques
+import com.wenes.leitorpdf.componentes.fundos
+import com.wenes.leitorpdf.dados.caminhoPasta
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Spacer
 import android.net.Uri
@@ -44,6 +55,8 @@ import androidx.documentfile.provider.DocumentFile
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+
+// A tela de Configurações.
 
 @Composable
 fun Ajustes(vm: MainViewModel, onVoltar: () -> Unit) {

@@ -1,5 +1,8 @@
 package com.wenes.leitorpdf
 
+import com.wenes.leitorpdf.ajustes.Ajustes
+import com.wenes.leitorpdf.componentes.TemaApp
+import com.wenes.leitorpdf.inicio.Inicio
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -31,6 +34,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.IntOffset
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+
+// A porta de entrada: recebe o PDF aberto por outro app e troca entre a lista, as Configurações e o leitor.
+//
+// Pastas: inicio (lista de arquivos), leitor (PDF aberto e lápis), ajustes (Configurações), componentes (peças de tela
+// e tema), dados (arquivos do aparelho) e pdf (o que se lê e se grava dentro do PDF, sem nenhuma tela).
 
 class MainActivity : ComponentActivity() {
     private val vm: MainViewModel by viewModels()

@@ -1,4 +1,4 @@
-package com.wenes.leitorpdf;
+package com.wenes.leitorpdf.pdf;
 
 import com.tom_roush.pdfbox.cos.COSArray;
 import com.tom_roush.pdfbox.cos.COSBase;

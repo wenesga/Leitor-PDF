@@ -1,5 +1,9 @@
-package com.wenes.leitorpdf
+package com.wenes.leitorpdf.componentes
 
+import com.wenes.leitorpdf.dados.PdfItem
+import com.wenes.leitorpdf.dados.descreverLocal
+import com.wenes.leitorpdf.dados.tamanhoLegivel
+import com.wenes.leitorpdf.pdf.Caixa
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -54,6 +58,8 @@ import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+
+// O que abre por cima da tela: caixa de diálogo, painel lateral, espera e propriedades do arquivo.
 
 /** Painel que desliza da esquerda sobre um véu escuro. Fecha tocando fora ou arrastando para a esquerda. */
 @Composable
@@ -246,3 +252,12 @@ fun CaixaPropriedades(item: PdfItem, onFechar: () -> Unit) {
         if (item.data > 0) LinhaInfo("Modificação", formato.format(Date(item.data)))
     }
 }
+
+/** Linha da caixa Renomear para arquivo que está na nuvem. */
+@Composable
+fun AvisoNuvem() = Text(
+    "Arquivo da nuvem: será criada uma cópia",
+    textAlign = TextAlign.Center,
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
+)

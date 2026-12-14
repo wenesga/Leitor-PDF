@@ -1,4 +1,4 @@
-package com.wenes.leitorpdf
+package com.wenes.leitorpdf.leitor
 
 import android.app.Activity
 import android.content.ContextWrapper
@@ -48,6 +48,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.min
 import kotlin.math.roundToInt
+
+// O modo Apresentar.
 
 /**
  * Modo slide: uma página por tela, inteira, sobre fundo preto. Desliza para o lado para trocar de página.

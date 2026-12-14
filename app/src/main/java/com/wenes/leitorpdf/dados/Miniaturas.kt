@@ -1,4 +1,4 @@
-package com.wenes.leitorpdf
+package com.wenes.leitorpdf.dados
 
 import android.content.Context
 import android.graphics.Bitmap
@@ -13,6 +13,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import java.io.File
 import java.security.MessageDigest
+
+// Miniaturas dos cartões da lista e a lembrança de quais arquivos pedem senha.
 
 /**
  * Miniatura da primeira página. A chave inclui tamanho e data de modificação,

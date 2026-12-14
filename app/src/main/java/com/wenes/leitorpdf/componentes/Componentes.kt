@@ -1,4 +1,4 @@
-package com.wenes.leitorpdf
+package com.wenes.leitorpdf.componentes
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -53,6 +53,8 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+
+// Peças usadas em várias telas: seletor em faixa, campo de texto e folha de baixo.
 
 /**
  * Seletor em faixa: fundo próprio e um indicador `primary` que **desliza** até a opção escolhida.

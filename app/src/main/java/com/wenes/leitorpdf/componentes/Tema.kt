@@ -1,5 +1,6 @@
-package com.wenes.leitorpdf
+package com.wenes.leitorpdf.componentes
 
+import com.wenes.leitorpdf.dados.Config
 import android.content.Context
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
@@ -14,6 +15,8 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
+
+// Cores do app: fundos escuros, destaques, cor cheia ou suave e o tema claro e escuro.
 
 class Fundo(val rotulo: String, val cor: Color, val cartao: Color? = null)
 

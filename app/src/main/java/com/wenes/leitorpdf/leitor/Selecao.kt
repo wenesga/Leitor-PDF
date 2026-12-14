@@ -1,4 +1,4 @@
-package com.wenes.leitorpdf
+package com.wenes.leitorpdf.leitor
 
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -53,6 +53,8 @@ import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
+
+// Selecionar texto na página: alças, menu de copiar e as contas de onde a seleção começa e termina.
 
 /** Texto selecionado numa página: pontos de início e fim, retângulos de cada trecho e o texto. */
 class SelTexto(
