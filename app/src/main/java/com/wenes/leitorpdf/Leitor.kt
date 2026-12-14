@@ -150,6 +150,7 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -479,7 +480,9 @@ fun Leitor(
     var folhaVisual by remember { mutableStateOf(false) }
     var folhaMarcadores by remember { mutableStateOf(false) }
     var painelSumario by remember { mutableStateOf(false) }
-    var sumario by remember { mutableStateOf<List<EntradaSumario>>(emptyList()) }
+    // Null enquanto o arquivo ainda está sendo lido.
+    var conteudo by remember { mutableStateOf<Conteudo?>(null) }
+    val sumario = conteudo?.sumario.orEmpty()
     var cheia by remember { mutableStateOf(false) }
     // Em tela cheia, um toque esconde ou mostra tudo o que cobre a folha.
     var ocultar by remember { mutableStateOf(false) }
@@ -978,10 +981,12 @@ fun Leitor(
                     if (itens.isEmpty() && senha == null) {
                         copia
                     } else {
-                        novoTemp().also { f -> f.outputStream().buffered(1 shl 16).use { gravarMarcas(ctx, copia, itens, it, senha) } }
+                        novoTemp().also { f -> gravarMarcas(ctx, copia, itens, f, senha) }
                     }
                 }
                 tempo("PdfBox")
+                val capitulos = conteudo?.sumario
+                if (!capitulos.isNullOrEmpty() && senha == null) withContext(Dispatchers.IO) { guardarSumarioDe(ctx, pronto, capitulos) }
                 // O arquivo já está pronto no temporário: só então o original é tocado.
                 val noOriginal = nomeEscolhido == nomeAtual && withContext(Dispatchers.IO) {
                     regravar(ctx, Uri.parse(uri), pronto, java.io.File.createTempFile("antes", ".pdf", ctx.cacheDir).also { temps.add(it) })
@@ -1139,6 +1144,8 @@ fun Leitor(
                 // Pede a senha numa janela; se já havia uma senha, ela estava errada.
                 senhaErrada = senha != null
                 pedirSenha = true
+                // O documento que estava aberto antes não pode ficar na tela com o nome deste.
+                doc = null
                 // Na nuvem não há miniatura que descubra a senha: o cartão fica sabendo por aqui.
                 withContext(Dispatchers.IO) { Miniaturas.marcarSenha(ctx, uri) }
                 erro = null
@@ -1149,10 +1156,14 @@ fun Leitor(
             } catch (e: java.io.FileNotFoundException) {
                 android.util.Log.e("LeitorPdf", "arquivo não encontrado", e)
                 erro = "Arquivo indisponível"
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                // Trocou de arquivo enquanto abria: não é falha, não mostra aviso.
+                throw e
             } catch (e: Exception) {
                 android.util.Log.e("LeitorPdf", "falha ao abrir (tentativa $tentativa)", e)
                 erro = "Não foi possível abrir este PDF."
             }
+            doc = null
             delay(700)
         }
     }
@@ -1180,8 +1191,19 @@ fun Leitor(
 
     // Sumário do PDF: lido fora da tela principal, quando o arquivo termina de abrir.
     LaunchedEffect(doc != null, uri, senha) {
-        sumario = if (doc == null) emptyList()
-        else withContext(Dispatchers.IO) { lerSumario(ctx, Uri.parse(uri), senha) }
+        conteudo = null
+        if (doc == null) return@LaunchedEffect
+        // Preso a este efeito: se a pessoa já trocou de arquivo, o sumário do anterior não aparece no novo.
+        val efeito = this
+        val lido = withContext(Dispatchers.IO) {
+            lerConteudo(ctx, Uri.parse(uri), senha) { guardado -> efeito.launch { if (conteudo == null) conteudo = Conteudo(guardado) } }
+        }
+        conteudo = lido
+        // A pessoa tocou no contador antes de terminar a leitura e o arquivo não tem capítulos.
+        if (painelSumario && lido.sumario.isEmpty()) {
+            painelSumario = false
+            aviso("Este PDF não tem sumário")
+        }
     }
 
     LaunchedEffect(buscando) { if (buscando) foco.requestFocus() }
@@ -2027,7 +2049,7 @@ fun Leitor(
                         @Suppress("UNUSED_VARIABLE") val acompanha =
                             estado.zoom + estado.firstVisiblePage + estado.firstVisiblePageOffset.x + estado.firstVisiblePageOffset.y + estado.visiblePagesCount
                         // Riscado e sublinhado: linhas vetoriais, nítidas em qualquer zoom.
-                        (marcas.flatMap { it.linhas } + previaLinhas).forEach { l ->
+                        fun desenharLinha(l: LinhaPdf) {
                             try {
                                 val ini = estado.pdfPointToVisibleOffset(PdfPoint(l.pagina, l.x1, l.y))
                                 val fimL = estado.pdfPointToVisibleOffset(PdfPoint(l.pagina, l.x2, l.y2))
@@ -2039,14 +2061,15 @@ fun Leitor(
                             } catch (_: Exception) {
                             }
                         }
+                        (marcas.flatMap { it.linhas } + previaLinhas).forEach { desenharLinha(it) }
                         // Desenhos à mão: um caminho só por traço, para o marcador não escurecer nas emendas.
-                        if (!escondido) (marcas.mapNotNull { it.traco } + listOfNotNull(tracoAtual)).forEach { t ->
+                        fun desenharTraco(t: TracoPdf) {
                             try {
                                 val pxs = t.pontos.map { estado.pdfPointToVisibleOffset(PdfPoint(t.pagina, it.x, it.y)) }
-                                val a = pxs.firstOrNull() ?: return@forEach
-                                if (pxs.any { !it.isSpecified }) return@forEach
+                                val a = pxs.firstOrNull() ?: return
+                                if (pxs.any { !it.isSpecified }) return
                                 val b = estado.pdfPointToVisibleOffset(PdfPoint(t.pagina, t.pontos.first().x, t.pontos.first().y + 10f))
-                                if (!b.isSpecified) return@forEach
+                                if (!b.isSpecified) return
                                 val grossura = max(1f, t.espessura * (b.y - a.y) / 10f)
                                 // A seta é uma figura cheia; os outros traços são linhas.
                                 // Seta tracejada: a haste é traço e a cabeça é cheia.
@@ -2132,7 +2155,28 @@ fun Leitor(
                             } catch (_: Exception) {
                             }
                         }
-                        // Guia tracejada de ponta a ponta quando a reta que está sendo puxada encaixa.
+                        if (!escondido) (marcas.mapNotNull { it.traco } + listOfNotNull(tracoAtual)).forEach { desenharTraco(it) }
+                        // O visor desenha os campos de formulário por cima das marcações salvas: dentro deles, elas vão de novo.
+                        if (base == null) conteudo?.campos?.groupBy { it.pagina }?.forEach { (pagina, campos) ->
+                            val recorte = androidx.compose.ui.graphics.Path()
+                            campos.forEach {
+                                val a = estado.pdfPointToVisibleOffset(PdfPoint(pagina, it.area.left, it.area.top))
+                                val b = estado.pdfPointToVisibleOffset(PdfPoint(pagina, it.area.right, it.area.bottom))
+                                if (a.isSpecified && b.isSpecified) recorte.addRect(androidx.compose.ui.geometry.Rect(a, b))
+                            }
+                            if (!recorte.isEmpty) clipPath(recorte) {
+                                conteudo?.marcas?.forEach { m ->
+                                    m.linhas.filter { it.pagina == pagina }.forEach { desenharLinha(it) }
+                                    m.traco?.takeIf { it.pagina == pagina }?.let { desenharTraco(it) }
+                                    m.caixa?.takeIf { it.pagina == pagina }?.let { c ->
+                                        val a = estado.pdfPointToVisibleOffset(PdfPoint(pagina, c.x, c.y))
+                                        val b = estado.pdfPointToVisibleOffset(PdfPoint(pagina, c.x, c.y + 10f))
+                                        if (a.isSpecified && b.isSpecified) desenharCaixa(drawContext.canvas.nativeCanvas, c, a.x, a.y, (b.y - a.y) / 10f)
+                                    }
+                                }
+                            }
+                        }
+// Guia tracejada de ponta a ponta quando a reta que está sendo puxada encaixa.
                         (tracoAtual ?: selForma?.traco?.takeIf { esticando })?.takeIf { it.ehReta || it.semCurva }?.let { t ->
                             try {
                                 val de = estado.pdfPointToVisibleOffset(PdfPoint(t.pagina, t.pontos[0].x, t.pontos[0].y))
@@ -2255,8 +2299,8 @@ fun Leitor(
                     .shadow(6.dp, RoundedCornerShape(12.dp))
                     .clip(RoundedCornerShape(12.dp))
                     .background(MaterialTheme.colorScheme.primary)
-                    // Tocar no contador abre o sumário (só se o PDF tiver). "Ir para a página" fica no menu.
-                    .clickable(enabled = sumario.isNotEmpty()) { painelSumario = true }
+                    // Tocar no contador abre o sumário (só se o PDF tiver; durante a leitura, abre e espera). "Ir para a página" fica no menu.
+                    .clickable(enabled = conteudo == null || sumario.isNotEmpty()) { painelSumario = true }
                     .height(40.dp).padding(horizontal = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -2561,7 +2605,7 @@ fun Leitor(
                         if (favorito) "Desfavoritar" else "Favoritar",
                         divisor = false,
                     ) { onFavorito() }
-                    if (descreverLocal(Uri.parse(uri)) != "Download") {
+                    if (remember(uri) { descreverLocal(ctx, Uri.parse(uri)) } != "Download") {
                         Item(Icons.Rounded.Download, "Download") {
                             escopo.launch {
                                 val ja = withContext(Dispatchers.IO) { jaEstaEmDownload(ctx, Uri.parse(uri), nome) }
@@ -2660,7 +2704,9 @@ fun Leitor(
             val paginaAgora = estado.firstVisiblePage
             val indiceAtual = sumario.indexOfLast { it.pagina <= paginaAgora }
             val formaCartao = RoundedCornerShape(16.dp)
-            Column(
+            if (conteudo == null) Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                androidx.compose.material3.CircularProgressIndicator(color = LocalAcento.current)
+            } else Column(
                 Modifier.weight(1f).padding(horizontal = 16.dp).padding(bottom = 4.dp)
                     .verticalScroll(androidx.compose.foundation.rememberScrollState()),
             ) {
@@ -2902,9 +2948,10 @@ fun Leitor(
 
     if (dialogoInfo) {
         val formato = remember { SimpleDateFormat("dd/MM/yyyy HH:mm", Locale("pt", "BR")) }
+        val local = remember(uri) { descreverLocal(ctx, Uri.parse(uri)) }
         CaixaDialogo("Propriedades", onFechar = { dialogoInfo = false }) {
             LinhaInfo("Nome", nome)
-            LinhaInfo("Local", descreverLocal(Uri.parse(uri)))
+            LinhaInfo("Local", local)
             if (tamanho > 0) LinhaInfo("Tamanho", tamanhoLegivel(tamanho))
             LinhaInfo("Formato", "pdf")
             LinhaInfo("Páginas", "${doc?.pageCount ?: 0}")

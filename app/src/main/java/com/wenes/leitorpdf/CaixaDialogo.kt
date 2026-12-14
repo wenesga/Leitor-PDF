@@ -236,9 +236,11 @@ fun LinhaInfo(rotulo: String, valor: String) {
 @Composable
 fun CaixaPropriedades(item: PdfItem, onFechar: () -> Unit) {
     val formato = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale("pt", "BR"))
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val local = androidx.compose.runtime.remember(item.uri) { descreverLocal(ctx, android.net.Uri.parse(item.uri)) }
     CaixaDialogo("Propriedades", onFechar) {
         LinhaInfo("Nome", item.nome)
-        LinhaInfo("Local", descreverLocal(android.net.Uri.parse(item.uri)))
+        LinhaInfo("Local", local)
         if (item.tamanho > 0) LinhaInfo("Tamanho", tamanhoLegivel(item.tamanho))
         LinhaInfo("Formato", "pdf")
         if (item.data > 0) LinhaInfo("Modificação", formato.format(Date(item.data)))

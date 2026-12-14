@@ -844,7 +844,7 @@ private fun CartaoPdf(
                 }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, shape = RoundedCornerShape(16.dp), containerColor = MaterialTheme.colorScheme.surfaceContainerHigh) {
                     DropdownMenuItem(text = { Text("Compartilhar") }, onClick = { menu = false; onCompartilhar() })
-                    if (descreverLocal(Uri.parse(item.uri)) != "Download") {
+                    if (remember(item.uri) { descreverLocal(ctx, Uri.parse(item.uri)) } != "Download") {
                         DropdownMenuItem(text = { Text("Download") }, onClick = { menu = false; onSalvarDownload() })
                     }
                     DropdownMenuItem(text = { Text("Renomear") }, onClick = { menu = false; onRenomear() })

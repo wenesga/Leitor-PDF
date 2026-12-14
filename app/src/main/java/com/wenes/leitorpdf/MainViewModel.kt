@@ -233,8 +233,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Mesma pasta, ou pelo menos um dos dois endereços não diz onde está. */
     private fun podeSerOMesmoLugar(a: Uri, b: Uri): Boolean {
         val semLugar = setOf("-", "Desconhecido", "Recebido de outro app")
-        val la = descreverLocal(a)
-        val lb = descreverLocal(b)
+        val la = descreverLocal(getApplication(), a)
+        val lb = descreverLocal(getApplication(), b)
         return la == lb || la in semLugar || lb in semLugar
     }
 

@@ -84,6 +84,10 @@ fun lerInfo(ctx: Context, uri: Uri): PdfItem {
                 if (!c.isNull(1)) tam = c.getLong(1)
             }
         }
+        // Logo depois de gravar, o índice do Android ainda informa zero ou o tamanho antigo: vale o do arquivo.
+        if (uri.authority == android.provider.MediaStore.AUTHORITY) {
+            ctx.contentResolver.openFileDescriptor(uri, "r")?.use { if (it.statSize > 0) tam = it.statSize }
+        }
     } catch (_: Exception) {
     }
     return PdfItem(uri.toString(), nome, tam, 0)
@@ -108,7 +112,7 @@ fun mesmoConteudo(ctx: Context, a: Uri, b: Uri): Boolean = try {
 }
 
 /** Texto legível do lugar onde o arquivo está (o Android não dá o caminho completo para todos os apps). */
-fun descreverLocal(uri: Uri): String {
+fun descreverLocal(ctx: Context, uri: Uri): String {
     try {
         val autoridade = uri.authority ?: return "Desconhecido"
         when {
@@ -128,6 +132,8 @@ fun descreverLocal(uri: Uri): String {
                 }
                 return "Download"
             }
+            // Arquivo criado pelo app ou do índice de arquivos do Android.
+            autoridade == android.provider.MediaStore.AUTHORITY -> pastaNoIndice(ctx, uri)?.let { return it }
             autoridade == "com.android.providers.media.documents" -> return "-"
             autoridade.startsWith("com.google.android.apps.docs") -> return "Google Drive"
         }
@@ -159,12 +165,15 @@ fun caminhoPasta(arvore: Uri): String? {
     }
 }
 
+/** Pasta de um arquivo do índice do Android (MediaStore), a partir da raiz do usuário. */
+private fun pastaNoIndice(ctx: Context, uri: Uri): String? = ctx.contentResolver.query(
+    uri, arrayOf(android.provider.MediaStore.MediaColumns.RELATIVE_PATH), null, null, null,
+)?.use { c -> if (c.moveToFirst()) c.getString(0)?.trimEnd('/')?.ifEmpty { null } else null }
+
 /** O arquivo já está em Documentos/Leitor PDF: é cópia do app, e salvar pode gravar nele mesmo. */
 fun naPastaDoApp(ctx: Context, uri: Uri): Boolean = try {
     when (uri.authority) {
-        android.provider.MediaStore.AUTHORITY -> ctx.contentResolver.query(
-            uri, arrayOf(android.provider.MediaStore.MediaColumns.RELATIVE_PATH), null, null, null,
-        )?.use { c -> c.moveToFirst() && c.getString(0)?.trimEnd('/') == "Documents/Leitor PDF" } ?: false
+        android.provider.MediaStore.AUTHORITY -> pastaNoIndice(ctx, uri) == "Documents/Leitor PDF"
         "com.android.externalstorage.documents" ->
             DocumentsContract.getDocumentId(uri).startsWith("primary:Documents/Leitor PDF/")
         else -> false
@@ -274,15 +283,7 @@ fun imprimirPdf(ctx: Context, uri: Uri, nome: String) {
 
 /** O próprio arquivo já está em Download ou na pasta do Leitor (aí não há o que copiar). */
 fun jaNaPastaDestino(ctx: Context, uri: Uri): Boolean {
-    var local = descreverLocal(uri)
-    if (uri.authority == android.provider.MediaStore.AUTHORITY) {
-        local = try {
-            ctx.contentResolver.query(uri, arrayOf(android.provider.MediaStore.MediaColumns.RELATIVE_PATH), null, null, null)
-                ?.use { c -> if (c.moveToFirst()) c.getString(0) else null }?.trimEnd('/') ?: local
-        } catch (e: Exception) {
-            local
-        }
-    }
+    val local = descreverLocal(ctx, uri)
     return local == "Download" || local.startsWith("Download/") || local.endsWith("/Leitor PDF")
 }
 
@@ -489,18 +490,88 @@ class MarcaTexto(val pagina: Int, val formas: List<android.graphics.RectF>, val 
 /** Nome da anotação em que cada marcação guarda os seus dados, para poder ser editada depois. */
 private const val CHAVE = "LeitorPdf"
 
+/** Tamanho que o arquivo tinha antes de as marcações serem acrescentadas no fim: cortar ali devolve o original. */
+private const val CHAVE_ANTES = "LeitorPdfAntes"
+
 /**
  * Grava cada marcação como um carimbo (anotação Stamp) com o desenho em vetor: nítido em qualquer zoom,
  * visível no visor e, por guardar os dados, editável de novo. [entrada] não tem as marcações de [itens].
  */
-fun gravarMarcas(ctx: Context, entrada: java.io.File, itens: List<ItemMarca>, saida: java.io.OutputStream, senha: String? = null) {
+fun gravarMarcas(ctx: Context, entrada: java.io.File, itens: List<ItemMarca>, saida: java.io.File, senha: String? = null) {
     com.tom_roush.pdfbox.android.PDFBoxResourceLoader.init(ctx)
+    if (senha == null) {
+        try {
+            if (acrescentarMarcas(entrada, itens, saida)) return
+        } catch (e: Exception) {
+            android.util.Log.w("LeitorPdf", "acrescentar marcas: grava tudo", e)
+        }
+    }
     com.tom_roush.pdfbox.pdmodel.PDDocument.load(entrada, senha ?: "").use { doc ->
         itens.forEach { carimbar(doc, it) }
         protegerDeNovo(doc, senha)
-        doc.save(saida)
+        saida.outputStream().buffered(1 shl 16).use { doc.save(it) }
     }
 }
+
+/**
+ * Só acrescenta no fim do arquivo as páginas marcadas e os carimbos: regravar tudo é lento em arquivo grande, e assim
+ * a parte assinada digitalmente continua intacta. Falso quando o arquivo não permite (aí grava tudo de novo).
+ */
+private fun acrescentarMarcas(entrada: java.io.File, itens: List<ItemMarca>, saida: java.io.File): Boolean {
+    val annots = com.tom_roush.pdfbox.cos.COSName.ANNOTS
+    fun marcasEm(doc: com.tom_roush.pdfbox.pdmodel.PDDocument) =
+        (0 until doc.numberOfPages).sumOf { n -> doc.getPage(n).annotations.count { it.cosObject.getString(CHAVE) != null } }
+    val total: Int
+    PdfLeve.abrir(entrada, null).use { leve ->
+        val doc = leve.doc
+        if (!indiceConfiavel(entrada, doc)) return false
+        val paginas = itens.mapNotNull { carimbar(doc, it) }.toSet()
+        paginas.forEach { p ->
+            // Lista de anotações nova: a antiga pode ser um objeto à parte, que não seria regravado.
+            val antiga = p.getDictionaryObject(annots) as com.tom_roush.pdfbox.cos.COSArray
+            val nova = com.tom_roush.pdfbox.cos.COSArray()
+            for (i in 0 until antiga.size()) {
+                nova.add(antiga.get(i))
+                val a = antiga.getObject(i) as? com.tom_roush.pdfbox.cos.COSDictionary ?: continue
+                if (a.getString(CHAVE) != null && !a.containsKey(CHAVE_ANTES)) a.setLong(CHAVE_ANTES, entrada.length())
+            }
+            p.setItem(annots, nova)
+            leve.completar(p)
+        }
+        total = marcasEm(doc)
+        saida.outputStream().buffered(1 shl 16).use { doc.saveIncremental(it, paginas) }
+    }
+    // Confere o arquivo pronto: todas as marcações têm que estar nele.
+    return PdfLeve.abrir(saida, null).use { marcasEm(it.doc) == total }
+}
+
+/**
+ * O índice de objetos está onde o fim do arquivo diz. Em PDF com defeito a PdfBox conserta o índice só na memória,
+ * e acrescentar em cima do índice errado estragaria o arquivo: aí grava tudo de novo.
+ */
+private fun indiceConfiavel(arquivo: java.io.File, doc: com.tom_roush.pdfbox.pdmodel.PDDocument): Boolean = try {
+    java.io.RandomAccessFile(arquivo, "r").use { f ->
+        fun ler(pos: Long, n: Int): String {
+            f.seek(pos)
+            val b = ByteArray(minOf(n.toLong(), f.length() - pos).toInt())
+            f.readFully(b)
+            return String(b, Charsets.ISO_8859_1)
+        }
+        val fim = ler(maxOf(0L, f.length() - 1024), 1024)
+        val inicio = Regex("startxref\\s+(\\d+)").findAll(fim).lastOrNull()?.groupValues?.get(1)?.toLong()
+        inicio != null && inicio > 0 && inicio == doc.document.startXref && ler(0, 5) == "%PDF-" &&
+            Regex("^\\s*(xref|\\d+\\s+\\d+\\s+obj)").containsMatchIn(ler(inicio, 40))
+    }
+} catch (_: Exception) {
+    false
+}
+
+/** A marcação guardada na anotação, ou null se ela não é do app. */
+private fun marcaDe(a: com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotation, n: Int): ItemMarca? =
+    a.cosObject.getString(CHAVE)?.let { runCatching { itemDoJson(n, org.json.JSONObject(it)) }.getOrNull() }
+
+private fun marcasDaPagina(pagina: com.tom_roush.pdfbox.pdmodel.PDPage, n: Int): List<ItemMarca> =
+    pagina.annotations.mapNotNull { marcaDe(it, n) }
 
 /**
  * Tira do PDF as marcações feitas pelo app, para voltarem a ser editáveis: o resto vai para [saida].
@@ -510,13 +581,20 @@ fun separarMarcas(ctx: Context, entrada: java.io.File, senha: String?, saida: ja
     // Procura rápida pelo nome antes de abrir com a PdfBox, que é lenta em arquivo grande.
     if (!entrada.inputStream().use { temMarcas(it) }) return null
     com.tom_roush.pdfbox.android.PDFBoxResourceLoader.init(ctx)
+    if (senha == null) {
+        try {
+            cortarMarcas(entrada, saida)?.let { return it }
+        } catch (e: Exception) {
+            android.util.Log.w("LeitorPdf", "cortar marcas: lê tudo", e)
+        }
+    }
     com.tom_roush.pdfbox.pdmodel.PDDocument.load(entrada, senha ?: "").use { doc ->
         val itens = ArrayList<ItemMarca>()
         for (n in 0 until doc.numberOfPages) {
             val pagina = doc.getPage(n)
             val todas = pagina.annotations
             val ficam = todas.filter { a ->
-                val item = a.cosObject.getString(CHAVE)?.let { runCatching { itemDoJson(n, org.json.JSONObject(it)) }.getOrNull() }
+                val item = marcaDe(a, n)
                 if (item != null) itens.add(item)
                 item == null
             }
@@ -527,6 +605,50 @@ fun separarMarcas(ctx: Context, entrada: java.io.File, senha: String?, saida: ja
         doc.save(saida)
         return itens
     }
+}
+
+/**
+ * Quando o fim do arquivo é só o que [acrescentarMarcas] pôs, basta cortar: volta o arquivo de antes, sem ler tudo.
+ * Null se não der para ter certeza (marcação de versão antiga, outro programa mexeu depois).
+ */
+private fun cortarMarcas(entrada: java.io.File, saida: java.io.File): List<ItemMarca>? {
+    val itens = ArrayList<ItemMarca>()
+    val antes = HashSet<Long>()
+    PdfLeve.abrir(entrada, null).use { leve ->
+        for (n in 0 until leve.doc.numberOfPages) for (a in leve.doc.getPage(n).annotations) {
+            itens += marcaDe(a, n) ?: continue
+            antes += a.cosObject.getLong(CHAVE_ANTES, -1L)
+        }
+    }
+    val corte = antes.singleOrNull() ?: return null
+    if (corte <= 0 || corte >= entrada.length()) return null
+    java.io.RandomAccessFile(entrada, "r").use { f ->
+        fun ler(de: Long, ate: Long): String {
+            val b = ByteArray((ate - de).toInt())
+            f.seek(de)
+            f.readFully(b)
+            return String(b, Charsets.ISO_8859_1)
+        }
+        val inicio = Regex("startxref\\s+(\\d+)")
+        // O pedaço do fim tem que ser uma gravação só, feita em cima do arquivo que termina no corte.
+        val fim = ler(corte, entrada.length())
+        val anterior = inicio.findAll(ler(maxOf(0L, corte - 1024), corte)).lastOrNull()?.groupValues?.get(1) ?: return null
+        val citado = Regex("/Prev\\s+(\\d+)").findAll(fim).map { it.groupValues[1] }.toSet()
+        if (inicio.findAll(fim).count() != 1 || citado != setOf(anterior)) return null
+    }
+    entrada.inputStream().use { i ->
+        saida.outputStream().use { o ->
+            val bloco = ByteArray(1 shl 16)
+            var falta = corte
+            while (falta > 0) {
+                val n = i.read(bloco, 0, minOf(falta, bloco.size.toLong()).toInt())
+                if (n < 0) throw java.io.EOFException()
+                o.write(bloco, 0, n)
+                falta -= n
+            }
+        }
+    }
+    return itens
 }
 
 /** O arquivo tem alguma marcação feita pelo app. */
@@ -562,8 +684,9 @@ private fun linhaDoTraco(t: TracoPdf): List<android.graphics.PointF> =
         else -> contornoSeta(t.pontos[0].x, t.pontos[0].y, t.pontos[1].x, t.pontos[1].y, t.espessura, t.seta)
     }
 
-private fun carimbar(doc: com.tom_roush.pdfbox.pdmodel.PDDocument, item: ItemMarca) {
-    val n = item.caixa?.pagina ?: item.linhas.firstOrNull()?.pagina ?: item.traco?.pagina ?: item.destaque?.pagina ?: return
+/** Põe a marcação na página e devolve a página mudada (null quando não há o que pôr). */
+private fun carimbar(doc: com.tom_roush.pdfbox.pdmodel.PDDocument, item: ItemMarca): com.tom_roush.pdfbox.cos.COSDictionary? {
+    val n = item.caixa?.pagina ?: item.linhas.firstOrNull()?.pagina ?: item.traco?.pagina ?: item.destaque?.pagina ?: return null
     val pagina = doc.getPage(n)
     val area = pagina.cropBox
     // Os pontos da caixa contam do canto de cima à esquerda; o PDF conta de baixo.
@@ -605,7 +728,7 @@ private fun carimbar(doc: com.tom_roush.pdfbox.pdmodel.PDDocument, item: ItemMar
         if (ehSetaTracejada(t.seta)) partesDaTracejada(t.curva(), t.espessura, t.seta).second.flatten().forEach { caber(ponto(it), 1f) }
     }
     item.destaque?.formas?.forEach { caber(ponto(it.left, it.top), 0f); caber(ponto(it.right, it.bottom), 0f) }
-    if (esq > dir) return
+    if (esq > dir) return null
     val retangulo = com.tom_roush.pdfbox.pdmodel.common.PDRectangle(esq, baixo, dir - esq, cima - baixo)
 
     val aparencia = com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAppearanceStream(doc)
@@ -819,6 +942,7 @@ private fun carimbar(doc: com.tom_roush.pdfbox.pdmodel.PDDocument, item: ItemMar
     carimbo.page = pagina
     carimbo.cosObject.setString(CHAVE, jsonDoItem(item).toString())
     pagina.annotations = pagina.annotations.apply { add(carimbo) }
+    return pagina.cosObject
 }
 
 private fun numeros(v: List<Float>) = org.json.JSONArray().also { a -> v.forEach { a.put(it.toDouble()) } }
@@ -932,15 +1056,115 @@ fun copiarParaPastaDoApp(ctx: Context, origem: Uri, nome: String): Uri? = try {
 /** Uma linha do sumário (índice) do PDF: título, página (começa em 0) e nível de recuo. */
 data class EntradaSumario(val titulo: String, val pagina: Int, val nivel: Int)
 
-/** Lê o sumário do PDF (capítulos). Lista vazia se o arquivo não tiver. */
-fun lerSumario(ctx: Context, uri: Uri, senha: String?): List<EntradaSumario> {
+/** Campo de formulário com fundo próprio, em pontos da página como ela aparece na tela. */
+class CampoCheio(val pagina: Int, val area: android.graphics.RectF)
+
+/** O que se lê do arquivo depois de aberto: capítulos, marcações já salvas e os campos que as cobrem. */
+class Conteudo(
+    val sumario: List<EntradaSumario> = emptyList(),
+    val marcas: List<ItemMarca> = emptyList(),
+    val campos: List<CampoCheio> = emptyList(),
+)
+
+/** Campos de formulário com cor de fundo na página [n]: o visor os desenha por cima das marcações salvas. */
+private fun camposCheios(pagina: com.tom_roush.pdfbox.pdmodel.PDPage, n: Int): List<CampoCheio> {
+    val area = pagina.cropBox
+    return pagina.annotations.mapNotNull { a ->
+        val fundo = (a as? com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationWidget)
+            ?.appearanceCharacteristics?.background
+        val r = a.rectangle
+        if (fundo == null || fundo.components.isEmpty() || r == null || a.isHidden) return@mapNotNull null
+        // O contrário de `ponto` em [carimbar]: dos eixos do PDF para a página como aparece na tela.
+        fun naTela(x: Float, y: Float) = when (((pagina.rotation % 360) + 360) % 360) {
+            90 -> y - area.lowerLeftY to x - area.lowerLeftX
+            180 -> area.upperRightX - x to y - area.lowerLeftY
+            270 -> area.upperRightY - y to area.upperRightX - x
+            else -> x - area.lowerLeftX to area.upperRightY - y
+        }
+        val (x1, y1) = naTela(r.lowerLeftX, r.lowerLeftY)
+        val (x2, y2) = naTela(r.upperRightX, r.upperRightY)
+        CampoCheio(n, android.graphics.RectF(minOf(x1, x2), minOf(y1, y2), maxOf(x1, x2), maxOf(y1, y2)))
+    }
+}
+
+/** Sumários já lidos, pelo conteúdo do arquivo (MD5): montar de novo exige abrir o PDF inteiro. */
+private fun arquivoDoSumario(ctx: Context, md5: String) = java.io.File(ctx.cacheDir, "sumarios/$md5.json")
+
+private fun sumarioGuardado(ctx: Context, md5: String): List<EntradaSumario>? = try {
+    val arquivo = arquivoDoSumario(ctx, md5)
+    if (!arquivo.exists()) null else {
+        val a = org.json.JSONArray(arquivo.readText())
+        arquivo.setLastModified(System.currentTimeMillis())
+        List(a.length()) { i -> a.getJSONArray(i).let { EntradaSumario(it.getString(0), it.getInt(1), it.getInt(2)) } }
+    }
+} catch (_: Exception) {
+    null
+}
+
+private fun guardarSumario(ctx: Context, md5: String, sumario: List<EntradaSumario>) {
+    try {
+        val arquivo = arquivoDoSumario(ctx, md5)
+        val pasta = arquivo.parentFile!!.apply { mkdirs() }
+        val a = org.json.JSONArray()
+        sumario.forEach { a.put(org.json.JSONArray().put(it.titulo).put(it.pagina).put(it.nivel)) }
+        arquivo.writeText(a.toString())
+        val todos = pasta.listFiles().orEmpty()
+        if (todos.size > 200) todos.sortedBy { it.lastModified() }.take(todos.size - 200).forEach { it.delete() }
+    } catch (e: Exception) {
+        android.util.Log.e("LeitorPdf", "guardar sumário", e)
+    }
+}
+
+/** Marcar o PDF não muda os capítulos: o sumário do arquivo novo já fica guardado. */
+fun guardarSumarioDe(ctx: Context, arquivo: java.io.File, sumario: List<EntradaSumario>) {
+    val md = java.security.MessageDigest.getInstance("MD5")
+    java.security.DigestInputStream(arquivo.inputStream(), md).use { i ->
+        val bloco = ByteArray(1 shl 16)
+        while (i.read(bloco) >= 0) Unit
+    }
+    guardarSumario(ctx, emTexto(md), sumario)
+}
+
+private fun emTexto(md: java.security.MessageDigest) = md.digest().joinToString("") { "%02x".format(it) }
+
+/**
+ * Lê de uma vez só o sumário (capítulos) e as marcações salvas que ficam atrás de campos de formulário.
+ * [aoSumario] recebe antes o sumário que já estava guardado.
+ */
+fun lerConteudo(ctx: Context, uri: Uri, senha: String?, aoSumario: (List<EntradaSumario>) -> Unit): Conteudo {
+    val inicio = android.os.SystemClock.elapsedRealtime()
+    fun tempo(etapa: String) = android.util.Log.i("LeitorPdf", "sumário: $etapa ${android.os.SystemClock.elapsedRealtime() - inicio} ms")
     val temp = java.io.File(ctx.cacheDir, "sumario-${System.nanoTime()}.pdf")
     return try {
         com.tom_roush.pdfbox.android.PDFBoxResourceLoader.init(ctx)
-        ctx.contentResolver.openInputStream(uri)?.use { i -> temp.outputStream().use { o -> i.copyTo(o) } }
-            ?: return emptyList()
-        com.tom_roush.pdfbox.pdmodel.PDDocument.load(temp, senha ?: "").use { doc ->
-            val raiz = doc.documentCatalog.documentOutline ?: return emptyList()
+        val md = java.security.MessageDigest.getInstance("MD5")
+        ctx.contentResolver.openInputStream(uri)?.use { i ->
+            java.security.DigestOutputStream(temp.outputStream(), md).use { o -> i.copyTo(o, 1 shl 16) }
+        } ?: return Conteudo()
+        val md5 = emTexto(md)
+        val marcado = temp.inputStream().use { temMarcas(it) }
+        // PDF com senha: os títulos não ficam guardados fora dele.
+        val guardado = if (senha == null) sumarioGuardado(ctx, md5) else null
+        if (guardado != null) {
+            tempo("guardado")
+            if (!marcado) return Conteudo(guardado)
+            aoSumario(guardado)
+        }
+        PdfLeve.abrir(temp, senha).use { leve ->
+            val doc = leve.doc
+            val marcas = mutableListOf<ItemMarca>()
+            val campos = mutableListOf<CampoCheio>()
+            if (marcado) for (n in 0 until doc.numberOfPages) {
+                val pagina = doc.getPage(n)
+                val daPagina = marcasDaPagina(pagina, n)
+                if (daPagina.isEmpty()) continue
+                val cheios = camposCheios(pagina, n)
+                if (cheios.isEmpty()) continue
+                marcas += daPagina
+                campos += cheios
+            }
+            if (guardado != null) return Conteudo(guardado, marcas, campos)
+            tempo("aberto")
             val saida = mutableListOf<EntradaSumario>()
             fun pagina(item: com.tom_roush.pdfbox.pdmodel.interactive.documentnavigation.outline.PDOutlineItem): Int {
                 return try {
@@ -968,12 +1192,14 @@ fun lerSumario(ctx: Context, uri: Uri, senha: String?): List<EntradaSumario> {
                     item = item.nextSibling
                 }
             }
-            percorrer(raiz, 0)
-            saida
+            doc.documentCatalog.documentOutline?.let { percorrer(it, 0) }
+            tempo("lido")
+            if (senha == null) guardarSumario(ctx, md5, saida)
+            Conteudo(saida, marcas, campos)
         }
     } catch (e: Exception) {
         android.util.Log.e("LeitorPdf", "sumário", e)
-        emptyList()
+        Conteudo()
     } finally {
         temp.delete()
     }
