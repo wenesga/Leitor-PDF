@@ -26,6 +26,7 @@ Abra um PDF, leia com rolagem contínua e volte sempre de onde parou. O que impo
 
 - 🗂️ **Recentes, Favoritos e Todos** em cartões com miniatura. Deslize para o lado para trocar de aba.
 - 📂 **Abrir** um ou vários arquivos, **Pasta** para listar todos os PDFs de uma pasta e **Escanear** para criar um PDF com a câmera.
+- 📝 **Novo PDF** cria uma folha em branco e abre pronta para desenhar.
 - 🔍 **Busca** pelo nome, ordenação por nome, data ou tamanho.
 - ✅ Segure um cartão para **selecionar vários** e remover da lista.
 - ⋮ Em cada cartão: **Compartilhar**, **Renomear**, **Propriedades** e **Remover**.
@@ -43,8 +44,13 @@ Abra um PDF, leia com rolagem contínua e volte sempre de onde parou. O que impo
 ### ✍️ Marcações
 
 - 🖍️ **Marca-texto**, **sublinhado** e **riscado**.
-- 💬 **Texto** e **comentário** (balão), que você move, redimensiona e edita antes de salvar.
-- 💾 Salve no **próprio arquivo** ou, trocando o nome, num arquivo novo, com o texto em vetor, nítido em qualquer zoom.
+- 💬 **Texto** e **comentário** (balão), que você move, redimensiona e edita.
+- ✏️ **Caneta** e **marcador**, com grossura e suavidade ajustáveis, e o modo **Só caneta**, em que o dedo só rola e dá zoom.
+- 📐 **Formas**: linhas, arco, quadrado, círculo, setas e **cota** com a medida em centímetros ou o texto que você quiser. As pontas se encaixam e se alinham.
+- 👆 Com **Formas** ligada, toque num desenho, traço à mão inclusive, para mover, mudar o tamanho, a cor ou a grossura.
+- ↩️ **Desfazer e refazer** qualquer mudança.
+- 🔁 As marcações **continuam editáveis** depois de salvar.
+- 💾 O **original não é alterado**: as marcações vão para uma cópia em Documentos/Leitor PDF, em vetor, nítidas em qualquer zoom.
 
 ### 🔒 Senha
 

@@ -143,10 +143,19 @@ fun Ajustes(vm: MainViewModel, onVoltar: () -> Unit) {
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Icon(Icons.Rounded.Folder, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(
-                            nome, color = textoNormal, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f).padding(horizontal = 16.dp),
-                        )
+                        // Caminho embaixo do nome, só quando diz mais que o nome (pasta dentro de outra).
+                        val caminho = remember(p) { caminhoPasta(Uri.parse(p)) }
+                        Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
+                            Text(nome, color = textoNormal, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            if (caminho != null && caminho != nome) {
+                                Text(
+                                    caminho,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 2, overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
                         IconButton(onClick = { pastaParaRemover = p }) {
                             Icon(Icons.Rounded.Delete, contentDescription = "Remover", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         }

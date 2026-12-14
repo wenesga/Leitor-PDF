@@ -78,6 +78,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Arquivo aberto no leitor (uri), ou nulo na tela inicial. */
     val aberto = MutableStateFlow<String?>(null)
+    /** PDF recém-criado em branco: o leitor abre já com o lápis. */
+    val desenhar = MutableStateFlow<String?>(null)
 
     init {
         viewModelScope.launch {
@@ -314,6 +316,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         aberto.value = novo.toString()
         viewModelScope.launch { ds.edit { it[kUltimo] = novo.toString() } }
         atualizar()
+    }
+
+    /** Cópia criada pela lista: entra nos recentes sem abrir, e o original continua lá. */
+    fun juntar(uri: Uri) {
+        viewModelScope.launch {
+            val info = withContext(Dispatchers.IO) { lerInfo(getApplication(), uri) }
+            alterarItens { it.com(info.copy(abertoEm = System.currentTimeMillis())) }
+            atualizar()
+        }
     }
 
     /** Renomeado pela lista: troca o endereço e o nome guardados e relê as pastas. */

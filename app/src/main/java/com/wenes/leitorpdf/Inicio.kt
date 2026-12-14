@@ -1,5 +1,6 @@
 package com.wenes.leitorpdf
 
+import androidx.compose.material.icons.automirrored.rounded.NoteAdd
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -19,6 +20,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -57,6 +59,7 @@ import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.DocumentScanner
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.FileOpen
 import androidx.compose.material.icons.rounded.FolderOpen
@@ -167,7 +170,7 @@ fun Inicio(vm: MainViewModel, onAjustes: () -> Unit) {
             }
             if (novo != null) {
                 android.widget.Toast.makeText(ctx, "Salvo em Documentos/Leitor PDF", android.widget.Toast.LENGTH_SHORT).show()
-                vm.renomearItem(alvo.uri, novo, nomeNovo)
+                vm.juntar(novo)
             } else {
                 android.widget.Toast.makeText(ctx, "Não foi possível salvar", android.widget.Toast.LENGTH_SHORT).show()
             }
@@ -183,6 +186,28 @@ fun Inicio(vm: MainViewModel, onAjustes: () -> Unit) {
                 if (novo != null) vm.abrir(novo, persistir = false)
                 else android.widget.Toast.makeText(ctx, "Não foi possível salvar", android.widget.Toast.LENGTH_SHORT).show()
             }
+        }
+    }
+    // Novo PDF: uma folha em branco, que abre já com o lápis.
+    var nomeNovo by remember { mutableStateOf<String?>(null) }
+    nomeNovo?.let { inicial ->
+        var texto by remember { mutableStateOf(inicial) }
+        CaixaDialogo(
+            "Novo PDF", onFechar = { nomeNovo = null }, textoAcao = "Adicionar",
+            onAcao = {
+                val nome = texto.trim().replace(Regex("[\\\\/:*?\"<>|]"), "-").ifBlank { inicial }
+                escopo.launch {
+                    val novo = withContext(Dispatchers.IO) { criarPdfEmBranco(ctx, nome) }
+                    if (novo != null) {
+                        vm.desenhar.value = novo.toString()
+                        vm.abrir(novo, persistir = false)
+                    } else {
+                        android.widget.Toast.makeText(ctx, "Não foi possível salvar", android.widget.Toast.LENGTH_SHORT).show()
+                    }
+                }
+            },
+        ) {
+            CampoNativo(texto) { texto = it }
         }
     }
     fun iniciarScan() {
@@ -312,6 +337,9 @@ fun Inicio(vm: MainViewModel, onAjustes: () -> Unit) {
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                     }
+                    IconButton(onClick = { nomeNovo = "Nota " + SimpleDateFormat("dd-MM HH'h'mm", Locale.US).format(Date()) }) {
+                        Icon(Icons.AutoMirrored.Rounded.NoteAdd, contentDescription = "Novo PDF", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                     IconButton(onClick = { buscando = true }) {
                         Icon(Icons.Rounded.Search, contentDescription = "Buscar", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
@@ -405,6 +433,7 @@ fun Inicio(vm: MainViewModel, onAjustes: () -> Unit) {
             } else {
                 val colunas = if (LocalConfiguration.current.screenWidthDp >= 600) 3 else 2
                 val gradeEstado = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
+                Box(Modifier.fillMaxSize()) {
                 LazyVerticalGrid(
                     state = gradeEstado,
                     columns = GridCells.Fixed(colunas),
@@ -502,6 +531,8 @@ fun Inicio(vm: MainViewModel, onAjustes: () -> Unit) {
                         )
                     }
                 }
+                BarraRolagem(gradeEstado, colunas, Modifier.align(Alignment.TopEnd))
+                }
             }
             }
             }
@@ -537,6 +568,8 @@ fun Inicio(vm: MainViewModel, onAjustes: () -> Unit) {
         fun confirmar() {
             val limpo = novoNome.trim().replace("/", "")
             if (limpo.isEmpty()) return
+            // Arquivo da nuvem não é renomeado lá: vira uma cópia com o nome novo.
+            if (ehNuvem(Uri.parse(alvo.uri))) { copiarParaApp(alvo, "$limpo.pdf"); return }
             escopo.launch {
                 try {
                     val novo = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
@@ -558,7 +591,91 @@ fun Inicio(vm: MainViewModel, onAjustes: () -> Unit) {
             textoAcao = "OK",
             onAcao = { confirmar() },
         ) {
+            if (ehNuvem(Uri.parse(alvo.uri))) AvisoNuvem()
             CampoNativo(novoNome) { novoNome = it }
+        }
+    }
+}
+
+/** Linha da caixa Renomear para arquivo que está na nuvem. */
+@Composable
+fun AvisoNuvem() = Text(
+    "Arquivo da nuvem: será criada uma cópia",
+    textAlign = TextAlign.Center,
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
+)
+
+/** Puxador de rolagem da lista: aparece ao rolar, some depois de parar e pode ser arrastado. */
+@Composable
+private fun BarraRolagem(
+    estado: androidx.compose.foundation.lazy.grid.LazyGridState,
+    colunas: Int,
+    modifier: Modifier,
+) {
+    val escopo = androidx.compose.runtime.rememberCoroutineScope()
+    var arrastando by remember { mutableStateOf(false) }
+    var visivel by remember { mutableStateOf(false) }
+    val rolavel by remember(estado) {
+        androidx.compose.runtime.derivedStateOf { estado.canScrollForward || estado.canScrollBackward }
+    }
+    LaunchedEffect(estado.isScrollInProgress, arrastando) {
+        if (estado.isScrollInProgress || arrastando) visivel = true
+        else {
+            kotlinx.coroutines.delay(1200)
+            visivel = false
+        }
+    }
+    // Quantas linhas ainda dá para rolar, e onde a lista está (em linhas, com a fração da primeira).
+    fun linhas(): Float {
+        val info = estado.layoutInfo
+        val alturaLinha = info.visibleItemsInfo.firstOrNull()?.size?.height?.plus(info.mainAxisItemSpacing) ?: return 1f
+        val total = (info.totalItemsCount + colunas - 1) / colunas
+        return (total - info.viewportSize.height.toFloat() / alturaLinha).coerceAtLeast(0.01f)
+    }
+    val posicao by remember(estado, colunas) {
+        androidx.compose.runtime.derivedStateOf {
+            val altura = estado.layoutInfo.visibleItemsInfo.firstOrNull()?.size?.height ?: 1
+            val linha = estado.firstVisibleItemIndex / colunas + estado.firstVisibleItemScrollOffset / altura.toFloat()
+            if (!estado.canScrollForward) 1f else (linha / linhas()).coerceIn(0f, 1f)
+        }
+    }
+    androidx.compose.animation.AnimatedVisibility(
+        visible = visivel && rolavel,
+        modifier = modifier,
+        enter = androidx.compose.animation.fadeIn(),
+        exit = androidx.compose.animation.fadeOut(),
+    ) {
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().wrapContentSize(Alignment.TopEnd)) {
+            val densidade = androidx.compose.ui.platform.LocalDensity.current
+            val alca = 56.dp
+            val curso = with(densidade) { (maxHeight - alca).toPx() }.coerceAtLeast(1f)
+            var y by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+            Box(
+                Modifier
+                    .offset { androidx.compose.ui.unit.IntOffset(0, ((if (arrastando) y else posicao * curso)).toInt()) }
+                    .size(width = 24.dp, height = alca)
+                    .pointerInput(curso, colunas) {
+                        detectVerticalDragGestures(
+                            onDragStart = { y = posicao * curso; arrastando = true },
+                            onDragEnd = { arrastando = false },
+                            onDragCancel = { arrastando = false },
+                        ) { toque, delta ->
+                            toque.consume()
+                            y = (y + delta).coerceIn(0f, curso)
+                            val alvo = y / curso * linhas()
+                            val linha = alvo.toInt()
+                            val altura = estado.layoutInfo.visibleItemsInfo.firstOrNull()?.size?.height ?: 0
+                            escopo.launch { estado.scrollToItem(linha * colunas, ((alvo - linha) * altura).toInt()) }
+                        }
+                    },
+                contentAlignment = Alignment.CenterEnd,
+            ) {
+                Box(
+                    Modifier.padding(end = 4.dp).size(width = 6.dp, height = alca)
+                        .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(3.dp)),
+                )
+            }
         }
     }
 }
@@ -582,27 +699,35 @@ private fun CartaoAcao(
     val leve = if (colorido && LocalSuave.current) tonal(cor, !claro) else null
     val fundo = leve?.first ?: if (colorido) cor else MaterialTheme.colorScheme.surfaceContainerHigh
     val tinta = leve?.second ?: if (colorido) Color.White else cor
-    Column(
-        modifier.aspectRatio(1f)
-            .then(
-                if (claro || colorido) Modifier.shadow(3.dp, forma)
-                else Modifier.border(1.dp, Color.White.copy(alpha = 0.10f), forma)
-            )
-            .clip(forma)
-            .background(fundo)
-            .clickable(onClick = onClick),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
+    // Tablet: quadrado ficaria gigante. Vira um cartão baixo, com o ícone ao lado do nome.
+    val largo = LocalConfiguration.current.screenWidthDp >= 600
+    val base = (if (largo) modifier.height(96.dp) else modifier.aspectRatio(1f))
+        .then(
+            if (claro || colorido) Modifier.shadow(3.dp, forma)
+            else Modifier.border(1.dp, Color.White.copy(alpha = 0.10f), forma)
+        )
+        .clip(forma)
+        .background(fundo)
+        .clickable(onClick = onClick)
+    val icone: @Composable () -> Unit = {
         androidx.compose.foundation.Image(
-            androidx.compose.ui.res.painterResource(desenho), contentDescription = null, modifier = Modifier.size(44.dp),
+            androidx.compose.ui.res.painterResource(desenho), contentDescription = null,
+            modifier = Modifier.size(if (largo) 56.dp else 44.dp),
             colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(tinta),
         )
+    }
+    val nome: @Composable () -> Unit = {
         Text(
             texto, color = if (estilo == 1) MaterialTheme.colorScheme.onSurface else tinta,
-            fontSize = 12.sp, fontWeight = if (colorido) FontWeight.Bold else FontWeight.Normal, maxLines = 1,
-            overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp, start = 4.dp, end = 4.dp),
+            fontSize = if (largo) 18.sp else 12.sp, fontWeight = if (colorido) FontWeight.Bold else FontWeight.Normal,
+            maxLines = 1, overflow = TextOverflow.Ellipsis,
+            modifier = if (largo) Modifier.padding(start = 12.dp) else Modifier.padding(top = 4.dp, start = 4.dp, end = 4.dp),
         )
+    }
+    if (largo) {
+        Row(base, horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) { icone(); nome() }
+    } else {
+        Column(base, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) { icone(); nome() }
     }
 }
 
@@ -760,13 +885,21 @@ private fun CartaoPdf(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Text(
-                    dataDoItem(item),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodySmall,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (remember(item.uri) { ehNuvem(Uri.parse(item.uri)) }) Icon(
+                        Icons.Rounded.Cloud,
+                        contentDescription = "Arquivo da nuvem",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(end = 4.dp).size(14.dp),
+                    )
+                    Text(
+                        dataDoItem(item),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
             IconButton(onClick = onFavorito, modifier = Modifier.size(32.dp)) {
                 Icon(
