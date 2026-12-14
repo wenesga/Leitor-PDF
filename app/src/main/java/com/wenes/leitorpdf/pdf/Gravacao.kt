@@ -1,7 +1,6 @@
 package com.wenes.leitorpdf.pdf
 
 import com.wenes.leitorpdf.dados.regravar
-import com.wenes.leitorpdf.guardar
 import android.content.Context
 import android.util.Log
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader

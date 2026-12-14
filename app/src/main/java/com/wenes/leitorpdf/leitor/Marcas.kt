@@ -14,7 +14,6 @@ import com.wenes.leitorpdf.pdf.ehSetaTracejada
 import com.wenes.leitorpdf.pdf.meioDoArco
 import com.wenes.leitorpdf.pdf.retaExata
 import com.wenes.leitorpdf.pdf.tercos
-import com.wenes.leitorpdf.salvar
 import android.graphics.PointF
 import android.graphics.RectF
 import android.os.Build

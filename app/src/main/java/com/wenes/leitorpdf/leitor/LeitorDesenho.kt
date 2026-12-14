@@ -1,7 +1,7 @@
 @file:SuppressLint("NewApi")
 @file:OptIn(ExperimentalPdfApi::class, ExperimentalMaterial3Api::class)
 
-package com.wenes.leitorpdf
+package com.wenes.leitorpdf.leitor
 
 import com.wenes.leitorpdf.leitor.Ferramenta
 import com.wenes.leitorpdf.pdf.ALFA_MARCADOR

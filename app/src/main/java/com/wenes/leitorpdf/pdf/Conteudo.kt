@@ -1,7 +1,6 @@
 package com.wenes.leitorpdf.pdf
 
 import com.wenes.leitorpdf.dados.md5De
-import com.wenes.leitorpdf.guardar
 import android.content.Context
 import android.graphics.RectF
 import android.net.Uri

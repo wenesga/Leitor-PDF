@@ -3,6 +3,7 @@ package com.wenes.leitorpdf
 import com.wenes.leitorpdf.ajustes.Ajustes
 import com.wenes.leitorpdf.componentes.TemaApp
 import com.wenes.leitorpdf.inicio.Inicio
+import com.wenes.leitorpdf.leitor.Leitor
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle

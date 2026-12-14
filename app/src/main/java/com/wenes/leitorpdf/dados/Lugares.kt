@@ -1,8 +1,5 @@
 package com.wenes.leitorpdf.dados
 
-import com.wenes.leitorpdf.Leitor
-import com.wenes.leitorpdf.gravar
-import com.wenes.leitorpdf.salvar
 import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract

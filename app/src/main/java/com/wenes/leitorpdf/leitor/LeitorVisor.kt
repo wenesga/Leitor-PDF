@@ -1,12 +1,16 @@
 @file:SuppressLint("NewApi")
 @file:OptIn(ExperimentalPdfApi::class, ExperimentalMaterial3Api::class)
 
-package com.wenes.leitorpdf
+package com.wenes.leitorpdf.leitor
 
+import com.wenes.leitorpdf.R
 import com.wenes.leitorpdf.componentes.Fundo
 import com.wenes.leitorpdf.componentes.LocalAcento
 import com.wenes.leitorpdf.componentes.LocalEscuro
 import com.wenes.leitorpdf.leitor.SelecaoTexto
+import androidx.pdf.view.PdfView
+import androidx.core.view.descendants
+import android.view.ViewGroup
 import android.annotation.SuppressLint
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -278,29 +282,43 @@ private fun SombraDasPaginas(doc: PdfDocument?, estado: PdfViewerState, fundo: C
 }
 
 /**
- * Às vezes o visor não pede a imagem da última página visível ao abrir (ainda estava medindo as páginas) e
- * ela fica em branco até rolar. Um passo de 1 px, ida e volta no mesmo quadro, faz o visor pedir o que falta.
+ * O visor não pede a imagem de uma página enquanto ainda mede as folhas, e às vezes esquece de pedir depois: ela fica
+ * em branco até a pessoa rolar. Pedimos de novo enquanto nenhuma apareceu ([restaurou] só liga com a primeira), e mais
+ * duas vezes depois, por causa da última página visível.
  */
 @Composable
 internal fun EstadoDoLeitor.PedirPaginasQueFaltam() {
+    val raiz = androidx.compose.ui.platform.LocalView.current
     LaunchedEffect(doc, restaurou) {
-        if (doc == null || !restaurou) return@LaunchedEffect
-        for (espera in longArrayOf(400, 1200)) {
+        if (doc == null) return@LaunchedEffect
+        val esperas = if (restaurou) longArrayOf(400, 1200) else longArrayOf(100, 100, 200, 300, 500, 800, 1000, 2000, 5000)
+        for (espera in esperas) {
             delay(espera)
             if (estado.gestureState != PdfViewerState.GESTURE_STATE_IDLE) continue
-            estado.zoomScroll {
-                val passo = listOf(1f, -1f).firstOrNull { scrollBy(Offset(0f, it)).y != 0f }
-                if (passo != null) {
-                    scrollBy(Offset(0f, -passo))
-                } else {
-                    // O documento inteiro cabe na tela: não há o que rolar.
-                    val z = estado.zoom
-                    zoomTo(z * 1.001f)
-                    zoomTo(z)
-                }
-            }
+            (raiz as? ViewGroup)?.descendants?.filterIsInstance<PdfView>()?.forEach { pedirDeNovo(it) }
         }
     }
+}
+
+/**
+ * Faz o visor rever as páginas na tela e pedir as que faltam. Vai e volta no mesmo quadro, então nada se mexe.
+ * Sem passar pelo zoom: mudar o zoom cancela as imagens que já estavam a caminho e começa tudo de novo.
+ */
+private fun pedirDeNovo(visor: PdfView) {
+    val y = visor.scrollY
+    for (passo in intArrayOf(1, -1)) {
+        visor.scrollBy(0, passo)
+        if (visor.scrollY != y) {
+            visor.scrollTo(visor.scrollX, y)
+            return
+        }
+    }
+    // A folha inteira cabe na tela e não rola (um escaneado, por exemplo): sobe para o alto e volta para o meio.
+    val alinhamento = visor.verticalAlignment
+    visor.verticalAlignment = PdfView.VERTICAL_ALIGNMENT_TOP
+    visor.scrollTo(visor.scrollX, 0)
+    visor.verticalAlignment = alinhamento
+    visor.scrollTo(visor.scrollX, y)
 }
 
 /** Aviso no lugar da página (abrindo, aparelho sem suporte). */

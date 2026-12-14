@@ -1,7 +1,6 @@
 package com.wenes.leitorpdf.inicio
 
 import com.wenes.leitorpdf.dados.PdfItem
-import com.wenes.leitorpdf.renomear
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut

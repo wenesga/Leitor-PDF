@@ -1,8 +1,6 @@
 package com.wenes.leitorpdf.inicio
 
-import com.wenes.leitorpdf.Leitor
 import com.wenes.leitorpdf.MainViewModel
-import com.wenes.leitorpdf.copiarParaApp
 import com.wenes.leitorpdf.dados.PdfItem
 import com.wenes.leitorpdf.dados.copiarParaPastaDoApp
 import com.wenes.leitorpdf.dados.ehNuvem
@@ -11,8 +9,6 @@ import com.wenes.leitorpdf.dados.jaNaPastaDestino
 import com.wenes.leitorpdf.dados.renomearArquivo
 import com.wenes.leitorpdf.dados.salvarEmDownload
 import com.wenes.leitorpdf.pdf.criarPdfEmBranco
-import com.wenes.leitorpdf.renomear
-import com.wenes.leitorpdf.salvar
 import android.content.Context
 import android.content.Intent
 import android.net.Uri

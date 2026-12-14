@@ -1,6 +1,5 @@
 package com.wenes.leitorpdf.pdf
 
-import com.wenes.leitorpdf.escreverCota
 import com.wenes.leitorpdf.leitor.Marca
 import android.graphics.PointF
 import com.tom_roush.pdfbox.cos.COSDictionary

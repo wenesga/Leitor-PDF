@@ -1,7 +1,5 @@
 package com.wenes.leitorpdf.leitor
 
-import com.wenes.leitorpdf.BarraDeEdicao
-import com.wenes.leitorpdf.EstadoDoLeitor
 import com.wenes.leitorpdf.ajustes.Ajustes
 import com.wenes.leitorpdf.componentes.LocalAcento
 import com.wenes.leitorpdf.componentes.Segmentado

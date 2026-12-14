@@ -1,6 +1,5 @@
 package com.wenes.leitorpdf.pdf
 
-import com.wenes.leitorpdf.Leitor
 import com.wenes.leitorpdf.dados.copiarParaPastaDoApp
 import com.wenes.leitorpdf.dados.criarEmDocumentos
 import com.wenes.leitorpdf.dados.naPastaDoApp

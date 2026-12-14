@@ -1,7 +1,7 @@
 @file:SuppressLint("NewApi")
 @file:OptIn(ExperimentalPdfApi::class, ExperimentalMaterial3Api::class)
 
-package com.wenes.leitorpdf
+package com.wenes.leitorpdf.leitor
 
 import com.wenes.leitorpdf.componentes.LocalEscuro
 import com.wenes.leitorpdf.dados.naPastaDoApp

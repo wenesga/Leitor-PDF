@@ -1,6 +1,5 @@
 package com.wenes.leitorpdf.inicio
 
-import com.wenes.leitorpdf.Leitor
 import com.wenes.leitorpdf.R
 import com.wenes.leitorpdf.componentes.LocalAcento
 import com.wenes.leitorpdf.dados.PdfItem

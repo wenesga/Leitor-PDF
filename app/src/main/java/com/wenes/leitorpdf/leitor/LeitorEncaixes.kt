@@ -1,7 +1,7 @@
 @file:SuppressLint("NewApi")
 @file:OptIn(ExperimentalPdfApi::class)
 
-package com.wenes.leitorpdf
+package com.wenes.leitorpdf.leitor
 
 import com.wenes.leitorpdf.leitor.Marca
 import com.wenes.leitorpdf.pdf.retaExata

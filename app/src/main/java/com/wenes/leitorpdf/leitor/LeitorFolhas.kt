@@ -1,13 +1,12 @@
 @file:SuppressLint("NewApi")
 @file:OptIn(ExperimentalPdfApi::class, ExperimentalMaterial3Api::class)
 
-package com.wenes.leitorpdf
+package com.wenes.leitorpdf.leitor
 
 import com.wenes.leitorpdf.componentes.FolhaDeBaixo
 import com.wenes.leitorpdf.componentes.LocalAcento
 import com.wenes.leitorpdf.componentes.PainelLateral
 import com.wenes.leitorpdf.dados.descreverLocal
-import com.wenes.leitorpdf.dados.imprimirPdf
 import com.wenes.leitorpdf.dados.jaEstaEmDownload
 import com.wenes.leitorpdf.dados.salvarEmDownload
 import com.wenes.leitorpdf.dados.tamanhoLegivel
@@ -159,7 +158,7 @@ internal fun EstadoDoLeitor.FolhaDoMenu(entrada: EntradaDoLeitor) {
                 Rapida(Icons.Rounded.Share, "Compart.") {
                     compartilhar()
                 }
-                Rapida(Icons.Rounded.Print, "Imprimir") { imprimirPdf(ctx, Uri.parse(entrada.uri), entrada.nome) }
+                Rapida(Icons.Rounded.Print, "Imprimir") { imprimir(entrada.nome) }
                 Rapida(Icons.Rounded.OpenInNew, "Abrir com") {
                     abrirComOutroApp()
                 }

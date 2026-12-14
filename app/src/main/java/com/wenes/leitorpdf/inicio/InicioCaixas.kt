@@ -6,7 +6,6 @@ import com.wenes.leitorpdf.componentes.CaixaPropriedades
 import com.wenes.leitorpdf.componentes.CampoNativo
 import com.wenes.leitorpdf.dados.PdfItem
 import com.wenes.leitorpdf.dados.ehNuvem
-import com.wenes.leitorpdf.renomear
 import android.net.Uri
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable

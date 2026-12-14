@@ -1,9 +1,5 @@
 package com.wenes.leitorpdf.dados
 
-import com.wenes.leitorpdf.Leitor
-import com.wenes.leitorpdf.gravar
-import com.wenes.leitorpdf.renomear
-import com.wenes.leitorpdf.salvar
 import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context

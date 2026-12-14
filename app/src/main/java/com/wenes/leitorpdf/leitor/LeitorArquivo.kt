@@ -1,8 +1,9 @@
 @file:SuppressLint("NewApi")
 @file:OptIn(ExperimentalPdfApi::class, ExperimentalMaterial3Api::class)
 
-package com.wenes.leitorpdf
+package com.wenes.leitorpdf.leitor
 
+import com.wenes.leitorpdf.dados.imprimirPdf
 import com.wenes.leitorpdf.dados.Miniaturas
 import com.wenes.leitorpdf.dados.copiarParaPastaDoApp
 import com.wenes.leitorpdf.dados.criarEmDocumentos
@@ -135,6 +136,20 @@ private suspend fun exportar(documento: EditablePdfDocument, destino: java.io.Fi
         val handle = documento.createWriteHandle()
         handle.writeTo(pfd)
         handle.close()
+    }
+}
+
+/** Manda imprimir o que está na tela: com as marcações e com o formulário, mesmo se ainda não foi salvo. */
+internal fun EstadoDoLeitor.imprimir(nome: String) {
+    val preenchido = (doc as? EditablePdfDocument)?.takeIf { formMudou }
+    val alvo = Uri.parse(uri)
+    imprimirPdf(ctx, nome, senha) { destino ->
+        if (preenchido != null) {
+            exportar(preenchido, destino)
+        } else {
+            (ctx.contentResolver.openInputStream(alvo) ?: throw IllegalStateException("sem acesso ao arquivo"))
+                .use { i -> destino.outputStream().use { i.copyTo(it) } }
+        }
     }
 }
 

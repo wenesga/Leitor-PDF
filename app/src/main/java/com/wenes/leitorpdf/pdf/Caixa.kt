@@ -1,6 +1,5 @@
 package com.wenes.leitorpdf.pdf
 
-import com.wenes.leitorpdf.salvar
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
