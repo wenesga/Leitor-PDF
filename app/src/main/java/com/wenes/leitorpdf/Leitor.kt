@@ -219,9 +219,6 @@ private fun SombraDasPaginas(doc: PdfDocument?, estado: PdfViewerState, fundo: C
     }
 }
 
-/** Já houve um PDF aberto desde que o app iniciou. */
-private var visorAquecido = false
-
 private class Achado(val pagina: Int, val retangulos: List<RectF>)
 
 /** Uma marcação na tela (para Desfazer, Refazer, Apagar e Salvar). Só entra no PDF ao salvar. */
@@ -1131,15 +1128,7 @@ fun Leitor(
                     } ?: throw java.io.IOException("sem acesso ao arquivo")
                     return pfd.use { SandboxedPdfLoader(ctx).openDocument(alvo, it, senha, parametros) }
                 }
-                // O primeiro PDF aberto depois que o app inicia vem sem os campos de formulário (o componente
-                // do Android ainda está subindo). Abre uma vez antes, e só então a que vai para a tela.
-                val aquecimento = if (visorAquecido) null else carregar()
-                doc = try {
-                    carregar()
-                } finally {
-                    aquecimento?.close()
-                }
-                visorAquecido = true
+                doc = carregar()
                 if (barra) pintarMarcas()
                 withContext(Dispatchers.IO) {
                     if (senha != null) Miniaturas.marcarSenha(ctx, uri) else Miniaturas.semSenha(ctx, uri)
@@ -1165,6 +1154,27 @@ fun Leitor(
                 erro = "Não foi possível abrir este PDF."
             }
             delay(700)
+        }
+    }
+
+    // Às vezes o visor não pede a imagem da última página visível ao abrir (ainda estava medindo as páginas) e
+    // ela fica em branco até rolar. Um passo de 1 px, ida e volta no mesmo quadro, faz o visor pedir o que falta.
+    LaunchedEffect(doc, restaurou) {
+        if (doc == null || !restaurou) return@LaunchedEffect
+        for (espera in longArrayOf(400, 1200)) {
+            delay(espera)
+            if (estado.gestureState != PdfViewerState.GESTURE_STATE_IDLE) continue
+            estado.zoomScroll {
+                val passo = listOf(1f, -1f).firstOrNull { scrollBy(Offset(0f, it)).y != 0f }
+                if (passo != null) {
+                    scrollBy(Offset(0f, -passo))
+                } else {
+                    // O documento inteiro cabe na tela: não há o que rolar.
+                    val z = estado.zoom
+                    zoomTo(z * 1.001f)
+                    zoomTo(z)
+                }
+            }
         }
     }
 
@@ -1940,8 +1950,12 @@ fun Leitor(
                     if (!noturno && MaterialTheme.colorScheme.background.luminance() > 0.5f) {
                         SombraDasPaginas(doc, estado, MaterialTheme.colorScheme.surfaceContainerHighest)
                     }
+                    // O PdfViewer entrega o documento ao visor antes de ligar o formulário: a primeira página às vezes
+                    // carregava nesse intervalo e vinha sem os campos. Monta vazio, já ligado, e só então recebe o PDF.
+                    var visorPronto by remember { mutableStateOf(false) }
+                    LaunchedEffect(Unit) { visorPronto = true }
                     androidx.compose.runtime.CompositionLocalProvider(LocalContext provides semAutofill) { PdfViewer(
-                        pdfDocument = doc,
+                        pdfDocument = doc.takeIf { visorPronto },
                         state = estado,
                         // clipToBounds: com o espaçamento, a folha rolava por cima da barra do topo.
                         modifier = Modifier.fillMaxSize().clipToBounds(),
