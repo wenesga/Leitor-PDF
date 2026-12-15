@@ -3,7 +3,6 @@
 
 package com.wenes.leitorpdf.leitor
 
-import com.wenes.leitorpdf.componentes.destaques
 import android.annotation.SuppressLint
 import android.graphics.RectF
 import androidx.compose.foundation.layout.RowScope

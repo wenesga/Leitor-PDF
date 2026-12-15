@@ -18,14 +18,14 @@ data class PdfItem(
 )
 
 data class Config(
-    val tema: Int = 1,     // 0 sistema, 1 claro, 2 escuro
-    val fundo: Int = 2,     // índice em [fundos]
-    val destaque: Int = 5,  // índice em [destaques]
+    val tema: com.wenes.tema.ModoTema = com.wenes.tema.ModoTema.CLARO,
+    val fundo: com.wenes.tema.FundoEscuro = com.wenes.tema.FundoEscuro.MARINHO,
+    val destaque: com.wenes.tema.CorDestaque = com.wenes.tema.CorDestaque.TURQUESA,
     val ordem: Int = 0,     // 0 nome, 1 data, 2 tamanho
     val noturno: Boolean = false,
     val leitura: Boolean = false,
     val acoes: Int = 0,     // 0 botões, 1 cartões neutros, 2 cartões coloridos (Abrir, Pasta, Escanear)
-    val cheia: Boolean = true, // cor de destaque cheia ou suave (tonal do Material 3)
+    val cheia: Boolean = true, // estilo da cor: Clássico (cheia) ou Material You
     val suavidade: Int = 8, // 0 a 10: quanto o traço à mão é alisado (0 liga os pontos como vieram)
     val somenteCaneta: Boolean = false, // desenhar só com a caneta; o dedo rola e dá zoom
 )

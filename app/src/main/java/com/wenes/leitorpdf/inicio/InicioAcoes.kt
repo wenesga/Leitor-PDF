@@ -81,7 +81,7 @@ internal fun AcoesDoInicio(tela: EstadoDoInicio, cfg: Config?) {
     val iniciarScan = rememberEscaner(tela)
 
     val corAbrir = if (LocalSuave.current) LocalAcento.current else MaterialTheme.colorScheme.primary
-    val corPasta = if (cfg?.destaque in listOf(1, 6)) Color(0xFF0E9F6E) else VermelhoPasta
+    val corPasta = if (cfg?.destaque in listOf(com.wenes.tema.CorDestaque.VINHO, com.wenes.tema.CorDestaque.MARROM)) Color(0xFF0E9F6E) else VermelhoPasta
     if ((cfg?.acoes ?: 0) >= 1) {
         val escuro = LocalEscuro.current
         val estilo = cfg?.acoes ?: 1

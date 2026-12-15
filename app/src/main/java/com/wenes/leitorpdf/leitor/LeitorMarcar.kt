@@ -3,7 +3,6 @@
 
 package com.wenes.leitorpdf.leitor
 
-import com.wenes.leitorpdf.componentes.destaques
 import com.wenes.leitorpdf.leitor.Ferramenta
 import com.wenes.leitorpdf.leitor.Marca
 import com.wenes.leitorpdf.leitor.Pincel

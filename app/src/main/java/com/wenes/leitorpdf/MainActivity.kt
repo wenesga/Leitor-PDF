@@ -133,7 +133,7 @@ private fun Raiz(vm: MainViewModel) {
                         onMarcador = { vm.alternarMarcador(atual, it) },
                         noturno = cfg?.noturno ?: false,
                         leitura = cfg?.leitura ?: false,
-                        destaque = cfg?.destaque ?: 5,
+                        destaque = cfg?.destaque ?: com.wenes.tema.CorDestaque.TURQUESA,
                         onNoturno = { vm.definirNoturno(it) },
                         onLeitura = { vm.definirLeitura(it) },
                         suavidade = cfg?.suavidade ?: 8,

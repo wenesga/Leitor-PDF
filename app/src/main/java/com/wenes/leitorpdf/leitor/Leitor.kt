@@ -66,7 +66,7 @@ fun Leitor(
     onMarcador: (Int) -> Unit,
     noturno: Boolean,
     leitura: Boolean,
-    destaque: Int,
+    destaque: com.wenes.tema.CorDestaque,
     onNoturno: (Boolean) -> Unit,
     onLeitura: (Boolean) -> Unit,
     suavidade: Int,

@@ -4,6 +4,6 @@
     <item
         android:width="36dp"
         android:height="36dp"
-        android:drawable="@drawable/thumb_circulo_roxo"
+        android:drawable="@drawable/thumb_circulo_indigo"
         android:gravity="center" />
 </layer-list>

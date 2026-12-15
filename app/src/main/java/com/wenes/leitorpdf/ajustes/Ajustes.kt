@@ -2,14 +2,15 @@ package com.wenes.leitorpdf.ajustes
 
 import com.wenes.leitorpdf.MainViewModel
 import com.wenes.leitorpdf.componentes.CaixaDialogo
-import com.wenes.leitorpdf.componentes.Destaque
-import com.wenes.leitorpdf.componentes.Fundo
 import com.wenes.leitorpdf.componentes.LocalAcento
 import com.wenes.leitorpdf.componentes.LocalEscuro
 import com.wenes.leitorpdf.componentes.Segmentado
-import com.wenes.leitorpdf.componentes.corDaBolinha
-import com.wenes.leitorpdf.componentes.destaques
-import com.wenes.leitorpdf.componentes.fundos
+import com.wenes.tema.CorDestaque
+import com.wenes.tema.EstilosDeCor
+import com.wenes.tema.FundoEscuro
+import com.wenes.tema.ModoTema
+import com.wenes.tema.amostraDe
+import com.wenes.tema.amostraDoFundo
 import com.wenes.leitorpdf.dados.caminhoPasta
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Spacer
@@ -81,42 +82,45 @@ fun Ajustes(vm: MainViewModel, onVoltar: () -> Unit) {
         }
 
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 12.dp)) {
-            val opcoesTema = listOf("Sistema", "Claro", "Escuro")
+            val opcoesTema = ModoTema.entries.map { it.rotulo }
             Secao("Tema", primeira = true) {
-                Segmentado(opcoesTema, c.tema) { vm.definirTema(it) }
+                Segmentado(opcoesTema, c.tema.ordinal) { vm.definirTema(ModoTema.entries[it]) }
             }
 
             if (escuro) {
-                Secao("Fundo escuro · ${fundos[c.fundo.coerceIn(fundos.indices)].rotulo}") {
+                Secao("Escuro · ${c.fundo.rotulo}") {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        fundos.forEachIndexed { i, f ->
-                            val sel = c.fundo == i
+                        FundoEscuro.entries.forEach { f ->
+                            val sel = c.fundo == f
                             Box(
                                 Modifier.size(40.dp)
-                                    .background(f.cor, CircleShape)
+                                    .background(amostraDoFundo(f), CircleShape)
                                     .border(
                                         BorderStroke(if (sel) 3.dp else 1.dp, if (sel) textoNormal else MaterialTheme.colorScheme.outline),
                                         CircleShape,
                                     )
-                                    .clickable { vm.definirFundo(i) },
+                                    .clickable { vm.definirFundo(f) },
                             )
                         }
                     }
                 }
             }
 
-            Secao("Destaque · ${destaques[c.destaque.coerceIn(destaques.indices)].rotulo}") {
+            Secao("Destaque · ${c.destaque.rotulo}") {
+                val cores = CorDestaque.disponiveis()
+                androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val lado = minOf(40.dp, (maxWidth - 6.dp * (cores.size - 1)) / cores.size)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    destaques.forEachIndexed { i, d ->
-                        val sel = c.destaque == i
+                    cores.forEach { d ->
+                        val sel = c.destaque == d
                         Box(
-                            Modifier.size(40.dp)
-                                .background(corDaBolinha(d, ctx, escuro), CircleShape)
+                            Modifier.size(lado)
+                                .background(amostraDe(d, escuro, ctx, c.cheia), CircleShape)
                                 .then(if (sel) Modifier.border(BorderStroke(3.dp, textoNormal), CircleShape) else Modifier)
-                                .clickable { vm.definirDestaque(i) },
+                                .clickable { vm.definirDestaque(d) },
                             contentAlignment = Alignment.Center,
                         ) {
-                            if (d.automatica) {
+                            if (d == CorDestaque.AUTOMATICA) {
                                 Icon(
                                     Icons.Rounded.AutoAwesome, contentDescription = null,
                                     tint = if (escuro) Color.White else Color(0xFF1A1A1A),
@@ -126,8 +130,9 @@ fun Ajustes(vm: MainViewModel, onVoltar: () -> Unit) {
                         }
                     }
                 }
+                }
                 Spacer(Modifier.height(16.dp))
-                Segmentado(listOf("Cheia", "Suave"), if (c.cheia) 0 else 1) { vm.definirCheia(it == 0) }
+                Segmentado(EstilosDeCor.map { it.second }, if (c.cheia) 0 else 1) { vm.definirCheia(it == 0) }
             }
 
             Secao("Ações da tela inicial") {

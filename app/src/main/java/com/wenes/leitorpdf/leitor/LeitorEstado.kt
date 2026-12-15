@@ -56,7 +56,7 @@ internal class EntradaDoLeitor(
     val onMarcador: (Int) -> Unit,
     val noturno: Boolean,
     val leitura: Boolean,
-    val destaque: Int,
+    val destaque: com.wenes.tema.CorDestaque,
     val onNoturno: (Boolean) -> Unit,
     val onLeitura: (Boolean) -> Unit,
     val suavidade: Int,

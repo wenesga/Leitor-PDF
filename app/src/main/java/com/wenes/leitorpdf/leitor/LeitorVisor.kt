@@ -4,7 +4,6 @@
 package com.wenes.leitorpdf.leitor
 
 import com.wenes.leitorpdf.R
-import com.wenes.leitorpdf.componentes.Fundo
 import com.wenes.leitorpdf.componentes.LocalAcento
 import com.wenes.leitorpdf.componentes.LocalEscuro
 import com.wenes.leitorpdf.leitor.SelecaoTexto
@@ -236,16 +235,16 @@ internal fun EstadoDoLeitor.Visor(entrada: EntradaDoLeitor, modifier: Modifier) 
     }
 }
 
-/** A bolinha da barra de rolagem, na cor de destaque (tom forte, por ser preenchida). */
-@Composable
-private fun bolinhaDaRolagem(destaque: Int) = when (destaque) {
-    0 -> R.drawable.thumb_rolagem_auto
-    1 -> R.drawable.thumb_rolagem_vermelho
-    2 -> if (LocalEscuro.current) R.drawable.thumb_rolagem_azul_escuro else R.drawable.thumb_rolagem_azul
-    3 -> R.drawable.thumb_rolagem_verde
-    4 -> R.drawable.thumb_rolagem_roxo
-    5 -> R.drawable.thumb_rolagem_turquesa
-    else -> R.drawable.thumb_rolagem_laranja
+/** A bolinha da barra de rolagem, na cor pura do destaque (a cor de origem do módulo do tema). */
+private fun bolinhaDaRolagem(destaque: com.wenes.tema.CorDestaque) = when (destaque) {
+    com.wenes.tema.CorDestaque.AUTOMATICA -> R.drawable.thumb_rolagem_auto
+    com.wenes.tema.CorDestaque.AZUL_ACO -> R.drawable.thumb_rolagem_azul_aco
+    com.wenes.tema.CorDestaque.INDIGO -> R.drawable.thumb_rolagem_indigo
+    com.wenes.tema.CorDestaque.TURQUESA -> R.drawable.thumb_rolagem_turquesa
+    com.wenes.tema.CorDestaque.VINHO -> R.drawable.thumb_rolagem_vinho
+    com.wenes.tema.CorDestaque.SALVIA -> R.drawable.thumb_rolagem_salvia
+    com.wenes.tema.CorDestaque.MARROM -> R.drawable.thumb_rolagem_marrom
+    com.wenes.tema.CorDestaque.CINZA -> R.drawable.thumb_rolagem_cinza
 }
 
 /** Fundo da área de leitura e a sombra de cada folha visível, desenhados por baixo do visor. */

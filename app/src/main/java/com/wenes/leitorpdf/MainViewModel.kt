@@ -14,6 +14,9 @@ import com.wenes.leitorpdf.dados.paraJson
 import com.wenes.leitorpdf.dados.paraJsonTexto
 import com.wenes.leitorpdf.dados.paraTextos
 import com.wenes.leitorpdf.dados.varrerPasta
+import com.wenes.tema.CorDestaque
+import com.wenes.tema.FundoEscuro
+import com.wenes.tema.ModoTema
 import android.app.Application
 import android.content.Intent
 import android.net.Uri
@@ -50,6 +53,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val kTema = intPreferencesKey("tema")
     private val kFundo = intPreferencesKey("fundo")
     private val kDestaque = intPreferencesKey("destaque")
+    // Escolhas do tema pelo nome (módulo Tema-Padrao); as chaves numéricas acima são só para migrar.
+    private val kModoNome = stringPreferencesKey("modoTema")
+    private val kFundoNome = stringPreferencesKey("fundoEscuro")
+    private val kCorNome = stringPreferencesKey("corDestaque")
     private val kOrdem = intPreferencesKey("ordem")
     private val kUltimo = stringPreferencesKey("ultimo")
     private val kNoturno = booleanPreferencesKey("noturno")
@@ -63,7 +70,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Nulo até ler o DataStore, para a tela não piscar com o tema errado. */
     val config: StateFlow<Config?> = ds.data.map {
         Config(
-            it[kTema] ?: 1, it[kFundo] ?: 2, it[kDestaque] ?: 5, it[kOrdem] ?: 0,
+            modoDe(it[kModoNome], it[kTema]), fundoDe(it[kFundoNome], it[kFundo]), corDe(it[kCorNome], it[kDestaque]), it[kOrdem] ?: 0,
             it[kNoturno] ?: false, it[kLeitura] ?: false, (it[kAcoes] ?: 0).coerceIn(0, 2),
             it[kCheia] ?: true, (it[kSuavidade] ?: 8).coerceIn(0, 10), it[kSoCaneta] ?: false,
         )
@@ -454,10 +461,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun definirTema(v: Int) { viewModelScope.launch { ds.edit { it[kTema] = v } } }
-    fun definirFundo(v: Int) { viewModelScope.launch { ds.edit { it[kFundo] = v } } }
+    fun definirTema(v: ModoTema) { viewModelScope.launch { ds.edit { it[kModoNome] = v.name } } }
+    fun definirFundo(v: FundoEscuro) { viewModelScope.launch { ds.edit { it[kFundoNome] = v.name } } }
     fun definirCheia(v: Boolean) { viewModelScope.launch { ds.edit { it[kCheia] = v } } }
-    fun definirDestaque(v: Int) { viewModelScope.launch { ds.edit { it[kDestaque] = v } } }
+    fun definirDestaque(v: CorDestaque) { viewModelScope.launch { ds.edit { it[kCorNome] = v.name } } }
     fun definirOrdem(v: Int) { viewModelScope.launch { ds.edit { it[kOrdem] = v } } }
     fun definirNoturno(v: Boolean) { viewModelScope.launch { ds.edit { it[kNoturno] = v } } }
     fun definirAcoes(v: Int) { viewModelScope.launch { ds.edit { it[kAcoes] = v } } }
@@ -472,4 +479,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             else it.copy(marcadores = if (pagina in it.marcadores) it.marcadores - pagina else (it.marcadores + pagina).sorted())
         }
     }
+}
+
+// Leitura das escolhas do tema: pelo nome; sem nome, converte a posição antiga na lista.
+private fun modoDe(nome: String?, antigo: Int?) =
+    ModoTema.entries.firstOrNull { it.name == nome } ?: ModoTema.entries[(antigo ?: 1).coerceIn(0, 2)]
+
+/** A ordem antiga dos fundos é a mesma do módulo (a Ardósia vira Petróleo). */
+private fun fundoDe(nome: String?, antigo: Int?) =
+    if (nome != null) FundoEscuro.deNome(nome) else FundoEscuro.entries[(antigo ?: 2).coerceIn(0, FundoEscuro.entries.size - 1)]
+
+/** Cores antigas: Automática, Vermelho, Azul, Verde, Roxo, Turquesa, Laranja. */
+private fun corDe(nome: String?, antigo: Int?): CorDestaque {
+    if (nome != null) return CorDestaque.deNome(nome)
+    val antigas = listOf(CorDestaque.AUTOMATICA, CorDestaque.VINHO, CorDestaque.AZUL_ACO, CorDestaque.SALVIA, CorDestaque.INDIGO, CorDestaque.TURQUESA, CorDestaque.MARROM)
+    return antigas[(antigo ?: 5).coerceIn(antigas.indices)]
 }

@@ -12,8 +12,8 @@ android {
         // O androidx.pdf precisa do Android 13 ou mais novo.
         minSdk = 33
         targetSdk = 37
-        versionCode = 35
-        versionName = "1.9.4"
+        versionCode = 36
+        versionName = "1.9.5"
     }
 
     buildTypes {
@@ -41,6 +41,7 @@ android {
 dependencies {
     testImplementation(libs.junit)
 
+    implementation(project(":tema"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)

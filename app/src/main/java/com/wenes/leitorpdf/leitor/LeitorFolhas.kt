@@ -265,7 +265,7 @@ internal fun EstadoDoLeitor.FolhaDaVisualizacao(entrada: EntradaDoLeitor) {
                 ) {
                     Icon(icone, contentDescription = null, tint = cinza)
                     Text(texto, style = MaterialTheme.typography.bodyLarge, color = normal, modifier = Modifier.weight(1f).padding(start = 20.dp))
-                    androidx.compose.material3.Switch(checked = ligado, onCheckedChange = mudou)
+                    androidx.compose.material3.Switch(checked = ligado, onCheckedChange = mudou, colors = com.wenes.tema.corInterruptor())
                 }
             }
             Opcao(Icons.Rounded.DarkMode, "Modo noturno", entrada.noturno, entrada.onNoturno)
