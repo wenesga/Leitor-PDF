@@ -239,12 +239,13 @@ internal fun EstadoDoLeitor.Visor(entrada: EntradaDoLeitor, modifier: Modifier) 
 private fun bolinhaDaRolagem(destaque: com.wenes.tema.CorDestaque) = when (destaque) {
     com.wenes.tema.CorDestaque.AUTOMATICA -> R.drawable.thumb_rolagem_auto
     com.wenes.tema.CorDestaque.AZUL_ACO -> R.drawable.thumb_rolagem_azul_aco
-    com.wenes.tema.CorDestaque.INDIGO -> R.drawable.thumb_rolagem_indigo
+    com.wenes.tema.CorDestaque.AZUL -> R.drawable.thumb_rolagem_azul
     com.wenes.tema.CorDestaque.TURQUESA -> R.drawable.thumb_rolagem_turquesa
     com.wenes.tema.CorDestaque.VINHO -> R.drawable.thumb_rolagem_vinho
     com.wenes.tema.CorDestaque.SALVIA -> R.drawable.thumb_rolagem_salvia
     com.wenes.tema.CorDestaque.MARROM -> R.drawable.thumb_rolagem_marrom
     com.wenes.tema.CorDestaque.CINZA -> R.drawable.thumb_rolagem_cinza
+    else -> R.drawable.thumb_rolagem_azul_aco // cor nova do módulo: bolinha neutra até ganhar a sua
 }
 
 /** Fundo da área de leitura e a sombra de cada folha visível, desenhados por baixo do visor. */
