@@ -276,7 +276,13 @@ private fun SombraDasPaginas(doc: PdfDocument?, estado: PdfViewerState, fundo: C
             // Com a folha cortada pela tela, um dos cantos pode não vir: calcula pelo outro e pelo zoom.
             val a = cima ?: baixo?.let { Offset(it.x - largura * zoom, it.y - altura * zoom) } ?: continue
             val b = baixo ?: Offset(a.x + largura * zoom, a.y + altura * zoom)
-            drawContext.canvas.nativeCanvas.drawRect(a.x, a.y, b.x, b.y, pincel)
+            // Só a sombra, do lado de fora: na pinça este desenho atrasa em relação ao visor e o miolo aparecia
+            // como uma faixa branca no vão entre as folhas. O branco da folha quem pinta é o visor.
+            val tela = drawContext.canvas.nativeCanvas
+            tela.save()
+            tela.clipOutRect(a.x, a.y, b.x, b.y)
+            tela.drawRect(a.x, a.y, b.x, b.y, pincel)
+            tela.restore()
         }
     }
 }
