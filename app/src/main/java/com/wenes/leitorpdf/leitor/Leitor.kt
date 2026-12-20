@@ -37,7 +37,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import androidx.pdf.ExperimentalPdfApi
-import androidx.pdf.compose.rememberPdfViewerState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -84,14 +83,13 @@ fun Leitor(
 ) {
     val ctx = LocalContext.current
     val escopo = rememberCoroutineScope()
-    val estado = rememberPdfViewerState()
     val apresentando = androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     val entrada = EntradaDoLeitor(
         uri, nome, tamanho, data, favorito, paginaInicial, onPagina, onFavorito, onSalvou, onRenomeado, onArquivoMudou,
         onRemover, marcadores, onMarcador, noturno, leitura, destaque, onNoturno, onLeitura, suavidade, onSuavidade,
         somenteCaneta, onSomenteCaneta, onVoltar, desenharJa, onDesenhou, outroEsperando, onAbrirOutro, onFicar,
     )
-    val tela = remember { EstadoDoLeitor(ctx, escopo, estado, entrada, apresentando) }
+    val tela = remember { EstadoDoLeitor(ctx, escopo, entrada, apresentando) }
     // Antes de qualquer leitura: daqui para baixo tudo já vê o arquivo e as preferências desta composição.
     tela.entrada = entrada
     tela.doArquivo = remember(uri) { DoArquivo(tela.senhasDasCopias[uri]) }
@@ -109,7 +107,6 @@ fun Leitor(
     BackHandler(enabled = tela.formMudou && !tela.barra && !tela.cheia && !tela.buscando) { tela.confirmaForm = true }
 
     tela.AbrirArquivo(entrada)
-    tela.PedirPaginasQueFaltam()
     tela.LerConteudo(entrada)
     tela.MedirTextoAntes(medidor)
     tela.GuardarPagina(entrada)
@@ -164,19 +161,9 @@ fun Leitor(
     tela.CaixasDoLeitor(entrada)
 }
 
-/** A seleção feita pelo componente de PDF vira a nossa, que tem alças e menu próprios. */
+/** Escolher uma ferramenta fecha a seleção de texto. */
 @Composable
 private fun EstadoDoLeitor.AcompanharSelecao() {
-    val selecaoDoComponente = estado.currentSelection
-    LaunchedEffect(selecaoDoComponente) {
-        val cs = selecaoDoComponente
-        if (cs is androidx.pdf.selection.model.TextSelection && ferramenta == null && cs.bounds.isNotEmpty()) {
-            val pagina = cs.bounds.first().pageNum
-            val retangulos = cs.bounds.filter { it.pageNum == pagina }.map { RectF(it.left, it.top, it.right, it.bottom) }
-            selTexto = selecaoDosRetangulos(pagina, retangulos, cs.text.toString())
-            estado.clearCurrentSelection()
-        }
-    }
     LaunchedEffect(ferramenta) { if (ferramenta != null) selTexto = null }
 }
 

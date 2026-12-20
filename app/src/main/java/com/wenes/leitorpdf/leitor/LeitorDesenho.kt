@@ -52,10 +52,9 @@ internal fun EstadoDoLeitor.MarcacoesNaPagina() {
     val acento = MaterialTheme.colorScheme.primary
     val tela = this
     androidx.compose.foundation.Canvas(Modifier.fillMaxSize().clipToBounds()) {
-        // Lê o estado do visualizador para redesenhar ao rolar ou dar zoom.
-        @Suppress("UNUSED_VARIABLE") val acompanha =
-            estado.zoom + estado.firstVisiblePage + estado.firstVisiblePageOffset.x + estado.firstVisiblePageOffset.y + estado.visiblePagesCount
-        if (usaFolha) destaques.forEach { desenharDestaque(tela, it) }
+        // Lê a posição da folha para redesenhar ao rolar ou dar zoom.
+        @Suppress("UNUSED_VARIABLE") val acompanha = folha.zoom + folha.desloc.x + folha.desloc.y
+        destaques.forEach { desenharDestaque(tela, it) }
         (marcas.flatMap { it.linhas } + previaLinhas).forEach { desenharLinha(tela, it) }
         if (!escondido) (marcas.mapNotNull { it.traco } + listOfNotNull(tracoAtual)).forEach { desenharTraco(tela, it) }
         desenharNosCampos(tela)

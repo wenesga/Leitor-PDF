@@ -50,6 +50,7 @@ internal fun EstadoDoLeitor.CaixasDoLeitor(entrada: EntradaDoLeitor) {
     if (pedirSenha) CaixaPedirSenha()
     editandoCaixa?.let { CaixaEditarTexto(it) }
     pontoTexto?.let { CaixaNovoTexto(it) }
+    CaixaDoCampo()
     editarCota?.let { CaixaDaCota(it) }
     if (confirmaLimpar) CaixaLimpar()
     if (confirmaSair) CaixaDescartar()

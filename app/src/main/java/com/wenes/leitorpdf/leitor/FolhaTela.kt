@@ -27,6 +27,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.pdf.ExperimentalPdfApi
 import androidx.pdf.PdfDocument
+import androidx.pdf.models.FormWidgetInfo
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.min
@@ -39,7 +40,7 @@ import kotlinx.coroutines.flow.collectLatest
 // só do que aparece. A imagem velha fica na tela, esticada, até a nova ficar pronta: por isso a letra não pisca.
 
 /** Recorte nítido: a imagem, onde ela fica na página (em pontos) e o zoom em que foi feita. */
-private class Recorte(val imagem: Bitmap, val area: RectF, val zoom: Float)
+private class Recorte(val imagem: Bitmap, val area: RectF, val zoom: Float, val versao: Int)
 
 private suspend fun desenhar(doc: PdfDocument, pagina: Int, inteira: Size, parte: Rect?): Bitmap? = try {
     doc.getPageBitmapSource(pagina).use { if (parte == null) it.getBitmap(inteira) else it.getBitmap(inteira, parte) }
@@ -55,6 +56,8 @@ internal fun EstadoDoLeitor.FolhaNaTela(entrada: EntradaDoLeitor, doc: PdfDocume
     val folha = folha
     val leves = remember(doc) { mutableStateMapOf<Int, Bitmap>() }
     val nitidas = remember(doc) { mutableStateMapOf<Int, Recorte>() }
+    val versaoLeve = remember(doc) { HashMap<Int, Int>() }
+    LaunchedEffect(doc) { camposCache.clear() }
     folha.folga = with(LocalDensity.current) { FOLGA_DA_FOLHA.toPx() }
     folha.livre = barra
     LaunchedEffect(barra) { if (!barra) folha.enquadrar() }
@@ -79,33 +82,54 @@ internal fun EstadoDoLeitor.FolhaNaTela(entrada: EntradaDoLeitor, doc: PdfDocume
         }
     }
 
+    // Os campos de formulário das páginas que aparecem, para marcá-los na tela.
+    LaunchedEffect(doc) {
+        snapshotFlow { folha.visiveis() to folha.mudancas }.collectLatest { (vistas, _) ->
+            for (i in vistas) {
+                try {
+                    camposDaPagina(doc, i)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    android.util.Log.e("LeitorPdf", "campos", e)
+                }
+            }
+        }
+    }
+
     // As imagens leves: das páginas na tela e de uma vizinha de cada lado.
     LaunchedEffect(doc) {
-        snapshotFlow { folha.visiveis() to folha.tela.width }.collectLatest { (vistas, larguraTela) ->
+        snapshotFlow { Triple(folha.visiveis(), folha.tela.width, folha.mudancas) }.collectLatest { (vistas, larguraTela, _) ->
             if (vistas.isEmpty() || larguraTela == 0) return@collectLatest
             val perto = (vistas.first - 1).coerceAtLeast(0)..(vistas.last + 1).coerceAtMost(folha.paginas.lastIndex)
             leves.keys.filter { it !in perto }.forEach { leves.remove(it) }
             nitidas.keys.filter { it !in vistas }.forEach { nitidas.remove(it) }
             for (i in vistas + perto.filter { it !in vistas }) {
-                if (i in leves) continue
+                if (i in leves && versaoLeve[i] == folha.versaoDe(i)) continue
+                val versao = folha.versaoDe(i)
                 val p = folha.paginas[i]
                 val w = min(larguraTela, 1600)
                 val tamanho = Size(w, (w * p.height / p.width).roundToInt().coerceAtLeast(1))
-                desenhar(doc, i, tamanho, null)?.let { leves[i] = it }
+                desenhar(doc, i, tamanho, null)?.let {
+                    leves[i] = it
+                    versaoLeve[i] = versao
+                }
             }
         }
     }
 
     // Os recortes nítidos: pedidos quando o gesto dá uma parada.
     LaunchedEffect(doc) {
-        snapshotFlow { Triple(folha.zoom, folha.desloc, folha.tela) }.collectLatest { (zoom, _, tela) ->
+        snapshotFlow { Triple(folha.zoom, folha.desloc, folha.tela) to folha.mudancas }.collectLatest { (estadoDaTela, _) ->
+            val (zoom, _, tela) = estadoDaTela
             if (!folha.pronta) return@collectLatest
             delay(80)
             for (i in folha.visiveis()) {
                 val p = folha.paginas[i]
                 val cheia = Size((p.width * zoom).roundToInt().coerceAtLeast(1), (p.height * zoom).roundToInt().coerceAtLeast(1))
                 val leve = leves[i]
-                if (leve != null && leve.width >= cheia.width) {
+                val versao = folha.versaoDe(i)
+                if (leve != null && leve.width >= cheia.width && versaoLeve[i] == versao) {
                     nitidas.remove(i)
                     continue
                 }
@@ -122,12 +146,12 @@ internal fun EstadoDoLeitor.FolhaNaTela(entrada: EntradaDoLeitor, doc: PdfDocume
                 val sx = cheia.width / p.width
                 val sy = cheia.height / p.height
                 val antigo = nitidas[i]
-                if (antigo != null && antigo.zoom == zoom &&
+                if (antigo != null && antigo.zoom == zoom && antigo.versao == versao &&
                     antigo.area.contains(visto.left / sx + 0.01f, visto.top / sy + 0.01f, visto.right / sx - 0.01f, visto.bottom / sy - 0.01f)
                 ) continue
                 val r = parte(0.15f)
                 desenhar(doc, i, cheia, r)?.let {
-                    nitidas[i] = Recorte(it, RectF(r.left / sx, r.top / sy, r.right / sx, r.bottom / sy), zoom)
+                    nitidas[i] = Recorte(it, RectF(r.left / sx, r.top / sy, r.right / sx, r.bottom / sy), zoom, versao)
                 }
             }
         }
@@ -140,6 +164,8 @@ internal fun EstadoDoLeitor.FolhaNaTela(entrada: EntradaDoLeitor, doc: PdfDocume
         val imagem = android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG)
         papel to imagem
     }
+    val primaria = MaterialTheme.colorScheme.primary
+    val realce = remember(primaria) { android.graphics.Paint().apply { color = primaria.copy(alpha = 0.14f).toArgb() } }
     androidx.compose.foundation.Canvas(
         Modifier.fillMaxSize().clipToBounds().onSizeChanged { folha.medirTela(it) }.then(navegarNaFolha()),
     ) {
@@ -161,6 +187,12 @@ internal fun EstadoDoLeitor.FolhaNaTela(entrada: EntradaDoLeitor, doc: PdfDocume
                         it.imagem, null,
                         RectF(c.x + a.left * z, c.y + a.top * z, c.x + a.right * z, c.y + a.bottom * z), imagem,
                     )
+                }
+                // Campos para preencher: uma cor suave por cima, como no formulário de papel.
+                camposCache[i]?.forEach { campo ->
+                    if (campo.isReadOnly || campo.widgetType == FormWidgetInfo.WIDGET_TYPE_PUSHBUTTON) return@forEach
+                    val r = campo.widgetRect
+                    canvas.nativeCanvas.drawRect(c.x + r.left * z, c.y + r.top * z, c.x + r.right * z, c.y + r.bottom * z, realce)
                 }
             }
         }

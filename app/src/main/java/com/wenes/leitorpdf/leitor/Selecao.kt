@@ -116,14 +116,9 @@ internal fun SelecaoTexto(
     val selAtual by rememberUpdatedState(sel)
     val onSelAtual by rememberUpdatedState(onSel)
 
-    // Lê o estado do visualizador para redesenhar ao rolar ou dar zoom.
+    // Lê a posição da folha para redesenhar ao rolar ou dar zoom.
     @Suppress("UNUSED_VARIABLE")
-    val estado = leitor.estado
-    @Suppress("UNUSED_VARIABLE")
-    val acompanha2 = leitor.zoomAtual
-    @Suppress("UNUSED_VARIABLE")
-    val acompanha = estado.zoom + estado.firstVisiblePage + estado.firstVisiblePageOffset.x +
-        estado.firstVisiblePageOffset.y + estado.visiblePagesCount
+    val acompanha = leitor.folha.zoom + leitor.folha.desloc.x + leitor.folha.desloc.y
 
     // Retângulos na tela
     val telas = sel.retangulos.mapNotNull { r ->

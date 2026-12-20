@@ -8,9 +8,6 @@ import com.wenes.leitorpdf.R
 import com.wenes.leitorpdf.componentes.LocalAcento
 import com.wenes.leitorpdf.componentes.LocalEscuro
 import com.wenes.leitorpdf.leitor.SelecaoTexto
-import androidx.pdf.view.PdfView
-import androidx.core.view.descendants
-import android.view.ViewGroup
 import android.annotation.SuppressLint
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -58,8 +55,6 @@ import androidx.pdf.EditablePdfDocument
 import androidx.pdf.ExperimentalPdfApi
 import androidx.pdf.PdfDocument
 import androidx.pdf.PdfPoint
-import androidx.pdf.compose.PdfViewer
-import androidx.pdf.compose.PdfViewerState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -138,77 +133,12 @@ internal fun EstadoDoLeitor.Visor(entrada: EntradaDoLeitor, modifier: Modifier) 
             ) ocultar = !ocultar
         }
     }
-    val raiz = androidx.compose.ui.platform.LocalView.current
     Box(
         modifier.comFiltro(if (entrada.noturno) CORES_INVERTIDAS else null)
-            .then(liberarZoom(raiz)).then(gestoDeMarcacao()).then(toqueFecha).then(toqueOculta).onSizeChanged { tamanhoPdf = it },
+            .then(gestoDeMarcacao()).then(toqueFecha).then(toqueOculta).onSizeChanged { tamanhoPdf = it },
     ) {
-        // O visor pede o preenchimento automático (gerenciador de senhas) a cada toque num campo do
-        // formulário, e o Android mostra "Não é possível preencher". Sem o serviço, ele não pede.
-        val semAutofill = remember(ctx) {
-            object : android.content.ContextWrapper(ctx) {
-                override fun getSystemService(name: String): Any? =
-                    if (name == "autofill") null else super.getSystemService(name)
-            }
-        }
-        // A folha é desenhada pela tela própria; só o PDF com formulário usa o visor do componente.
-        val docFolha = doc
-        LaunchedEffect(docFolha) {
-            temCampos = null
-            temCampos = docFolha?.let { procurarCampos(it) }
-        }
-        if (temCampos == null) Unit else if (usaFolha && docFolha != null) FolhaNaTela(entrada, docFolha) else {
-            // No claro, o fundo escurece um pouco e cada folha ganha sombra, para separar uma da outra.
-            if (!entrada.noturno && MaterialTheme.colorScheme.background.luminance() > 0.5f) {
-                SombraDasPaginas(doc, estado, MaterialTheme.colorScheme.surfaceContainerHighest)
-            }
-            // O PdfViewer entrega o documento ao visor antes de ligar o formulário: a primeira página às vezes
-            // carregava nesse intervalo e vinha sem os campos. Monta vazio, já ligado, e só então recebe o PDF.
-            var visorPronto by remember { mutableStateOf(false) }
-            LaunchedEffect(Unit) { visorPronto = true }
-            androidx.compose.runtime.CompositionLocalProvider(LocalContext provides semAutofill) { PdfViewer(
-                pdfDocument = doc.takeIf { visorPronto },
-                state = estado,
-                // clipToBounds: com o espaçamento, a folha rolava por cima da barra do topo.
-                modifier = Modifier.fillMaxSize().clipToBounds(),
-                // Respiro entre a barra do topo e a primeira folha.
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(top = FOLGA_DA_FOLHA),
-                // Campos de formulário (AcroForm): o componente detecta e deixa preencher.
-                isFormFillingEnabled = true,
-                // O visor só avisa: quem grava a mudança no documento é o app.
-                onFormWidgetInfoUpdated = { info ->
-                    formMudou = true
-                    escopo.launch {
-                        try {
-                            (doc as? EditablePdfDocument)?.applyEdit(info)
-                        } catch (e: Exception) {
-                            android.util.Log.e("LeitorPdf", "formulário", e)
-                        }
-                    }
-                },
-                // Barra de rolagem: a bolinha vermelha. O número que anda junto com ela fica fora da tela
-                // (o número da página é o fixo, embaixo no centro).
-                fastScrollConfig = androidx.pdf.compose.FastScrollConfiguration.withDrawableIdsAndDp(
-                    R.drawable.sem_indicador,
-                    // Bolinha na cor de destaque (tom forte, por ser preenchida).
-                    if (cheia && ocultar) R.drawable.sem_indicador else bolinhaDaRolagem(entrada.destaque),
-                    (-400).dp, 4.dp,
-                ),
-                // O menu é o nosso (Selecao.kt): esconde o do componente para não piscar antes.
-                filterContextMenuComponents = { false },
-                onFirstContentLoad = {
-                    // Os destaques postos antes de o documento recarregado aparecer se perdem.
-                    if (barra) pintarMarcas()
-                    if (zoomBase <= 0f && estado.zoom > 0f) zoomBase = estado.zoom
-                    if (!restaurou) {
-                        restaurou = true
-                        val ponto = voltarPara
-                        if (recarga == 0 && entrada.paginaInicial > 0) escopo.launch { estado.scrollToPage(entrada.paginaInicial) }
-                        if (recarga > 0 && ponto != null) escopo.launch { estado.scrollToPosition(ponto) }
-                    }
-                },
-            ) }
-        }
+        // A folha é desenhada pela tela própria, também com formulário.
+        doc?.let { FolhaNaTela(entrada, it) }
         selTexto?.let { st ->
             doc?.let { d ->
                 SelecaoTexto(
@@ -225,98 +155,6 @@ internal fun EstadoDoLeitor.Visor(entrada: EntradaDoLeitor, modifier: Modifier) 
         MarcacoesNaPagina()
         if (usaFolha && !(cheia && ocultar)) BolinhaDaFolha()
     }
-}
-
-/** A bolinha da barra de rolagem, na cor pura do destaque (a cor de origem do módulo do tema). */
-private fun bolinhaDaRolagem(destaque: com.wenes.tema.CorDestaque) = when (destaque) {
-    com.wenes.tema.CorDestaque.AUTOMATICA -> R.drawable.thumb_rolagem_auto
-    com.wenes.tema.CorDestaque.AZUL_ACO -> R.drawable.thumb_rolagem_azul_aco
-    com.wenes.tema.CorDestaque.AZUL -> R.drawable.thumb_rolagem_azul
-    com.wenes.tema.CorDestaque.TURQUESA -> R.drawable.thumb_rolagem_turquesa
-    com.wenes.tema.CorDestaque.VINHO -> R.drawable.thumb_rolagem_vinho
-    com.wenes.tema.CorDestaque.SALVIA -> R.drawable.thumb_rolagem_salvia
-    com.wenes.tema.CorDestaque.MARROM -> R.drawable.thumb_rolagem_marrom
-    com.wenes.tema.CorDestaque.CINZA -> R.drawable.thumb_rolagem_cinza
-    else -> R.drawable.thumb_rolagem_azul_aco // cor nova do módulo: bolinha neutra até ganhar a sua
-}
-
-/** Fundo da área de leitura e a sombra de cada folha visível, desenhados por baixo do visor. */
-@kotlin.OptIn(androidx.pdf.ExperimentalPdfApi::class)
-@Composable
-private fun SombraDasPaginas(doc: PdfDocument?, estado: PdfViewerState, fundo: Color) {
-    val medidas = remember(doc) { androidx.compose.runtime.mutableStateMapOf<Int, Pair<Float, Float>>() }
-    LaunchedEffect(doc, estado.firstVisiblePage, estado.visiblePagesCount) {
-        val d = doc ?: return@LaunchedEffect
-        for (n in estado.firstVisiblePage until estado.firstVisiblePage + estado.visiblePagesCount) {
-            if (n < 0 || n >= d.pageCount || n in medidas) continue
-            val info = d.getPageInfo(n)
-            medidas[n] = info.width.toFloat() to info.height.toFloat()
-        }
-    }
-    val pincel = remember { android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG) }
-    androidx.compose.foundation.Canvas(Modifier.fillMaxSize().clipToBounds()) {
-        drawRect(fundo)
-        pincel.color = android.graphics.Color.WHITE
-        pincel.setShadowLayer(6.dp.toPx(), 0f, 1.5.dp.toPx(), 0x40000000)
-        // Lê o estado do visualizador para redesenhar ao rolar ou dar zoom.
-        val zoom = estado.zoom
-        @Suppress("UNUSED_VARIABLE") val acompanha = estado.firstVisiblePageOffset
-        for (n in estado.firstVisiblePage until estado.firstVisiblePage + estado.visiblePagesCount) {
-            val (largura, altura) = medidas[n] ?: continue
-            val cima = estado.pdfPointToVisibleOffset(PdfPoint(n, 0f, 0f))
-            val baixo = estado.pdfPointToVisibleOffset(PdfPoint(n, largura, altura))
-            // Com a folha cortada pela tela, um dos cantos pode não vir: calcula pelo outro e pelo zoom.
-            val a = cima ?: baixo?.let { Offset(it.x - largura * zoom, it.y - altura * zoom) } ?: continue
-            val b = baixo ?: Offset(a.x + largura * zoom, a.y + altura * zoom)
-            // Só a sombra, do lado de fora: na pinça este desenho atrasa em relação ao visor e o miolo aparecia
-            // como uma faixa branca no vão entre as folhas. O branco da folha quem pinta é o visor.
-            val tela = drawContext.canvas.nativeCanvas
-            tela.save()
-            tela.clipOutRect(a.x, a.y, b.x, b.y)
-            tela.drawRect(a.x, a.y, b.x, b.y, pincel)
-            tela.restore()
-        }
-    }
-}
-
-/**
- * O visor não pede a imagem de uma página enquanto ainda mede as folhas, e às vezes esquece de pedir depois: ela fica
- * em branco até a pessoa rolar. Pedimos de novo enquanto nenhuma apareceu ([restaurou] só liga com a primeira), e mais
- * duas vezes depois, por causa da última página visível.
- */
-@Composable
-internal fun EstadoDoLeitor.PedirPaginasQueFaltam() {
-    val raiz = androidx.compose.ui.platform.LocalView.current
-    LaunchedEffect(doc, restaurou) {
-        if (doc == null || usaFolha) return@LaunchedEffect
-        val esperas = if (restaurou) longArrayOf(400, 1200) else longArrayOf(100, 100, 200, 300, 500, 800, 1000, 2000, 5000)
-        for (espera in esperas) {
-            delay(espera)
-            if (estado.gestureState != PdfViewerState.GESTURE_STATE_IDLE) continue
-            (raiz as? ViewGroup)?.descendants?.filterIsInstance<PdfView>()?.forEach { pedirDeNovo(it) }
-        }
-    }
-}
-
-/**
- * Faz o visor rever as páginas na tela e pedir as que faltam. Vai e volta no mesmo quadro, então nada se mexe.
- * Sem passar pelo zoom: mudar o zoom cancela as imagens que já estavam a caminho e começa tudo de novo.
- */
-private fun pedirDeNovo(visor: PdfView) {
-    val y = visor.scrollY
-    for (passo in intArrayOf(1, -1)) {
-        visor.scrollBy(0, passo)
-        if (visor.scrollY != y) {
-            visor.scrollTo(visor.scrollX, y)
-            return
-        }
-    }
-    // A folha inteira cabe na tela e não rola (um escaneado, por exemplo): sobe para o alto e volta para o meio.
-    val alinhamento = visor.verticalAlignment
-    visor.verticalAlignment = PdfView.VERTICAL_ALIGNMENT_TOP
-    visor.scrollTo(visor.scrollX, 0)
-    visor.verticalAlignment = alinhamento
-    visor.scrollTo(visor.scrollX, y)
 }
 
 /** Aviso no lugar da página (abrindo, aparelho sem suporte). */

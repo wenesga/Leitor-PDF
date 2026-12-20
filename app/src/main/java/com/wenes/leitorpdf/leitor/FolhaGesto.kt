@@ -86,7 +86,7 @@ internal fun EstadoDoLeitor.navegarNaFolha(): Modifier = Modifier.pointerInput(U
                 }
             }
         } else if (ferramenta == null && fim - down.uptimeMillis < viewConfiguration.longPressTimeoutMillis) {
-            abrirLink(down.position)
+            tocarNaFolha(down.position)
             if (down.uptimeMillis - toqueEm < viewConfiguration.doubleTapTimeoutMillis &&
                 (down.position - toqueOnde).getDistance() < 48.dp.toPx()
             ) {

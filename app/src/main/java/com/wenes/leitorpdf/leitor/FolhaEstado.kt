@@ -6,6 +6,7 @@ package com.wenes.leitorpdf.leitor
 import android.annotation.SuppressLint
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
@@ -14,9 +15,7 @@ import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.pdf.ExperimentalPdfApi
-import androidx.pdf.PdfDocument
 import androidx.pdf.PdfPoint
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlin.math.max
 import kotlin.math.min
@@ -53,6 +52,18 @@ internal class FolhaPropria {
     var livre = false
     /** Rolagem solta ou zoom animado em andamento. */
     var inercia: Job? = null
+    /** Versão da imagem de cada página: sobe quando o conteúdo muda (campo do formulário preenchido). */
+    private val versoes = HashMap<Int, Int>()
+    var mudancas by mutableIntStateOf(0)
+        private set
+
+    fun versaoDe(n: Int) = versoes[n] ?: 0
+
+    /** A página mudou: as imagens dela são refeitas, e a velha fica na tela até a nova chegar. */
+    fun refazer(n: Int) {
+        versoes[n] = versaoDe(n) + 1
+        mudancas++
+    }
 
     val pronta get() = zoom > 0f && paginas.isNotEmpty()
 
@@ -216,39 +227,20 @@ internal class FolhaPropria {
 
 // ---- A conversão única: tudo o que desenha ou toca na folha passa por aqui
 
-/** A tela própria vale na leitura e na edição, menos em PDF com campo para preencher. */
+/** A tela própria vale em todo PDF, na leitura e na edição. */
 internal val EstadoDoLeitor.usaFolha: Boolean
-    get() = doc != null && temCampos == false
+    get() = doc != null
 
-/**
- * O PDF tem campo para preencher? Muitos se dizem formulário sem ter campo nenhum, então vale o que está nas
- * páginas. Na dúvida, fica com o visor do componente.
- */
-internal suspend fun procurarCampos(d: PdfDocument): Boolean = try {
-    d.formType != PdfDocument.PDF_FORM_TYPE_NONE && (0 until d.pageCount).any { d.getFormWidgetInfos(it).isNotEmpty() }
-} catch (e: CancellationException) {
-    throw e
-} catch (e: Exception) {
-    android.util.Log.e("LeitorPdf", "campos", e)
-    true
-}
+internal fun EstadoDoLeitor.naTela(p: PdfPoint): Offset = folha.naTela(p)
 
-internal fun EstadoDoLeitor.naTela(p: PdfPoint): Offset =
-    if (usaFolha) folha.naTela(p) else estado.pdfPointToVisibleOffset(p)
-
-internal fun EstadoDoLeitor.naFolha(o: Offset): PdfPoint? =
-    if (usaFolha) folha.naFolha(o) else estado.visibleOffsetToPdfPoint(o)
+internal fun EstadoDoLeitor.naFolha(o: Offset): PdfPoint? = folha.naFolha(o)
 
 internal val EstadoDoLeitor.zoomAtual: Float
-    get() = if (usaFolha) folha.zoom else estado.zoom
+    get() = folha.zoom
 
 internal val EstadoDoLeitor.paginaAtual: Int
-    get() = if (usaFolha && folha.pronta) folha.visiveis().first else estado.firstVisiblePage
+    get() = if (folha.pronta) folha.visiveis().first else 0
 
-internal suspend fun EstadoDoLeitor.irParaPagina(n: Int) {
-    if (usaFolha) folha.irParaPagina(n) else estado.scrollToPage(n)
-}
+internal fun EstadoDoLeitor.irParaPagina(n: Int) = folha.irParaPagina(n)
 
-internal suspend fun EstadoDoLeitor.irParaPonto(p: PdfPoint) {
-    if (usaFolha) folha.irPara(p) else estado.scrollToPosition(p)
-}
+internal fun EstadoDoLeitor.irParaPonto(p: PdfPoint) = folha.irPara(p)

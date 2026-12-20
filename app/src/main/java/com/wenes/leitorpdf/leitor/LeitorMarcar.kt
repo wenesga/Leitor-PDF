@@ -47,22 +47,9 @@ internal fun EstadoDoLeitor.pintarMarcas() {
     destacar(marcasVisuais())
 }
 
-/** Põe os destaques na página, no visor do componente e na tela própria. */
+/** Põe os destaques na tela própria da folha. */
 internal fun EstadoDoLeitor.destacar(lista: List<Highlight>) {
     destaques = lista
-    estado.setHighlights(lista)
-}
-
-/** O visualizador só redesenha as páginas quando algo mexe nelas: dá um empurrãozinho de 1 pixel e volta. */
-internal fun EstadoDoLeitor.atualizarVisor() {
-    if (usaFolha) return
-    escopo.launch {
-        delay(60)
-        estado.zoomScroll {
-            scrollBy(Offset(0f, 1f))
-            scrollBy(Offset(0f, -1f))
-        }
-    }
 }
 
 /** Cor do bloco: mais clara depois de pronta que na prévia. */
@@ -191,7 +178,6 @@ internal fun EstadoDoLeitor.andar(de: MutableList<List<Marca>>, para: MutableLis
     marcas.clear()
     marcas.addAll(lista)
     pintarMarcas()
-    atualizarVisor()
 }
 
 /** Texto ou comentário como marcação, com a área medida. */
@@ -249,7 +235,6 @@ internal fun EstadoDoLeitor.limparTudo() {
     marcas.clear()
     marcas.addAll(iniciais)
     pintarMarcas()
-    atualizarVisor()
 }
 
 /** Apaga a marcação que está sob o toque (só as feitas pelo app). */
@@ -266,7 +251,6 @@ internal fun EstadoDoLeitor.apagarEm(p: PdfPoint) {
     if (selCaixa === alvo) selCaixa = null
     marcas.remove(alvo)
     pintarMarcas()
-    atualizarVisor()
 }
 
 /** Muda a caixa selecionada (cor, tamanho do texto, negrito, alinhamento, rabinho). */

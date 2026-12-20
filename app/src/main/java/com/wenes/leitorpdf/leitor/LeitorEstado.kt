@@ -33,7 +33,6 @@ import androidx.pdf.EditablePdfDocument
 import androidx.pdf.ExperimentalPdfApi
 import androidx.pdf.PdfDocument
 import androidx.pdf.PdfPoint
-import androidx.pdf.compose.PdfViewerState
 
 /**
  * Tudo o que a tela do leitor recebe de fora: o arquivo, as preferências e os avisos para quem a abriu.
@@ -100,8 +99,6 @@ internal class DoArquivo(senha: String?) {
 internal class EstadoDoLeitor(
     val ctx: android.content.Context,
     val escopo: kotlinx.coroutines.CoroutineScope,
-    /** Posição e zoom do visor de PDF. */
-    val estado: PdfViewerState,
     var entrada: EntradaDoLeitor,
     apresentandoSalvo: androidx.compose.runtime.MutableState<Boolean>,
 ) {
@@ -119,7 +116,10 @@ internal class EstadoDoLeitor(
     /** Já voltou para a página guardada (ou para o ponto em que estava) depois de abrir. */
     var restaurou by mutableStateOf(false)
     /** Se o documento aberto tem campo de formulário; nulo enquanto se procura. */
-    var temCampos by mutableStateOf<Boolean?>(null)
+    /** Campo do formulário aberto na caixa de preenchimento. */
+    var campoAberto by mutableStateOf<CampoAberto?>(null)
+    /** Campos de formulário já lidos, por página. */
+    val camposCache = androidx.compose.runtime.mutableStateMapOf<Int, List<androidx.pdf.models.FormWidgetInfo>>()
     /** Entrar e sair da edição recarrega o documento: o ponto do meio da tela, para voltar a ele. */
     var voltarPara by mutableStateOf<PdfPoint?>(null)
     /** A senha é de cada arquivo: ao passar para uma cópia, vai junto a que ela tem (ou nenhuma). */
