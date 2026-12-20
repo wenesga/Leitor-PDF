@@ -12,6 +12,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
 import androidx.pdf.ExperimentalPdfApi
 import androidx.pdf.PdfDocument
 import androidx.pdf.PdfPoint
@@ -21,6 +22,9 @@ import kotlin.math.min
 
 // A tela própria da folha: onde cada página está, o zoom e a posição. E a conversão única entre tela e folha,
 // que escolhe entre ela e o visor do componente.
+
+/** Borda livre no topo e nos lados, para a pessoa ver onde a folha acaba. */
+internal val FOLGA_DA_FOLHA = 6.dp
 
 /** Vão entre duas folhas, em pontos do PDF. */
 private const val VAO = 8f

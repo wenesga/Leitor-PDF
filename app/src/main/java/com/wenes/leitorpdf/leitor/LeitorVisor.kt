@@ -145,7 +145,7 @@ internal fun EstadoDoLeitor.Visor(entrada: EntradaDoLeitor, modifier: Modifier) 
         modifier.comFiltro(if (entrada.noturno) CORES_INVERTIDAS else null)
             // Borda livre nos lados, igual à do topo: a pessoa vê onde a folha acaba. Fica por fora de tudo,
             // para o visor, as marcas e os toques medirem a partir do mesmo canto.
-            .then(if (apresentando) Modifier else Modifier.background(fundo).padding(horizontal = 4.dp))
+            .then(if (apresentando) Modifier else Modifier.background(fundo).padding(horizontal = FOLGA_DA_FOLHA))
             .then(liberarZoom(raiz)).then(gestoDeMarcacao()).then(toqueFecha).then(toqueOculta).onSizeChanged { tamanhoPdf = it },
     ) {
         // O visor pede o preenchimento automático (gerenciador de senhas) a cada toque num campo do
@@ -173,7 +173,7 @@ internal fun EstadoDoLeitor.Visor(entrada: EntradaDoLeitor, modifier: Modifier) 
                 // clipToBounds: com o espaçamento, a folha rolava por cima da barra do topo.
                 modifier = Modifier.fillMaxSize().clipToBounds(),
                 // Respiro entre a barra do topo e a primeira folha.
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 4.dp),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(top = FOLGA_DA_FOLHA),
                 // Campos de formulário (AcroForm): o componente detecta e deixa preencher.
                 isFormFillingEnabled = true,
                 // O visor só avisa: quem grava a mudança no documento é o app.

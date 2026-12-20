@@ -55,7 +55,7 @@ internal fun EstadoDoLeitor.FolhaNaTela(entrada: EntradaDoLeitor, doc: PdfDocume
     val folha = folha
     val leves = remember(doc) { mutableStateMapOf<Int, Bitmap>() }
     val nitidas = remember(doc) { mutableStateMapOf<Int, Recorte>() }
-    folha.topo = with(LocalDensity.current) { 4.dp.toPx() }
+    folha.topo = with(LocalDensity.current) { FOLGA_DA_FOLHA.toPx() }
 
     LaunchedEffect(doc) {
         try {
