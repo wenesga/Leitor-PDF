@@ -123,8 +123,17 @@ class TracoPdf(
     /** Onde se puxa para mudar o tamanho: as duas pontas da reta, ou o canto de baixo à direita das outras formas. Inclinada, nenhuma. */
     fun alcas(): List<PointF> = when {
         ehReta || curvavel || seta == ARCO -> pontos
-        girada -> listOf(moldura()[2])
+        fechada -> alcasDaMoldura()
         else -> listOf(PointF(pontos.maxOf { it.x }, pontos.maxOf { it.y }))
+    }
+
+    /**
+     * As 8 alças da figura fechada, na moldura (inclinada, se girada). Ordem: 0 canto de baixo à direita,
+     * 1 cima à esquerda, 2 cima à direita, 3 baixo à esquerda, 4 meio de cima, 5 meio de baixo, 6 meio da esquerda, 7 meio da direita.
+     */
+    private fun alcasDaMoldura(): List<PointF> {
+        val m = moldura()
+        return listOf(m[2], m[0], m[1], m[3], meio(m[0], m[1]), meio(m[2], m[3]), meio(m[3], m[0]), meio(m[1], m[2]))
     }
 
     /** Fechada e girada (qualquer ângulo): a moldura gira junto com a forma. */
@@ -161,20 +170,27 @@ class TracoPdf(
         return listOf(PointF(x0, y0), PointF(x1, y0), PointF(x1, y1), PointF(x0, y1)).map { giraPonto(it, c, giro) }
     }
 
-    /** Forma girada com o canto de baixo à direita da moldura inclinada levado até (x, y): estica no sentido da moldura. */
-    private fun esticadaGirada(x: Float, y: Float): TracoPdf {
+    /** Figura fechada com a alça [alca] levada até (x, y): estica no sentido da moldura, mesmo inclinada. */
+    private fun esticadaGirada(alca: Int, x: Float, y: Float): TracoPdf {
         val c = centroDaForma()
         val l = semGiro()
         val x0 = l.minOf { it.x }
         val y0 = l.minOf { it.y }
-        val larg = maxOf(l.maxOf { it.x } - x0, 0.1f)
-        val alt = maxOf(l.maxOf { it.y } - y0, 0.1f)
+        val x1 = l.maxOf { it.x }
+        val y1 = l.maxOf { it.y }
+        val larg = maxOf(x1 - x0, 0.1f)
+        val alt = maxOf(y1 - y0, 0.1f)
         val q = giraPonto(PointF(x, y), c, -giro)
-        val sx = (maxOf(q.x, x0 + 8f) - x0) / larg
-        val sy = (maxOf(q.y, y0 + 8f) - y0) / alt
-        val novos = l.map { giraPonto(PointF(x0 + (it.x - x0) * sx, y0 + (it.y - y0) * sy), c, giro) }
+        val nx0 = if (alca == 1 || alca == 3 || alca == 6) minOf(q.x, x1 - 8f) else x0
+        val nx1 = if (alca == 0 || alca == 2 || alca == 7) maxOf(q.x, x0 + 8f) else x1
+        val ny0 = if (alca == 1 || alca == 2 || alca == 4) minOf(q.y, y1 - 8f) else y0
+        val ny1 = if (alca == 0 || alca == 3 || alca == 5) maxOf(q.y, y0 + 8f) else y1
+        val sx = (nx1 - nx0) / larg
+        val sy = (ny1 - ny0) / alt
+        val novos = l.map { giraPonto(PointF(nx0 + (it.x - x0) * sx, ny0 + (it.y - y0) * sy), c, giro) }
         return TracoPdf(pagina, novos, espessura, cor, marcador, forma, seta, rotulo, giro, preenche)
     }
+
 
     /** O ponto do meio da caixa que envolve a forma. */
     fun centro(): PointF {
@@ -274,7 +290,7 @@ class TracoPdf(
             val solto = if (preso) PointF(x, y) else retaExata(fixo.x, fixo.y, x, y)
             if (alca == 0) listOf(solto, fixo) else listOf(fixo, solto)
         } else {
-            if (forma && girada) return esticadaGirada(x, y)
+            if (fechada && (girada || alca > 0)) return esticadaGirada(alca, x, y)
             val x0 = pontos.minOf { it.x }
             val y0 = pontos.minOf { it.y }
             val larg = maxOf(pontos.maxOf { it.x } - x0, 0.1f)

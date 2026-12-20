@@ -195,7 +195,7 @@ internal class EstadoDoLeitor(
     // Cor e grossura de cada ferramenta.
     var caneta by mutableStateOf(Pincel(coresDesenho[1], 4))
     var marcador by mutableStateOf(Pincel(coresDesenho[3], 24))
-    var pincelForma by mutableStateOf(Pincel(coresDesenho[1], 4))
+    var pincelForma by mutableStateOf(Pincel(coresDesenho[1], 3))
     var forma by mutableStateOf(Forma.Quadrado)
     /** Quadrado e círculo novos (e o escolhido) saem com o de dentro pintado. */
     var preencher by mutableStateOf(false)

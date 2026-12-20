@@ -277,7 +277,7 @@ private fun DrawScope.desenharFormaEscolhida(tela: EstadoDoLeitor, cor: Color) {
             val area = t.curva() + t.alcas()
             val a = tela.naTela(PdfPoint(t.pagina, area.minOf { it.x }, area.minOf { it.y }))
             val b = tela.naTela(PdfPoint(t.pagina, area.maxOf { it.x }, area.maxOf { it.y }))
-            val girada = if (t.girada) tela.molduraNaTela(t, 8.dp.toPx()) else null
+            val girada = if (t.fechada) tela.molduraNaTela(t, 0f) else null
             if (girada != null) {
                 val moldura = androidx.compose.ui.graphics.Path().apply {
                     moveTo(girada[0].x, girada[0].y)
@@ -316,12 +316,29 @@ private fun DrawScope.desenharFormaEscolhida(tela: EstadoDoLeitor, cor: Color) {
                     val borda = if (a.isSpecified && g.y < a.y) Offset(g.x, a.y - 8.dp.toPx()) else null
                     if (borda != null) drawLine(cor, borda, g, 1.5.dp.toPx())
                 }
-                drawCircle(Color.White, 10.dp.toPx(), g)
-                drawCircle(cor, 8.dp.toPx(), g)
-                drawCircle(Color.White, 3.dp.toPx(), g)
+                // O botão de girar: círculo com uma seta que dá a volta.
+                drawCircle(Color.White, 14.dp.toPx(), g)
+                drawCircle(cor, 12.dp.toPx(), g)
+                val raio = 6.dp.toPx()
+                drawArc(
+                    Color.White, startAngle = 20f, sweepAngle = 290f, useCenter = false,
+                    topLeft = g - Offset(raio, raio), size = androidx.compose.ui.geometry.Size(2 * raio, 2 * raio),
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(1.8.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round),
+                )
+                val fim = Math.toRadians(310.0)
+                val cs = kotlin.math.cos(fim).toFloat()
+                val sn = kotlin.math.sin(fim).toFloat()
+                val ponta = g + Offset(cs, sn) * raio
+                val seta = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(ponta.x - sn * 4.dp.toPx(), ponta.y + cs * 4.dp.toPx())
+                    lineTo(ponta.x + cs * 3.dp.toPx(), ponta.y + sn * 3.dp.toPx())
+                    lineTo(ponta.x + sn * 4.dp.toPx(), ponta.y - cs * 4.dp.toPx())
+                    close()
+                }
+                drawPath(seta, Color.White)
                 tela.anguloGiro?.let { graus ->
                     drawContext.canvas.nativeCanvas.drawText(
-                        "${kotlin.math.round(graus).toInt()}°", g.x + 18.dp.toPx(), g.y + 5.dp.toPx(),
+                        "${kotlin.math.round(graus).toInt()}°", g.x + 22.dp.toPx(), g.y + 5.dp.toPx(),
                         android.graphics.Paint().apply {
                             color = cor.toArgb()
                             textSize = 15.dp.toPx()

@@ -237,7 +237,7 @@ private class GestoNaPagina(
     private val giroDe: Marca? = tela.selForma
         ?.takeIf { ehForma && !tela.escondido && it in tela.marcas && it.traco?.forma == true }
         ?.takeIf { m ->
-            tela.bolinhaDoGiro(m.traco!!, 1.dp.toPx())?.let { (it - down.position).getDistance() < 28.dp.toPx() } == true
+            tela.bolinhaDoGiro(m.traco!!, 1.dp.toPx())?.let { (it - down.position).getDistance() < 30.dp.toPx() } == true
         }
 
     /** Alça puxada da forma escolhida, ou -1. */
@@ -435,7 +435,7 @@ private class GestoNaPagina(
             encaixes.encaixarPonta(outra!!, posicao, de, linha!!.ehReta || linha.semCurva)
         } else null
         // Puxando o canto de um círculo, ele pode encostar noutra forma.
-        val circulo = movendo.traco?.takeIf { alca >= 0 && it.elipse() != null && !it.girada }
+        val circulo = movendo.traco?.takeIf { alca >= 0 && it.elipse() != null && !it.girada && alca == 0 }
         val tangente = if (preso == null && circulo != null) {
             encaixes.circuloTangente(
                 android.graphics.PointF(circulo.pontos.minOf { it.x }, circulo.pontos.minOf { it.y }), posicao, de,

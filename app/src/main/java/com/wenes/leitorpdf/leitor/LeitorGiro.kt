@@ -14,16 +14,16 @@ import com.wenes.leitorpdf.pdf.TracoPdf
 // perguntam aqui, para os dois concordarem.
 
 /** Quanto a bolinha fica afastada da forma, em dp. */
-internal const val DISTANCIA_DO_GIRO = 34f
+internal const val DISTANCIA_DO_GIRO = 26f
 
 /**
  * Onde, na tela, fica a bolinha de girar de [t]: acima do meio do topo (reta e seta: além da última ponta). Se a forma está colada no alto da tela,
  * a bolinha vai para baixo dela. [umDp] é quantos pixels vale 1 dp.
  */
 internal fun EstadoDoLeitor.bolinhaDoGiro(t: TracoPdf, umDp: Float): Offset? {
-    if (t.girada) {
-        // Forma girada: a bolinha fica acima do meio do lado de cima da moldura inclinada.
-        val m = molduraNaTela(t, 8f * umDp) ?: return null
+    if (t.fechada) {
+        // Quadrado e círculo: a bolinha fica acima do meio do lado de cima da moldura (inclinada, se girado).
+        val m = molduraNaTela(t, 0f) ?: return null
         val cima = (m[0] + m[1]) / 2f
         val baixo = (m[2] + m[3]) / 2f
         val d = cima - baixo
