@@ -46,6 +46,17 @@ fun pontaNoAngulo(dx: Float, dy: Float): Pt? {
 
 private const val COS30 = 0.8660254f
 
+/**
+ * O ângulo para onde a forma gira: gruda nos de 15 em 15 graus quando chega perto. Nos principais (30, 45, 60, 90 e
+ * seus múltiplos) a folga é de 5 graus; nos outros (15, 75, 105...), de 2,5 graus.
+ */
+fun anguloEncaixado(graus: Float): Float {
+    val k = Math.round(graus / 15f)
+    val principal = k % 2 == 0 || k % 3 == 0
+    val alvo = k * 15f
+    return if (abs(graus - alvo) <= if (principal) 5f else 2.5f) alvo else graus
+}
+
 /** A reta de [de] até [ate] está num dos ângulos que encaixam (para a guia tracejada). */
 fun noAnguloExato(dx: Float, dy: Float, folga: Float = 0.05f): Boolean {
     val ax = abs(dx)

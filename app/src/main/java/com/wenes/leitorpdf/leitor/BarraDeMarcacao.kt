@@ -97,6 +97,8 @@ internal fun BarraDeMarcacao(
     onSomenteCaneta: (Boolean) -> Unit,
     forma: Forma,
     onForma: (Forma) -> Unit,
+    preencher: Boolean,
+    onPreencher: (Boolean) -> Unit,
     corDe: (Ferramenta) -> Color,
     onLimpar: () -> Unit,
     onRecolher: () -> Unit,
@@ -128,6 +130,7 @@ internal fun BarraDeMarcacao(
                 suavidade = if (ferramenta == Ferramenta.Formas) null else suavidade, onSuavidade = onSuavidade,
                 somenteCaneta = somenteCaneta, onSomenteCaneta = onSomenteCaneta,
                 forma = if (ferramenta == Ferramenta.Formas) forma else null, onForma = onForma,
+                preencher = preencher, onPreencher = onPreencher,
             )
         }
         val cores = if (ferramenta == Ferramenta.Marcar || ferramenta == Ferramenta.Comentario) coresMarcar else coresDesenho

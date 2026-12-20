@@ -246,6 +246,20 @@ private fun desenharTraco(cs: PDPageContentStream, folha: Folha, t: TracoPdf) = 
         alvos.forEach { (x, y) -> cs.lineTo(x, y) }
     }
     if (!t.cheia) {
+        if (t.preenche && t.fechada) {
+            // O de dentro, com transparência; depois o contorno por cima, inteiro.
+            cs.saveGraphicsState()
+            val gs = PDExtendedGraphicsState()
+            gs.nonStrokingAlphaConstant = ALFA_PREENCHIMENTO
+            cs.setGraphicsStateParameters(gs)
+            cs.corDoFundo(t.cor)
+            cs.fill()
+            cs.restoreGraphicsState()
+            // O caminho foi gasto pelo fill: refaz para o contorno.
+            val (rx, ry) = ponto(linha.first())
+            cs.moveTo(rx, ry)
+            alvos.forEach { (x, y) -> cs.lineTo(x, y) }
+        }
         cs.stroke()
         // As cabeças da seta tracejada são cheias.
         if (ehSetaTracejada(t.seta)) {

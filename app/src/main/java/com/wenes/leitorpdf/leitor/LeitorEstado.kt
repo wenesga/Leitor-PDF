@@ -197,6 +197,8 @@ internal class EstadoDoLeitor(
     var marcador by mutableStateOf(Pincel(coresDesenho[3], 24))
     var pincelForma by mutableStateOf(Pincel(coresDesenho[1], 4))
     var forma by mutableStateOf(Forma.Quadrado)
+    /** Quadrado e círculo novos (e o escolhido) saem com o de dentro pintado. */
+    var preencher by mutableStateOf(false)
     val coresEscolhidas = androidx.compose.runtime.mutableStateMapOf<Ferramenta, Color>()
     /** Painel de grossura e suavidade: some quando o desenho começa. */
     var painelPincel by mutableStateOf(false)
@@ -222,6 +224,8 @@ internal class EstadoDoLeitor(
     var imaAtivo by mutableStateOf<PdfPoint?>(null)
     /** Guias tracejadas do encaixe: pares de pontos que cada linha liga. */
     var guiaIgual by mutableStateOf<List<PdfPoint>?>(null)
+    /** Enquanto a forma gira: o ângulo, em graus, que aparece ao lado da bolinha. */
+    var anguloGiro by mutableStateOf<Float?>(null)
     /** Riscado ou sublinhado em andamento (enquanto o dedo arrasta). */
     var previaLinhas by mutableStateOf<List<LinhaPdf>>(emptyList())
     /** Linha de base e tamanho da letra do texto, para o riscado e o sublinhado caírem no lugar certo. */

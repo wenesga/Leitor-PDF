@@ -13,6 +13,7 @@ import com.wenes.leitorpdf.pdf.TRACO_CHEIO
 import com.wenes.leitorpdf.pdf.TRACO_VAO
 import com.wenes.leitorpdf.pdf.TracoPdf
 import com.wenes.leitorpdf.pdf.contornoSeta
+import com.wenes.leitorpdf.pdf.ALFA_PREENCHIMENTO
 import com.wenes.leitorpdf.pdf.contornoCurvo
 import com.wenes.leitorpdf.pdf.desenharCaixa
 import com.wenes.leitorpdf.pdf.ehSetaTracejada
@@ -38,6 +39,7 @@ import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
 import androidx.pdf.ExperimentalPdfApi
 import androidx.pdf.PdfPoint
@@ -136,6 +138,7 @@ private fun DrawScope.desenharTraco(tela: EstadoDoLeitor, t: TracoPdf) {
             }
             if (t.cheia) close()
         }
+        if (t.preenche && t.fechada) drawPath(caminho, Color(t.cor).copy(alpha = ALFA_PREENCHIMENTO), style = androidx.compose.ui.graphics.drawscope.Fill)
         drawPath(
             caminho,
             Color(t.cor).copy(alpha = if (t.marcador) ALFA_MARCADOR else 1f),
@@ -286,6 +289,31 @@ private fun DrawScope.desenharFormaEscolhida(tela: EstadoDoLeitor, cor: Color) {
                         pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx())),
                     ),
                 )
+            }
+            // A bolinha de girar, acima da forma, ligada à moldura por um traço.
+            tela.bolinhaDoGiro(t, 1.dp.toPx())?.let { g ->
+                if (t.ehReta || t.curvavel) {
+                    // Reta e seta giram pela primeira ponta: a linha vai dela até a bolinha.
+                    tela.naTela(PdfPoint(t.pagina, t.pontos.first().x, t.pontos.first().y)).takeIf { it.isSpecified }
+                        ?.let { drawLine(cor, it, g, 1.dp.toPx(), alpha = 0.5f) }
+                } else {
+                    val borda = if (a.isSpecified && g.y < a.y) Offset(g.x, a.y - 8.dp.toPx()) else null
+                    if (borda != null) drawLine(cor, borda, g, 1.5.dp.toPx())
+                }
+                drawCircle(Color.White, 10.dp.toPx(), g)
+                drawCircle(cor, 8.dp.toPx(), g)
+                drawCircle(Color.White, 3.dp.toPx(), g)
+                tela.anguloGiro?.let { graus ->
+                    drawContext.canvas.nativeCanvas.drawText(
+                        "${kotlin.math.round(graus).toInt()}°", g.x + 18.dp.toPx(), g.y + 5.dp.toPx(),
+                        android.graphics.Paint().apply {
+                            color = cor.toArgb()
+                            textSize = 15.dp.toPx()
+                            isAntiAlias = true
+                            isFakeBoldText = true
+                        },
+                    )
+                }
             }
             // Alças para mudar o tamanho.
             t.alcas().forEach {

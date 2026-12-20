@@ -273,6 +273,19 @@ internal fun EstadoDoLeitor.escreverCota(marca: Marca, texto: String) {
     if (selForma === marca) selForma = nova
 }
 
+/** Liga ou desliga o preenchimento: vale para as próximas formas e para a escolhida, se for quadrado ou círculo. */
+internal fun EstadoDoLeitor.mudarPreencher(liga: Boolean) {
+    preencher = liga
+    val m = selForma ?: return
+    val i = marcas.indexOf(m)
+    val t = m.traco ?: return
+    if (i < 0 || !t.fechada) return
+    guardar()
+    val nova = Marca(m.pagina, emptyList(), 0, traco = t.comPreenchimento(liga))
+    marcas[i] = nova
+    selForma = nova
+}
+
 /** Nova cor ou grossura na ferramenta ligada. Com uma forma escolhida, muda nela também (só o que foi mexido). */
 internal fun EstadoDoLeitor.mudarPincel(p: Pincel) {
     when (ferramenta) {

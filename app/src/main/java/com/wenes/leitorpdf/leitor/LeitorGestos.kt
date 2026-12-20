@@ -9,6 +9,7 @@ import com.wenes.leitorpdf.leitor.Marca
 import com.wenes.leitorpdf.leitor.UltimoTraco
 import com.wenes.leitorpdf.leitor.pontosDaForma
 import com.wenes.leitorpdf.pdf.ARCO
+import com.wenes.leitorpdf.pdf.anguloEncaixado
 import com.wenes.leitorpdf.pdf.COTA
 import com.wenes.leitorpdf.pdf.LETRA_DA_COTA
 import com.wenes.leitorpdf.pdf.TracoPdf
@@ -232,6 +233,13 @@ private class GestoNaPagina(
 
     // ---- Forma que já existe e está sendo mexida
 
+    /** A forma escolhida, se o dedo desceu na bolinha de girar dela. */
+    private val giroDe: Marca? = tela.selForma
+        ?.takeIf { ehForma && !tela.escondido && it in tela.marcas && it.traco?.forma == true }
+        ?.takeIf { m ->
+            tela.bolinhaDoGiro(m.traco!!, 1.dp.toPx())?.let { (it - down.position).getDistance() < 28.dp.toPx() } == true
+        }
+
     /** Alça puxada da forma escolhida, ou -1. */
     private val alca: Int
     /** Tocar na forma escolhida (ou no contorno de outra) arrasta em vez de desenhar; numa alça, muda o tamanho. */
@@ -243,12 +251,14 @@ private class GestoNaPagina(
         // Marcando, o painel de cores sai da frente.
         if (f == Ferramenta.Marcar || f == Ferramenta.Sublinhar || f == Ferramenta.Riscar) tela.painelPincel = false
         val escolhida = tela.selForma?.takeIf { ehForma && !tela.escondido && it in tela.marcas }
-        alca = escolhida?.traco?.let { t ->
+        alca = if (giroDe != null) -1 else escolhida?.traco?.let { t ->
             t.alcas().map { tela.naTela(PdfPoint(t.pagina, it.x, it.y)) }
                 .indexOfFirst { it.isSpecified && (it - down.position).getDistance() < 24.dp.toPx() }
         } ?: -1
         tela.esticando = false
-        movendo = if (alca >= 0) {
+        movendo = if (giroDe != null) {
+            giroDe
+        } else if (alca >= 0) {
             escolhida
         } else if (ehForma && inicio != null && !tela.escondido &&
             // Começar no ponto de uma forma que não está escolhida desenha outra, ligada a ela.
@@ -326,6 +336,7 @@ private class GestoNaPagina(
     private fun tracoDe() = TracoPdf(
         inicio!!.pageNum, pontos.toList(), pincel.grossura / 2f, pincel.cor.toArgb(), f == Ferramenta.Marcador, ehForma,
         if (!ehForma) 0 else tela.forma.seta,
+        preenche = ehForma && tela.preencher,
     )
 
     /** Dois dedos: zoom e rolagem da página. */
@@ -347,7 +358,9 @@ private class GestoNaPagina(
         if (modo == Modo.Esperando && (c.position - down.position).getDistance() > folgaDoToque) modo = Modo.Marcando
         tela.naFolha(c.position)?.let { fim = it }
         if (movendo != null) {
-            if (modo == Modo.Marcando) mexerNaForma(c.position)
+            if (modo == Modo.Marcando) {
+                if (giroDe != null) girar(c.position) else mexerNaForma(c.position)
+            }
         } else if (desenho) {
             if (inicio != null) {
                 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
@@ -371,6 +384,30 @@ private class GestoNaPagina(
                 ?.let { tela.apagarEm(it) }
         }
         anterior = posicao
+    }
+
+    /**
+     * Gira a forma em volta do meio dela, seguindo o dedo. O ângulo gruda de 15 em 15 graus (e de forma firme nos
+     * principais: 30, 45, 60, 90). Sempre parte da forma como estava no começo do gesto.
+     */
+    private fun girar(posicao: Offset) {
+        val original = movendo?.traco ?: return
+        val i = tela.marcas.indexOf(movida ?: return)
+        if (i < 0) return
+        val c = original.pivo()
+        val meio = tela.naTela(PdfPoint(original.pagina, c.x, c.y))
+        if (!meio.isSpecified) return
+        fun rumo(o: Offset) = Math.toDegrees(kotlin.math.atan2((o.y - meio.y).toDouble(), (o.x - meio.x).toDouble())).toFloat()
+        var delta = rumo(posicao) - rumo(down.position)
+        if (delta > 180f) delta -= 360f
+        if (delta < -180f) delta += 360f
+        val partida = original.angulo
+        val alvo = anguloEncaixado(partida + delta)
+        val nova = Marca(original.pagina, emptyList(), 0, traco = original.girado(alvo - partida, c.x, c.y))
+        tela.marcas[i] = nova
+        movida = nova
+        tela.selForma = nova
+        tela.anguloGiro = ((alvo % 360f) + 360f) % 360f
     }
 
     /** Arrasta a forma inteira, ou puxa uma alça dela, com os mesmos encaixes de quando é desenhada. */
@@ -447,6 +484,7 @@ private class GestoNaPagina(
 
     /** Soltou: o que estava em andamento vira marcação; um toque sem arrastar escolhe, edita ou coloca. */
     fun soltar() {
+        tela.anguloGiro = null
         tela.esticando = false
         tela.imaAtivo = null
         tela.guiaIgual = null

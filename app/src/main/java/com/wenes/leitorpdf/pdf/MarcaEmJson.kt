@@ -25,7 +25,7 @@ internal fun jsonDoItem(item: ItemMarca): JSONObject {
     }
     item.traco?.let { t ->
         o.put("t", "t").put("v", numeros(t.pontos.flatMap { listOf(it.x, it.y) })).put("esp", t.espessura.toDouble())
-            .put("cor", t.cor).put("m", t.marcador).put("f", t.forma).put("seta", t.seta).put("txt", t.rotulo)
+            .put("cor", t.cor).put("m", t.marcador).put("f", t.forma).put("seta", t.seta).put("txt", t.rotulo).put("g", t.giro.toDouble()).put("pr", t.preenche)
     }
     item.destaque?.let { d ->
         o.put("t", "d").put("v", numeros(d.formas.flatMap { listOf(it.left, it.top, it.right, it.bottom) })).put("cor", d.cor)
@@ -54,6 +54,7 @@ internal fun itemDoJson(pagina: Int, o: JSONObject): ItemMarca = when (o.getStri
         traco = TracoPdf(
             pagina, o.getJSONArray("v").numeros().chunked(2).map { PointF(it[0], it[1]) },
             o.getDouble("esp").toFloat(), o.getInt("cor"), o.getBoolean("m"), o.getBoolean("f"), o.getInt("seta"), o.optString("txt"),
+            o.optDouble("g", 0.0).toFloat(), o.optBoolean("pr", false),
         ),
     )
     else -> ItemMarca(destaque = MarcaTexto(pagina, o.getJSONArray("v").numeros().chunked(4).map { RectF(it[0], it[1], it[2], it[3]) }, o.getInt("cor")))

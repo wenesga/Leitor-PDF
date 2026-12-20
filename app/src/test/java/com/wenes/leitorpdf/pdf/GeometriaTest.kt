@@ -95,4 +95,16 @@ class GeometriaTest {
         }
         assertNotNull(lados.minByOrNull { it })
     }
+
+    @Test
+    fun girarGrudaNosAngulosRedondos() {
+        assertEquals(45f, anguloEncaixado(42f), 0.001f)
+        assertEquals(90f, anguloEncaixado(94.5f), 0.001f)
+        assertEquals(30f, anguloEncaixado(26f), 0.001f)
+        assertEquals(-45f, anguloEncaixado(-47f), 0.001f)
+        // 15 graus tem folga menor: 18 passa direto
+        assertEquals(18f, anguloEncaixado(18f), 0.001f)
+        assertEquals(15f, anguloEncaixado(16.5f), 0.001f)
+        assertEquals(37f, anguloEncaixado(37f), 0.001f)
+    }
 }

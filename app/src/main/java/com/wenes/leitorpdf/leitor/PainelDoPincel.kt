@@ -31,6 +31,7 @@ import androidx.compose.material.icons.rounded.Gesture
 import androidx.compose.material.icons.rounded.LineWeight
 import androidx.compose.material.icons.rounded.PanToolAlt
 import androidx.compose.material3.Icon
+import androidx.compose.ui.draw.scale
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -61,6 +62,8 @@ internal fun PainelDoPincel(
     onSomenteCaneta: (Boolean) -> Unit,
     forma: Forma?,
     onForma: (Forma) -> Unit,
+    preencher: Boolean = false,
+    onPreencher: (Boolean) -> Unit = {},
 ) {
     val esquema = MaterialTheme.colorScheme
     // Em tela larga (tablet) o painel é estreito e baixo.
@@ -103,6 +106,16 @@ internal fun PainelDoPincel(
                 )
                 // Nas formas não há suavidade: o botão acompanha a grossura.
                 if (suavidade == null) BotaoSoCaneta(somenteCaneta, onSomenteCaneta) else Spacer(Modifier.width(52.dp))
+            }
+            if (forma != null) Row(
+                Modifier.fillMaxWidth().clickable { onPreencher(!preencher) }.padding(vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Preencher", style = MaterialTheme.typography.labelLarge, color = esquema.onSurface, modifier = Modifier.weight(1f))
+                androidx.compose.material3.Switch(
+                    checked = preencher, onCheckedChange = onPreencher,
+                    modifier = Modifier.scale(0.8f),
+                )
             }
             if (suavidade != null) Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.Gesture, contentDescription = "Suavidade", tint = esquema.onSurfaceVariant, modifier = Modifier.size(18.dp))
