@@ -240,6 +240,13 @@ private class GestoNaPagina(
             tela.bolinhaDoGiro(m.traco!!, 1.dp.toPx())?.let { (it - down.position).getDistance() < 22.dp.toPx() } == true
         }
 
+    /** A forma escolhida, se o dedo desceu na lixeira dela. */
+    private val lixeiraDe: Marca? = tela.selForma
+        ?.takeIf { ehForma && !tela.escondido && it in tela.marcas && it.traco?.forma == true && giroDe == null }
+        ?.takeIf { m ->
+            tela.lixeiraDaForma(m.traco!!, 1.dp.toPx())?.let { (it - down.position).getDistance() < 20.dp.toPx() } == true
+        }
+
     /** Alça puxada da forma escolhida, ou -1. */
     private val alca: Int
     /** Tocar na forma escolhida (ou no contorno de outra) arrasta em vez de desenhar; numa alça, muda o tamanho. */
@@ -251,13 +258,15 @@ private class GestoNaPagina(
         // Marcando, o painel de cores sai da frente.
         if (f == Ferramenta.Marcar || f == Ferramenta.Sublinhar || f == Ferramenta.Riscar) tela.painelPincel = false
         val escolhida = tela.selForma?.takeIf { ehForma && !tela.escondido && it in tela.marcas }
-        alca = if (giroDe != null) -1 else escolhida?.traco?.let { t ->
+        alca = if (giroDe != null || lixeiraDe != null) -1 else escolhida?.traco?.let { t ->
             t.alcas().map { tela.naTela(PdfPoint(t.pagina, it.x, it.y)) }
                 .indexOfFirst { it.isSpecified && (it - down.position).getDistance() < 24.dp.toPx() }
         } ?: -1
         tela.esticando = false
         movendo = if (giroDe != null) {
             giroDe
+        } else if (lixeiraDe != null) {
+            lixeiraDe
         } else if (alca >= 0) {
             escolhida
         } else if (ehForma && inicio != null && !tela.escondido &&
@@ -359,7 +368,7 @@ private class GestoNaPagina(
         tela.naFolha(c.position)?.let { fim = it }
         if (movendo != null) {
             if (modo == Modo.Marcando) {
-                if (giroDe != null) girar(c.position) else mexerNaForma(c.position)
+                if (giroDe != null) girar(c.position) else if (lixeiraDe == null) mexerNaForma(c.position)
             }
         } else if (desenho) {
             if (inicio != null) {
@@ -488,6 +497,11 @@ private class GestoNaPagina(
         tela.esticando = false
         tela.imaAtivo = null
         tela.guiaIgual = null
+        // Um toque na lixeira da forma escolhida apaga ela.
+        if (modo == Modo.Esperando && lixeiraDe != null) {
+            tela.apagarForma(lixeiraDe)
+            return
+        }
         // Um toque no número da cota abre a edição do texto.
         if (modo == Modo.Esperando && ehForma && inicio != null && !tela.escondido) {
             val tocada = cotaEm(down.position, inicio.pageNum)

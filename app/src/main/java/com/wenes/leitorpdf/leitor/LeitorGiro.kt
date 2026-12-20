@@ -69,3 +69,10 @@ internal fun EstadoDoLeitor.meiaGrossura(t: TracoPdf): Float {
     if (!a.isSpecified || !b.isSpecified) return 0f
     return maxOf(1f, t.espessura * (b.y - a.y) / 10f) / 2f
 }
+
+/** Onde fica a lixeira da forma escolhida: ao lado do botão de girar (para a esquerda; para a direita se faltar espaço). */
+internal fun EstadoDoLeitor.lixeiraDaForma(t: TracoPdf, umDp: Float): Offset? {
+    val g = bolinhaDoGiro(t, umDp) ?: return null
+    val passo = 40f * umDp
+    return if (g.x - passo >= 20f * umDp) Offset(g.x - passo, g.y) else Offset(g.x + passo, g.y)
+}

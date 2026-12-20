@@ -136,6 +136,14 @@ internal class Encaixes(
      * sem alinhamento, iguala o comprimento. [reta] mantém a linha na horizontal ou vertical.
      */
     fun encaixarPonta(de: android.graphics.PointF, ate: Offset, fora: Marca?, reta: Boolean): android.graphics.PointF? {
+        val r = encaixarPontaBase(de, ate, fora, reta)
+        if (!reta || pagina == null) return r
+        // Paralela a um lado de forma por perto: o comprimento gruda na linha do canto (extensão da cota).
+        val fim = r?.let { tela.naTela(PdfPoint(pagina, it.x, it.y)) }?.takeIf { it.isSpecified } ?: ate
+        return colarNoCanto(de, fim, fora) ?: r
+    }
+
+    private fun encaixarPontaBase(de: android.graphics.PointF, ate: Offset, fora: Marca?, reta: Boolean): android.graphics.PointF? {
         tela.guiaIgual = null
         if (pagina == null) return null
         val origem = tela.naTela(PdfPoint(pagina, de.x, de.y))

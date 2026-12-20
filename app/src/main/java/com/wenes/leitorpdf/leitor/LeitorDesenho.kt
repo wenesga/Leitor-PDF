@@ -336,6 +336,26 @@ private fun DrawScope.desenharFormaEscolhida(tela: EstadoDoLeitor, corDoTema: Co
                     close()
                 }
                 drawPath(seta, setinha)
+                // A lixeira, ao lado do botão de girar.
+                tela.lixeiraDaForma(t, 1.dp.toPx())?.let { l ->
+                    val cinza = Color(0xFF3A3F47)
+                    val tr = androidx.compose.ui.graphics.drawscope.Stroke(1.3.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                    val u = 1.dp.toPx()
+                    drawCircle(Color.White, 11.dp.toPx(), l)
+                    drawCircle(cinza, 11.dp.toPx(), l, style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx()))
+                    drawLine(cinza, l + Offset(-4.5f * u, -3f * u), l + Offset(4.5f * u, -3f * u), 1.3.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                    drawLine(cinza, l + Offset(-1.5f * u, -3f * u), l + Offset(-1.5f * u, -5f * u), 1.3.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                    drawLine(cinza, l + Offset(1.5f * u, -3f * u), l + Offset(1.5f * u, -5f * u), 1.3.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                    drawLine(cinza, l + Offset(-1.5f * u, -5f * u), l + Offset(1.5f * u, -5f * u), 1.3.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                    val corpo = androidx.compose.ui.graphics.Path().apply {
+                        moveTo(l.x - 3.5f * u, l.y - 1.2f * u)
+                        lineTo(l.x + 3.5f * u, l.y - 1.2f * u)
+                        lineTo(l.x + 3f * u, l.y + 5f * u)
+                        lineTo(l.x - 3f * u, l.y + 5f * u)
+                        close()
+                    }
+                    drawPath(corpo, cinza, style = tr)
+                }
                 tela.anguloGiro?.let { graus ->
                     drawContext.canvas.nativeCanvas.drawText(
                         "${kotlin.math.round(graus).toInt()}°", g.x + 22.dp.toPx(), g.y + 5.dp.toPx(),

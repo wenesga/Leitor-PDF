@@ -214,12 +214,29 @@ internal fun Encaixes.paraleloAoLado(de: PointF, ate: Offset, fora: Marca?): Poi
     val r = melhor ?: return null
     val cs = kotlin.math.cos(r)
     val sn = kotlin.math.sin(r)
-    // O comprimento gruda na linha que sai de um canto das formas por perto, em ângulo reto com a cota (extensão da cota).
+    return naFolhaPt(Pt(origem.x + cs * n, origem.y + sn * n))
+}
+
+/**
+ * A reta de [de] até [fim] (na tela) que fica paralela (a menos de 2 graus) a um lado de forma por perto: o comprimento
+ * gruda na linha que sai de um canto dela em ângulo reto, a até 20 dp (a extensão da cota). Devolve a ponta na folha, ou null.
+ */
+internal fun Encaixes.colarNoCanto(de: PointF, fim: Offset, fora: Marca?): PointF? {
+    val origem = naTelaPt(de) ?: return null
+    val v = Pt(fim.x, fim.y) - origem
+    val n = v.tam
+    if (n < 24.dp.toPx()) return null
+    val cs = v.x / n
+    val sn = v.y / n
     var tam = n
     var canto: Pt? = null
     var folga = 20.dp.toPx()
-    vizinhas(Offset(ate.x, ate.y), fora, 90.dp.toPx()).forEach { t ->
+    vizinhas(fim, fora, 110.dp.toPx()).forEach { t ->
         segmentosNaTela(t).forEach { (a, b) ->
+            val lado = b - a
+            if (lado.tam < 1f) return@forEach
+            // Só lado paralelo à cota.
+            if (abs(lado.x * sn - lado.y * cs) > lado.tam * 0.035f) return@forEach
             listOf(a, b).forEach { q ->
                 val s = (q.x - origem.x) * cs + (q.y - origem.y) * sn
                 if (s > 24.dp.toPx() && abs(s - n) < folga) {
@@ -230,15 +247,12 @@ internal fun Encaixes.paraleloAoLado(de: PointF, ate: Offset, fora: Marca?): Poi
             }
         }
     }
-    val fim = Pt(origem.x + cs * tam, origem.y + sn * tam)
-    canto?.let { c ->
-        val pc = naFolhaPt(c)
-        val pf = naFolhaPt(fim)
-        if (pc != null && pf != null && pagina != null) {
-            tela.guiaIgual = listOf(PdfPoint(pagina, pc.x, pc.y), PdfPoint(pagina, pf.x, pf.y))
-        }
-    }
-    return naFolhaPt(fim)
+    val c = canto ?: return null
+    val ponta = Pt(origem.x + cs * tam, origem.y + sn * tam)
+    val pc = naFolhaPt(c)
+    val pf = naFolhaPt(ponta) ?: return null
+    if (pc != null && pagina != null) tela.guiaIgual = listOf(PdfPoint(pagina, pc.x, pc.y), PdfPoint(pagina, pf.x, pf.y))
+    return pf
 }
 
 /**

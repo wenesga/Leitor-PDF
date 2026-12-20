@@ -253,6 +253,15 @@ internal fun EstadoDoLeitor.apagarEm(p: PdfPoint) {
     pintarMarcas()
 }
 
+/** Apaga a forma escolhida (a lixeira). Guarda antes, para o desfazer. */
+internal fun EstadoDoLeitor.apagarForma(marca: Marca) {
+    if (marca !in marcas) return
+    guardar()
+    marcas.remove(marca)
+    if (selForma === marca) selForma = null
+    pintarMarcas()
+}
+
 /** Muda a caixa selecionada (cor, tamanho do texto, negrito, alinhamento, rabinho). */
 internal fun EstadoDoLeitor.alterarCaixa(mudar: (Caixa) -> Caixa) {
     val m = selCaixa ?: return
