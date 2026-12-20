@@ -217,7 +217,7 @@ internal fun Encaixes.paraleloAoLado(de: PointF, ate: Offset, fora: Marca?): Poi
     // O comprimento gruda na linha que sai de um canto das formas por perto, em ângulo reto com a cota (extensão da cota).
     var tam = n
     var canto: Pt? = null
-    var folga = 10.dp.toPx()
+    var folga = 20.dp.toPx()
     vizinhas(Offset(ate.x, ate.y), fora, 90.dp.toPx()).forEach { t ->
         segmentosNaTela(t).forEach { (a, b) ->
             listOf(a, b).forEach { q ->
