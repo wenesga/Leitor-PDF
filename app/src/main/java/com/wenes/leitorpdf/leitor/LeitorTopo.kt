@@ -70,21 +70,11 @@ internal fun EstadoDoLeitor.BarraDoTopo(entrada: EntradaDoLeitor) {
 @Composable
 private fun EstadoDoLeitor.BotoesDaEdicao(normal: Color, cinza: Color) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        // Sair numa ponta e Salvar na outra; zoom, desfazer e refazer no meio.
         // Sai da edição (se houver marcações não salvas, pergunta antes).
         IconButton(onClick = { tentarSairDaBarra() }) {
             Icon(Icons.Rounded.Close, contentDescription = "Fechar", tint = normal)
         }
-        Text(
-            "Salvar",
-            style = MaterialTheme.typography.titleMedium,
-            color = Color.White,
-            modifier = Modifier
-                .padding(start = 12.dp)
-                .relevoBotao(RoundedCornerShape(12.dp))
-                .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(12.dp))
-                .clickable { salvar() }
-                .padding(horizontal = 18.dp, vertical = 8.dp),
-        )
         Box(Modifier.weight(1f))
         BotoesDeZoom(normal)
         IconButton(enabled = passos.isNotEmpty(), onClick = { andar(passos, refazer) }) {
@@ -99,6 +89,18 @@ private fun EstadoDoLeitor.BotoesDaEdicao(normal: Color, cinza: Color) {
                 tint = if (refazer.isNotEmpty()) normal else cinza.copy(alpha = 0.4f),
             )
         }
+        Box(Modifier.weight(1f))
+        Text(
+            "Salvar",
+            style = MaterialTheme.typography.titleMedium,
+            color = Color.White,
+            modifier = Modifier
+                .padding(end = 8.dp)
+                .relevoBotao(RoundedCornerShape(12.dp))
+                .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(12.dp))
+                .clickable { salvar() }
+                .padding(horizontal = 18.dp, vertical = 8.dp),
+        )
     }
 }
 
