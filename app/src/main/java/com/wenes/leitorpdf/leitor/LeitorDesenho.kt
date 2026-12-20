@@ -321,8 +321,9 @@ private fun DrawScope.desenharFormaEscolhida(tela: EstadoDoLeitor, corDoTema: Co
                 drawCircle(Color.White, 11.dp.toPx(), g)
                 drawCircle(cor, 11.dp.toPx(), g, style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx()))
                 val raio = 5.dp.toPx()
+                val setinha = Color(0xFF3A3F47)
                 drawArc(
-                    cor, startAngle = 20f, sweepAngle = 290f, useCenter = false,
+                    setinha, startAngle = 20f, sweepAngle = 290f, useCenter = false,
                     topLeft = g - Offset(raio, raio), size = androidx.compose.ui.geometry.Size(2 * raio, 2 * raio),
                     style = androidx.compose.ui.graphics.drawscope.Stroke(1.8.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round),
                 )
@@ -336,7 +337,7 @@ private fun DrawScope.desenharFormaEscolhida(tela: EstadoDoLeitor, corDoTema: Co
                     lineTo(ponta.x + sn * 4.dp.toPx(), ponta.y - cs * 4.dp.toPx())
                     close()
                 }
-                drawPath(seta, cor)
+                drawPath(seta, setinha)
                 tela.anguloGiro?.let { graus ->
                     drawContext.canvas.nativeCanvas.drawText(
                         "${kotlin.math.round(graus).toInt()}°", g.x + 22.dp.toPx(), g.y + 5.dp.toPx(),
@@ -357,13 +358,9 @@ private fun DrawScope.desenharFormaEscolhida(tela: EstadoDoLeitor, corDoTema: Co
             } else t.alcas().map { tela.naTela(PdfPoint(t.pagina, it.x, it.y)) }
             pontasDeAlca.forEach { p ->
                 if (p.isSpecified) {
-                    // Nó branco, de borda fina, como nos programas de desenho.
-                    val m = 4.5.dp.toPx()
-                    drawRect(Color.White, topLeft = p - Offset(m, m), size = androidx.compose.ui.geometry.Size(2 * m, 2 * m))
-                    drawRect(
-                        cor, topLeft = p - Offset(m, m), size = androidx.compose.ui.geometry.Size(2 * m, 2 * m),
-                        style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx()),
-                    )
+                    // Nó: bolinha branca de borda fina.
+                    drawCircle(Color.White, 5.5.dp.toPx(), p)
+                    drawCircle(cor, 5.5.dp.toPx(), p, style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx()))
                 }
             }
         } catch (_: Exception) {
