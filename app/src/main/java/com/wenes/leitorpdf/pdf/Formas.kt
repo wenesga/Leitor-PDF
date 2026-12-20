@@ -65,6 +65,61 @@ fun pontosDaCurva(
     }
 }
 
+/** O caminho de uma curva medido pelo comprimento andado: o ponto a cada distância e o afastamento de lado. */
+private class Trilha(val linha: List<PointF>) {
+    val andado = linha.zipWithNext { a, b -> kotlin.math.hypot(b.x - a.x, b.y - a.y) }.runningFold(0f, Float::plus)
+    val tam = maxOf(andado.last(), 0.1f)
+
+    /** O ponto da curva à distância [d] do começo. */
+    fun em(d: Float): PointF {
+        val i = andado.indexOfFirst { it >= d }.let { if (it < 0) linha.lastIndex else maxOf(it, 1) }
+        val parte = ((d - andado[i - 1]) / maxOf(andado[i] - andado[i - 1], 0.0001f)).coerceIn(0f, 1f)
+        val a = linha[i - 1]
+        val b = linha[i]
+        return PointF(a.x + (b.x - a.x) * parte, a.y + (b.y - a.y) * parte)
+    }
+
+    /** O ponto à distância [d], afastado [l] para o lado, em relação ao rumo da curva ali. */
+    fun lado(d: Float, l: Float): PointF {
+        val p = em(d)
+        val de = em(maxOf(d - 0.5f, 0f))
+        val ate = em(minOf(d + 0.5f, tam))
+        val n = maxOf(kotlin.math.hypot(ate.x - de.x, ate.y - de.y), 0.0001f)
+        return PointF(p.x - (ate.y - de.y) / n * l, p.y + (ate.x - de.x) / n * l)
+    }
+}
+
+/**
+ * Contorno cheio da seta de ponta fina (tipos 1 e 2) ao longo de [linha]: começa fina e engrossa até a cabeça;
+ * na dupla, é fina no meio. Igual a [contornoSeta], mas seguindo a curva.
+ */
+fun contornoSetaAfilada(linha: List<PointF>, w: Float, dupla: Boolean): List<PointF> {
+    val t = Trilha(linha)
+    val tam = t.tam
+    val cabeca = minOf(w * 6f, tam * if (dupla) 0.3f else 0.45f)
+    val aba = cabeca * 0.6f
+    val haste = cabeca * 0.24f
+    val fina = minOf(w * if (dupla) 0.5f else 0.25f, haste)
+    val b = tam - cabeca
+    val meio = tam / 2f
+    fun larg(d: Float): Float = when {
+        !dupla -> fina + (haste - fina) * (d / maxOf(b, 0.0001f)).coerceIn(0f, 1f)
+        d <= meio -> haste + (fina - haste) * ((d - cabeca) / maxOf(meio - cabeca, 0.0001f)).coerceIn(0f, 1f)
+        else -> fina + (haste - fina) * ((d - meio) / maxOf(b - meio, 0.0001f)).coerceIn(0f, 1f)
+    }
+    val d0 = if (dupla) cabeca else 0f
+    val passos = (listOf(d0) + (if (dupla) listOf(meio) else emptyList()) + t.andado.filter { it > d0 && it < b } + b)
+        .distinct().sorted()
+    fun borda(s: Float) = passos.map { d -> t.lado(d, s * larg(d)) }
+    val fim = listOf(t.lado(b, aba), linha.last(), t.lado(b, -aba))
+    val comeco = if (!dupla) emptyList() else listOf(t.lado(cabeca, -aba), linha.first(), t.lado(cabeca, aba))
+    return borda(1f) + fim + borda(-1f).reversed() + comeco
+}
+
+/** O contorno da seta cheia que curva pelos dois pontos do meio, conforme o tipo (1 a 4). */
+fun contornoCurvo(linha: List<PointF>, w: Float, tipo: Int): List<PointF> =
+    if (tipo <= 2) contornoSetaAfilada(linha, w, tipo == 2) else contornoSetaCurva(linha, w, tipo == 4)
+
 /** Contorno cheio da seta de haste igual ao longo de [linha]; a cabeça segue o rumo do fim da curva. */
 fun contornoSetaCurva(linha: List<PointF>, w: Float, dupla: Boolean): List<PointF> {
     val andado = linha.zipWithNext { a, b -> kotlin.math.hypot(b.x - a.x, b.y - a.y) }.runningFold(0f, Float::plus)
@@ -132,7 +187,7 @@ fun contornoSeta(x1: Float, y1: Float, x2: Float, y2: Float, w: Float, tipo: Int
         }
         // Na cota, as cabeças encostam num risco atravessado em cada ponta.
         val risco = if (tipo == 5) minOf(w, tam * 0.05f) else 0f
-        val alto = maxOf(w * 6f, aba * 2.1f)
+        val alto = maxOf(w * 4.5f, aba * 1.575f)
         val e = risco + cabeca
         val d = tam - risco - cabeca
         val cima = listOf(p(e, aba), p(e, haste), p(d, haste), p(d, aba), p(tam - risco, 0f))

@@ -92,8 +92,8 @@ class TracoPdf(
     /** Figura preenchida (as setas); o resto é linha. */
     val cheia get() = seta in 1..5
 
-    /** Seta de haste igual, que curva pelos dois pontos do meio. */
-    val curvavel get() = (seta == 3 || seta == 4 || ehSetaTracejada(seta)) && pontos.size == 4
+    /** Seta (cheia de 1 a 4 ou tracejada) que curva pelos dois pontos do meio. */
+    val curvavel get() = (seta in 1..4 || ehSetaTracejada(seta)) && pontos.size == 4
 
     /** A seta curvável ainda reta: os pontos do meio nos terços. */
     val semCurva get() = curvavel && tercos(pontos[0], pontos[3]).let { r ->
@@ -238,7 +238,7 @@ internal fun linhaDoTraco(t: TracoPdf): List<PointF> =
     when {
         ehSetaTracejada(t.seta) -> partesDaTracejada(t.curva(), t.espessura, t.seta).first
         !t.cheia -> t.curva()
-        t.curvavel -> contornoSetaCurva(t.curva(), t.espessura, t.seta == 4)
+        t.curvavel -> contornoCurvo(t.curva(), t.espessura, t.seta)
         else -> contornoSeta(t.pontos[0].x, t.pontos[0].y, t.pontos[1].x, t.pontos[1].y, t.espessura, t.seta)
     }
 

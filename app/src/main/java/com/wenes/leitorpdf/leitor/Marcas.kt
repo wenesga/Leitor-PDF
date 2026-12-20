@@ -121,7 +121,7 @@ internal enum class Forma(val rotulo: String, val seta: Int = 0) {
 
     /** Os pontos guardados de uma forma de linha, das duas pontas. */
     fun linha(a: android.graphics.PointF, b: android.graphics.PointF) =
-        if (this == SetaFina || this == SetaFinaDupla || ehSetaTracejada(seta)) tercos(a, b) else listOf(a, b)
+        if (seta in 1..4 || ehSetaTracejada(seta)) tercos(a, b) else listOf(a, b)
 }
 
 /** Contorno da forma entre o ponto onde o dedo desceu e onde está. Na diagonal, vira quadrado ou círculo exato. */

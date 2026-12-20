@@ -13,7 +13,7 @@ import com.wenes.leitorpdf.pdf.TRACO_CHEIO
 import com.wenes.leitorpdf.pdf.TRACO_VAO
 import com.wenes.leitorpdf.pdf.TracoPdf
 import com.wenes.leitorpdf.pdf.contornoSeta
-import com.wenes.leitorpdf.pdf.contornoSetaCurva
+import com.wenes.leitorpdf.pdf.contornoCurvo
 import com.wenes.leitorpdf.pdf.desenharCaixa
 import com.wenes.leitorpdf.pdf.ehSetaTracejada
 import com.wenes.leitorpdf.pdf.partesDaTracejada
@@ -110,7 +110,7 @@ private fun DrawScope.desenharTraco(tela: EstadoDoLeitor, t: TracoPdf) {
             tracejada != null -> tracejada.first.map { Offset(it.x, it.y) }
             t.curvavel -> {
                 val (ini, meio1, meio2, fimS) = pxs.map { android.graphics.PointF(it.x, it.y) }
-                contornoSetaCurva(pontosDaCurva(ini, meio1, meio2, fimS), grossura, t.seta == 4).map { Offset(it.x, it.y) }
+                contornoCurvo(pontosDaCurva(ini, meio1, meio2, fimS), grossura, t.seta).map { Offset(it.x, it.y) }
             }
             t.cheia -> contornoSeta(pxs[0].x, pxs[0].y, pxs[1].x, pxs[1].y, grossura, t.seta).map { Offset(it.x, it.y) }
             t.seta == ARCO -> {
