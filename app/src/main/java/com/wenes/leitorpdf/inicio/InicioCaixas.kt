@@ -7,7 +7,27 @@ import com.wenes.leitorpdf.componentes.CampoNativo
 import com.wenes.leitorpdf.dados.PdfItem
 import com.wenes.leitorpdf.dados.ehNuvem
 import android.net.Uri
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Remove
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,13 +68,45 @@ internal fun CaixasDoInicio(tela: EstadoDoInicio) {
 @Composable
 private fun CaixaNovoPdf(tela: EstadoDoInicio, sugestao: String) {
     var texto by remember { mutableStateOf(sugestao) }
+    var folhas by remember { mutableIntStateOf(1) }
     CaixaDialogo(
         "Novo PDF", onFechar = { tela.nomeNovo = null }, textoAcao = "Adicionar",
-        onAcao = { tela.criarNovo(texto.trim().replace(Regex("[\\\\/:*?\"<>|]"), "-").ifBlank { sugestao }) },
+        onAcao = { tela.criarNovo(texto.trim().replace(Regex("[\\\\/:*?\"<>|]"), "-").ifBlank { sugestao }, folhas) },
     ) {
         CampoNativo(texto) { texto = it }
+        EscolhaDeFolhas(folhas) { folhas = it }
     }
 }
+
+/** Quantas folhas o PDF novo tem: menos, o número e mais, no mesmo contorno da caixa do zoom. */
+@Composable
+private fun EscolhaDeFolhas(folhas: Int, mudar: (Int) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text("Folhas", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+        Surface(
+            shape = RoundedCornerShape(12.dp),
+            color = Color.Transparent,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(enabled = folhas > 1, onClick = { mudar(folhas - 1) }) {
+                    Icon(Icons.Rounded.Remove, contentDescription = "Diminuir")
+                }
+                Text(
+                    "$folhas",
+                    style = MaterialTheme.typography.titleMedium,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.widthIn(min = 32.dp),
+                )
+                IconButton(enabled = folhas < MAXIMO_DE_FOLHAS, onClick = { mudar(folhas + 1) }) {
+                    Icon(Icons.Rounded.Add, contentDescription = "Aumentar")
+                }
+            }
+        }
+    }
+}
+
+private const val MAXIMO_DE_FOLHAS = 50
 
 @Composable
 private fun CaixaRenomear(tela: EstadoDoInicio, alvo: PdfItem) {

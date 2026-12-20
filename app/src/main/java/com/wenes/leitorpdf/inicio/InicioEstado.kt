@@ -96,10 +96,10 @@ internal class EstadoDoInicio(
             }
     }
 
-    /** Cria a folha em branco e abre já com o lápis. */
-    fun criarNovo(nome: String) {
+    /** Cria as folhas em branco e abre já com o lápis. */
+    fun criarNovo(nome: String, folhas: Int) {
         escopo.launch {
-            val novo = withContext(Dispatchers.IO) { criarPdfEmBranco(ctx, nome) }
+            val novo = withContext(Dispatchers.IO) { criarPdfEmBranco(ctx, nome, folhas) }
             if (novo != null) {
                 vm.desenhar.value = novo.toString()
                 vm.abrir(novo, persistir = false)

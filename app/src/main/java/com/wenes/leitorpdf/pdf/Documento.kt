@@ -14,15 +14,15 @@ import com.tom_roush.pdfbox.pdmodel.encryption.AccessPermission
 import com.tom_roush.pdfbox.pdmodel.encryption.StandardProtectionPolicy
 import java.io.File
 
-// O documento inteiro: criar uma folha em branco e pôr ou tirar a senha.
+// O documento inteiro: criar folhas em branco e pôr ou tirar a senha.
 
-/** PDF de uma folha A4 em branco, para escrever e desenhar, em Documentos/Leitor PDF. */
-fun criarPdfEmBranco(ctx: Context, nome: String): Uri? {
+/** PDF com [folhas] folhas A4 em branco, para escrever e desenhar, em Documentos/Leitor PDF. */
+fun criarPdfEmBranco(ctx: Context, nome: String, folhas: Int): Uri? {
     val novo = criarEmDocumentos(ctx, "$nome.pdf") ?: return null
     return try {
         PDFBoxResourceLoader.init(ctx)
         PDDocument().use { d ->
-            d.addPage(PDPage(PDRectangle.A4))
+            repeat(folhas) { d.addPage(PDPage(PDRectangle.A4)) }
             (ctx.contentResolver.openOutputStream(novo, "wt") ?: throw IllegalStateException("sem acesso ao destino")).use { d.save(it) }
         }
         novo
