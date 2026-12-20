@@ -277,7 +277,7 @@ private fun DrawScope.desenharFormaEscolhida(tela: EstadoDoLeitor, cor: Color) {
             val area = t.curva() + t.alcas()
             val a = tela.naTela(PdfPoint(t.pagina, area.minOf { it.x }, area.minOf { it.y }))
             val b = tela.naTela(PdfPoint(t.pagina, area.maxOf { it.x }, area.maxOf { it.y }))
-            val girada = if (t.fechada) tela.molduraNaTela(t, 0f) else null
+            val girada = if (t.fechada) tela.molduraNaTela(t, tela.meiaGrossura(t)) else null
             if (girada != null) {
                 val moldura = androidx.compose.ui.graphics.Path().apply {
                     moveTo(girada[0].x, girada[0].y)
@@ -286,10 +286,7 @@ private fun DrawScope.desenharFormaEscolhida(tela: EstadoDoLeitor, cor: Color) {
                 }
                 drawPath(
                     moldura, cor,
-                    style = androidx.compose.ui.graphics.drawscope.Stroke(
-                        1.5.dp.toPx(),
-                        pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx())),
-                    ),
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()),
                 )
             } else if (a.isSpecified && b.isSpecified) {
                 val folga = 8.dp.toPx()
@@ -349,8 +346,12 @@ private fun DrawScope.desenharFormaEscolhida(tela: EstadoDoLeitor, cor: Color) {
                 }
             }
             // Alças para mudar o tamanho.
-            t.alcas().forEach {
-                val p = tela.naTela(PdfPoint(t.pagina, it.x, it.y))
+            // Nas figuras fechadas as alças ficam nos cantos e meios da moldura, na borda de fora do traço.
+            val pontasDeAlca = if (girada != null) {
+                fun meio(i: Int, j: Int) = (girada[i] + girada[j]) / 2f
+                listOf(girada[2], girada[0], girada[1], girada[3], meio(0, 1), meio(2, 3), meio(3, 0), meio(1, 2))
+            } else t.alcas().map { tela.naTela(PdfPoint(t.pagina, it.x, it.y)) }
+            pontasDeAlca.forEach { p ->
                 if (p.isSpecified) {
                     drawCircle(Color.White, 8.dp.toPx(), p)
                     drawCircle(cor, 6.dp.toPx(), p)

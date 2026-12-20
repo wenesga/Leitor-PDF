@@ -23,7 +23,7 @@ internal const val DISTANCIA_DO_GIRO = 26f
 internal fun EstadoDoLeitor.bolinhaDoGiro(t: TracoPdf, umDp: Float): Offset? {
     if (t.fechada) {
         // Quadrado e círculo: a bolinha fica acima do meio do lado de cima da moldura (inclinada, se girado).
-        val m = molduraNaTela(t, 0f) ?: return null
+        val m = molduraNaTela(t, meiaGrossura(t)) ?: return null
         val cima = (m[0] + m[1]) / 2f
         val baixo = (m[2] + m[3]) / 2f
         val d = cima - baixo
@@ -60,4 +60,12 @@ internal fun EstadoDoLeitor.molduraNaTela(t: TracoPdf, folga: Float): List<Offse
     val eu = u / u.getDistance() * folga
     val ev = v / v.getDistance() * folga
     return listOf(c[0] - eu - ev, c[1] + eu - ev, c[2] + eu + ev, c[3] - eu + ev)
+}
+
+/** Metade da grossura do traço de [t], em pixels da tela: a moldura da seleção fica na borda de fora do traço. */
+internal fun EstadoDoLeitor.meiaGrossura(t: TracoPdf): Float {
+    val a = naTela(PdfPoint(t.pagina, t.pontos.first().x, t.pontos.first().y))
+    val b = naTela(PdfPoint(t.pagina, t.pontos.first().x, t.pontos.first().y + 10f))
+    if (!a.isSpecified || !b.isSpecified) return 0f
+    return maxOf(1f, t.espessura * (b.y - a.y) / 10f) / 2f
 }
