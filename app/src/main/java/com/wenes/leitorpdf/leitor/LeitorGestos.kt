@@ -3,7 +3,6 @@
 
 package com.wenes.leitorpdf.leitor
 
-import kotlin.math.min
 import com.wenes.leitorpdf.leitor.Ferramenta
 import com.wenes.leitorpdf.leitor.Marca
 import com.wenes.leitorpdf.leitor.UltimoTraco
@@ -318,7 +317,7 @@ private class GestoNaPagina(
         }
         val u = pontos.lastOrNull()
         // Pontos quase em cima um do outro não mudam o desenho.
-        if (u == null || kotlin.math.hypot(p.x - u.x, p.y - u.y) > min(0.6f, 1.1f / tela.estado.zoom)) pontos.add(android.graphics.PointF(p.x, p.y))
+        if (u == null || kotlin.math.hypot(p.x - u.x, p.y - u.y) > 0.6f) pontos.add(android.graphics.PointF(p.x, p.y))
     }
 
     private fun tracoDe() = TracoPdf(
@@ -335,7 +334,7 @@ private class GestoNaPagina(
             tela.trocarCaixa(sp, cp.copia(escala = (cp.escala * fator).coerceIn(0.4f, 6f)))
         } else {
             val base = if (tela.zoomBase > 0f) tela.zoomBase else tela.estado.zoom
-            val novo = (tela.estado.zoom * fator).coerceIn(base * 0.25f, base * ZOOM_MAXIMO)
+            val novo = (tela.estado.zoom * fator).coerceIn(base * 0.25f, base * 6f)
             tela.zoomEm(novo, centro, mover)
         }
     }

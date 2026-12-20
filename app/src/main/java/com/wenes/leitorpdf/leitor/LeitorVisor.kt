@@ -109,6 +109,26 @@ internal fun EstadoDoLeitor.meioDaTela(): PdfPoint? = listOf(0.5f, 0.56f, 0.44f)
     estado.visibleOffsetToPdfPoint(Offset(tamanhoPdf.width / 2f, tamanhoPdf.height * it))
 }
 
+/** Muda o zoom mantendo o ponto [foco] (na tela) parado, e move a página por [mover] (pinça com dois dedos). */
+internal fun EstadoDoLeitor.zoomEm(novo: Float, foco: Offset, mover: Offset = Offset.Zero) {
+    escopo.launch {
+        estado.zoomScroll {
+            val ponto = estado.visibleOffsetToPdfPoint(foco)
+            zoomTo(novo)
+            val depois = ponto?.let { estado.pdfPointToVisibleOffset(it) }
+            val ajuste = if (depois != null && depois.isSpecified) depois - foco else Offset.Zero
+            scrollBy(ajuste - mover)
+        }
+    }
+}
+
+/** Muda o zoom para [fator] vezes o ajuste inicial da página, a partir do meio da tela. */
+internal fun EstadoDoLeitor.mudarZoom(fator: Float) {
+    val base = if (zoomBase > 0f) zoomBase else 1f
+    val centro = Offset(tamanhoPdf.width / 2f, tamanhoPdf.height / 2f)
+    zoomEm(base * fator.coerceIn(0.25f, 6f), centro)
+}
+
 /**
  * O visor com tudo o que vai por cima da folha. Só existe com o documento aberto: quando ele sai (recarregar, trocar),
  * esta parte sai junto e começa do zero com o próximo. Não manter montada: os campos do formulário somem da primeira página.
@@ -137,10 +157,9 @@ internal fun EstadoDoLeitor.Visor(entrada: EntradaDoLeitor, modifier: Modifier) 
             ) ocultar = !ocultar
         }
     }
-    val raiz = androidx.compose.ui.platform.LocalView.current
     Box(
         modifier.comFiltro(if (entrada.noturno) CORES_INVERTIDAS else null)
-            .then(liberarZoom(raiz)).then(gestoDeMarcacao()).then(toqueFecha).then(toqueOculta).onSizeChanged { tamanhoPdf = it },
+            .then(gestoDeMarcacao()).then(toqueFecha).then(toqueOculta).onSizeChanged { tamanhoPdf = it },
     ) {
         // O visor pede o preenchimento automático (gerenciador de senhas) a cada toque num campo do
         // formulário, e o Android mostra "Não é possível preencher". Sem o serviço, ele não pede.
