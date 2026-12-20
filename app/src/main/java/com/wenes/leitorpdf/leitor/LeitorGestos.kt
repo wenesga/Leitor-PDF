@@ -237,7 +237,7 @@ private class GestoNaPagina(
     private val giroDe: Marca? = tela.selForma
         ?.takeIf { ehForma && !tela.escondido && it in tela.marcas && it.traco?.forma == true }
         ?.takeIf { m ->
-            tela.bolinhaDoGiro(m.traco!!, 1.dp.toPx())?.let { (it - down.position).getDistance() < 30.dp.toPx() } == true
+            tela.bolinhaDoGiro(m.traco!!, 1.dp.toPx())?.let { (it - down.position).getDistance() < 22.dp.toPx() } == true
         }
 
     /** Alça puxada da forma escolhida, ou -1. */

@@ -14,7 +14,7 @@ import com.wenes.leitorpdf.pdf.TracoPdf
 // perguntam aqui, para os dois concordarem.
 
 /** Quanto a bolinha fica afastada da forma, em dp. */
-internal const val DISTANCIA_DO_GIRO = 26f
+internal const val DISTANCIA_DO_GIRO = 42f
 
 /**
  * Onde, na tela, fica a bolinha de girar de [t]: acima do meio do topo (reta e seta: além da última ponta). Se a forma está colada no alto da tela,
