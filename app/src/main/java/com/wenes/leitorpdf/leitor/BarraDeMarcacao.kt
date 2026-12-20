@@ -1,5 +1,7 @@
 package com.wenes.leitorpdf.leitor
 
+import com.wenes.tema.relevoCartao
+import com.wenes.tema.CartaoPadrao
 import com.wenes.leitorpdf.ajustes.Ajustes
 import com.wenes.leitorpdf.componentes.LocalAcento
 import com.wenes.leitorpdf.componentes.Segmentado
@@ -113,12 +115,9 @@ internal fun BarraDeMarcacao(
             else -> null
         }
         if (formato != null) {
-            Surface(
-                modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 10.dp).widthIn(max = 488.dp).fillMaxWidth()
+            CartaoPadrao(
+                Modifier.padding(horizontal = 16.dp).padding(bottom = 10.dp).widthIn(max = 488.dp).fillMaxWidth()
                     .align(Alignment.CenterHorizontally),
-                shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                shadowElevation = 6.dp,
             ) { LinhaDeFormato(formato) }
         }
         // Grossura, suavidade e forma: só enquanto o painel da ferramenta está aberto.
@@ -146,11 +145,11 @@ internal fun BarraDeMarcacao(
             FaixaDeCores(cores, escolhida ?: Color.Transparent, ::escolher)
         }
         // Barra de ferramentas
+        val formaDaBarra = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
         Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
+            modifier = Modifier.fillMaxWidth().relevoCartao(formaDaBarra),
+            shape = formaDaBarra,
             color = MaterialTheme.colorScheme.surfaceContainer,
-            shadowElevation = 8.dp,
         ) {
             // No celular a folga lateral é menor: são até nove itens na linha.
             Column(Modifier.navigationBarsPadding().padding(horizontal = if (largo) 12.dp else 6.dp, vertical = 4.dp)) {
@@ -275,10 +274,9 @@ private fun FaixaDeCores(cores: List<Color>, escolhida: Color, onCor: (Color) ->
     Box(Modifier.fillMaxWidth().padding(horizontal = 8.dp).padding(bottom = 8.dp), contentAlignment = Alignment.Center) {
         Surface(
             // Quadradinhos de 34 dp no máximo.
-            modifier = Modifier.widthIn(max = (34 * cores.size + 8).dp).fillMaxWidth(),
+            modifier = Modifier.widthIn(max = (34 * cores.size + 8).dp).fillMaxWidth().relevoCartao(RoundedCornerShape(12.dp)),
             shape = RoundedCornerShape(12.dp),
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            shadowElevation = 6.dp,
         ) {
             Row(Modifier.padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
                 cores.forEach { c -> QuadradoDeCor(c, c == escolhida, Modifier.weight(1f).aspectRatio(1f)) { onCor(c) } }

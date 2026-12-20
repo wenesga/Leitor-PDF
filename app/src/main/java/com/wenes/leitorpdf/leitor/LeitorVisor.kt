@@ -3,6 +3,7 @@
 
 package com.wenes.leitorpdf.leitor
 
+import com.wenes.tema.relevoBotao
 import com.wenes.leitorpdf.R
 import com.wenes.leitorpdf.componentes.LocalAcento
 import com.wenes.leitorpdf.componentes.LocalEscuro
@@ -346,7 +347,7 @@ internal fun EstadoDoLeitor.AvisoDeErro(entrada: EntradaDoLeitor, modifier: Modi
                     onClick = { erro = null; recarga++ },
                     shape = RoundedCornerShape(8.dp),
                     color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.height(48.dp),
+                    modifier = Modifier.height(48.dp).relevoBotao(RoundedCornerShape(8.dp)),
                 ) {
                     Box(Modifier.padding(horizontal = 20.dp), contentAlignment = Alignment.Center) {
                         Text("Tentar de novo", color = Color.White, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
@@ -356,7 +357,7 @@ internal fun EstadoDoLeitor.AvisoDeErro(entrada: EntradaDoLeitor, modifier: Modi
                     onClick = entrada.onRemover,
                     shape = RoundedCornerShape(8.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerHighest,
-                    modifier = Modifier.height(48.dp),
+                    modifier = Modifier.height(48.dp).relevoBotao(RoundedCornerShape(8.dp)),
                 ) {
                     Box(Modifier.padding(horizontal = 20.dp), contentAlignment = Alignment.Center) {
                         Text("Remover", color = MaterialTheme.colorScheme.error, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)

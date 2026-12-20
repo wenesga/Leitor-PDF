@@ -1,5 +1,7 @@
 package com.wenes.leitorpdf.inicio
 
+import com.wenes.tema.FormaDoCartao
+import com.wenes.tema.relevoCartao
 import com.wenes.leitorpdf.R
 import com.wenes.leitorpdf.componentes.LocalAcento
 import com.wenes.leitorpdf.dados.Miniaturas
@@ -49,7 +51,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.luminance
@@ -95,15 +96,10 @@ internal fun CartaoPdf(
     val miniatura = resultado.first
     // PDF com senha não tem miniatura: o cartão mostra um cadeado no canto.
     val protegido = resultado.second
-    val claro = MaterialTheme.colorScheme.background.luminance() > 0.5f
-    val forma = RoundedCornerShape(16.dp)
+    val forma = FormaDoCartao
     Column(
         Modifier.fillMaxWidth()
-            // Claro: sombra leve. Escuro: sombra some no fundo, então borda fina.
-            .then(
-                if (claro) Modifier.shadow(3.dp, forma)
-                else Modifier.border(1.dp, Color.White.copy(alpha = 0.10f), forma)
-            )
+            .relevoCartao(forma)
             .then(if (selecionado) Modifier.border(3.dp, MaterialTheme.colorScheme.primary, forma) else Modifier)
             .clip(forma)
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)

@@ -1,5 +1,6 @@
 package com.wenes.leitorpdf.ajustes
 
+import com.wenes.tema.CartaoPadrao
 import com.wenes.leitorpdf.MainViewModel
 import com.wenes.leitorpdf.componentes.CaixaDialogo
 import com.wenes.leitorpdf.componentes.LocalAcento
@@ -37,11 +38,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.material.icons.rounded.Folder
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -201,17 +199,14 @@ fun Ajustes(vm: MainViewModel, onVoltar: () -> Unit) {
     }
 }
 
-/** Título fora do cartão, acima; o conteúdo da seção fica num cartão só, com sombra. */
+/** Título fora do cartão, acima; o conteúdo da seção fica num cartão só, em relevo. */
 @Composable
 private fun Secao(titulo: String, primeira: Boolean = false, pad: Boolean = true, conteudo: @Composable () -> Unit) {
     Text(
         titulo, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface,
         modifier = Modifier.padding(top = if (primeira) 0.dp else 20.dp, bottom = 8.dp),
     )
-    val forma = RoundedCornerShape(16.dp)
-    Column(
-        Modifier.fillMaxWidth().shadow(3.dp, forma).clip(forma)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-            .then(if (pad) Modifier.padding(16.dp) else Modifier),
-    ) { conteudo() }
+    CartaoPadrao(Modifier.fillMaxWidth()) {
+        Column(if (pad) Modifier.padding(16.dp) else Modifier) { conteudo() }
+    }
 }

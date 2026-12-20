@@ -3,6 +3,7 @@
 
 package com.wenes.leitorpdf.leitor
 
+import com.wenes.tema.relevoBotao
 import com.wenes.leitorpdf.leitor.AcoesFormato
 import com.wenes.leitorpdf.leitor.BarraDeMarcacao
 import com.wenes.leitorpdf.leitor.Ferramenta
@@ -30,7 +31,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
@@ -46,7 +46,7 @@ import kotlinx.coroutines.withContext
 internal fun EstadoDoLeitor.ContadorDePaginas(modifier: Modifier) {
     Row(
         modifier.navigationBarsPadding().padding(bottom = 20.dp)
-            .shadow(6.dp, RoundedCornerShape(12.dp))
+            .relevoBotao(RoundedCornerShape(12.dp))
             .clip(RoundedCornerShape(12.dp))
             .background(MaterialTheme.colorScheme.primary)
             // Tocar no contador abre o sumário (só se o PDF tiver; durante a leitura, abre e espera). "Ir para a página" fica no menu.
@@ -69,7 +69,7 @@ internal fun EstadoDoLeitor.ContadorDePaginas(modifier: Modifier) {
 internal fun EstadoDoLeitor.BotaoDoLapis(modifier: Modifier) {
     Box(
         modifier.navigationBarsPadding().padding(20.dp).size(40.dp)
-            .shadow(6.dp, CircleShape)
+            .relevoBotao(CircleShape)
             .background(
                 MaterialTheme.colorScheme.primary,
                 CircleShape,

@@ -1,5 +1,6 @@
 package com.wenes.leitorpdf.leitor
 
+import com.wenes.tema.CartaoPadrao
 import com.wenes.leitorpdf.ajustes.Ajustes
 import com.wenes.leitorpdf.pdf.contornoSeta
 import com.wenes.leitorpdf.pdf.ehSetaTracejada
@@ -31,7 +32,6 @@ import androidx.compose.material.icons.rounded.LineWeight
 import androidx.compose.material.icons.rounded.PanToolAlt
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -66,13 +66,10 @@ internal fun PainelDoPincel(
     // Em tela larga (tablet) o painel é estreito e baixo.
     val largo = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 690
     val alturaDoTrilho = if (largo) 22.dp else 28.dp
-    Surface(
+    CartaoPadrao(
         // Em tela larga (tablet) o painel não estica: fica com largura de celular, centralizado.
         modifier = Modifier.fillMaxWidth().wrapContentWidth(Alignment.CenterHorizontally).widthIn(max = if (largo) 332.dp else 520.dp)
             .padding(horizontal = 16.dp).padding(bottom = 10.dp).fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        color = esquema.surfaceContainerHigh,
-        shadowElevation = 6.dp,
     ) {
         Column(Modifier.padding(horizontal = 14.dp, vertical = if (largo) 4.dp else 6.dp)) {
             if (forma != null) {

@@ -3,6 +3,8 @@
 
 package com.wenes.leitorpdf.leitor
 
+import com.wenes.tema.relevoBotao
+import com.wenes.tema.CartaoPadrao
 import com.wenes.leitorpdf.componentes.FolhaDeBaixo
 import com.wenes.leitorpdf.componentes.LocalAcento
 import com.wenes.leitorpdf.componentes.PainelLateral
@@ -60,7 +62,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.contentDescription
@@ -80,16 +81,9 @@ internal fun EstadoDoLeitor.FolhaDoMenu(entrada: EntradaDoLeitor) {
     val acento = LocalAcento.current
     FolhaDeBaixo(fechar = { folhaMenu = false }) { sair ->
         Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
-            val forma = RoundedCornerShape(16.dp)
             @Composable
             fun Cartao(conteudo: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
-                Column(
-                    Modifier.fillMaxWidth()
-                        .shadow(3.dp, forma)
-                        .clip(forma)
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-                    content = conteudo,
-                )
+                CartaoPadrao(Modifier.fillMaxWidth(), conteudo = conteudo)
             }
             @Composable
             fun Secao(titulo: String) {
@@ -144,7 +138,7 @@ internal fun EstadoDoLeitor.FolhaDoMenu(entrada: EntradaDoLeitor) {
                     val f = RoundedCornerShape(8.dp)
                     Column(
                         Modifier.weight(1f)
-                            .shadow(3.dp, f)
+                            .relevoBotao(f)
                             .clip(f)
                             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                             .clickable { sair { acao() } }
@@ -332,17 +326,13 @@ internal fun EstadoDoLeitor.PainelDoSumario() {
         // Capítulo em que você está: a última entrada que começa até a página atual.
         val paginaAgora = estado.firstVisiblePage
         val indiceAtual = sumario.indexOfLast { it.pagina <= paginaAgora }
-        val formaCartao = RoundedCornerShape(16.dp)
         if (conteudo == null) Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
             androidx.compose.material3.CircularProgressIndicator(color = LocalAcento.current)
         } else Column(
             Modifier.weight(1f).padding(horizontal = 16.dp).padding(bottom = 4.dp)
                 .verticalScroll(androidx.compose.foundation.rememberScrollState()),
         ) {
-            Column(
-                Modifier.fillMaxWidth().shadow(3.dp, formaCartao).clip(formaCartao)
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-            ) {
+            CartaoPadrao(Modifier.fillMaxWidth()) {
                 sumario.forEachIndexed { i, e ->
                     if (i > 0) androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     val atual = i == indiceAtual

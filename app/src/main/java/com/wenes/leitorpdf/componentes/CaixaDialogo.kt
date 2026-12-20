@@ -1,5 +1,6 @@
 package com.wenes.leitorpdf.componentes
 
+import com.wenes.tema.relevoBotao
 import com.wenes.leitorpdf.dados.PdfItem
 import com.wenes.leitorpdf.dados.descreverLocal
 import com.wenes.leitorpdf.dados.tamanhoLegivel
@@ -221,7 +222,7 @@ private fun BotaoDaCaixa(texto: String, cor: Color, modifier: Modifier, cheio: B
         onClick = onClick,
         shape = RoundedCornerShape(12.dp),
         color = if (cheio) cor else MaterialTheme.colorScheme.surfaceContainerHighest,
-        modifier = modifier.height(52.dp),
+        modifier = modifier.height(52.dp).relevoBotao(RoundedCornerShape(12.dp)),
     ) {
         Box(contentAlignment = Alignment.Center) {
             Text(texto, color = if (cheio) Color.White else cor, fontWeight = FontWeight.Medium, maxLines = 1)

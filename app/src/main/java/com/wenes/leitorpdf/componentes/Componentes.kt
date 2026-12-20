@@ -1,5 +1,8 @@
 package com.wenes.leitorpdf.componentes
 
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.layout.fillMaxHeight
+import com.wenes.tema.relevoBotao
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -17,7 +20,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.animation.core.animate
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
@@ -77,37 +79,38 @@ fun Segmentado(
     val ultimo = (opcoes.size - 1).coerceAtLeast(0).toFloat()
     fun pos(): Float = (posicao?.invoke() ?: animada).coerceIn(0f, ultimo)
     val destaque = MaterialTheme.colorScheme.primary
-    Row(
+    Box(
         modifier.fillMaxWidth()
             .background(MaterialTheme.colorScheme.surfaceContainerLowest, RoundedCornerShape(12.dp))
-            .padding(if (compacto) 3.dp else 6.dp)
-            .drawBehind {
-                // Um indicador só, na posição contínua: nada de pular de uma opção para a outra.
-                val largura = size.width / opcoes.size
-                drawRoundRect(
-                    destaque,
-                    topLeft = Offset(pos() * largura, 0f),
-                    size = androidx.compose.ui.geometry.Size(largura, size.height),
-                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(8.dp.toPx()),
-                )
-            },
+            .padding(if (compacto) 3.dp else 6.dp),
     ) {
-        opcoes.forEachIndexed { i, nome ->
-            // O texto troca de cor conforme o indicador chega perto da opção.
-            val perto = (1f - kotlin.math.abs(pos() - i)).coerceIn(0f, 1f)
+        // Um indicador só, na posição contínua: nada de pular de uma opção para a outra.
+        Box(Modifier.matchParentSize()) {
             Box(
-                Modifier.weight(1f).clip(RoundedCornerShape(8.dp))
-                    .clickable { aoEscolher(i) }.padding(vertical = if (compacto) 5.dp else 10.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    nome,
-                    style = MaterialTheme.typography.labelLarge,
-                    maxLines = 1, softWrap = false, textAlign = TextAlign.Center,
-                    color = androidx.compose.ui.graphics.lerp(
-                        MaterialTheme.colorScheme.onSurfaceVariant, MaterialTheme.colorScheme.onPrimary, perto,
-                    ),
-                )
+                Modifier.fillMaxHeight().fillMaxWidth(1f / opcoes.size)
+                    .graphicsLayer { translationX = pos() * size.width }
+                    .relevoBotao(RoundedCornerShape(8.dp))
+                    .background(destaque, RoundedCornerShape(8.dp)),
+            )
+        }
+        Row(Modifier.fillMaxWidth()) {
+            opcoes.forEachIndexed { i, nome ->
+                // O texto troca de cor conforme o indicador chega perto da opção.
+                val perto = (1f - kotlin.math.abs(pos() - i)).coerceIn(0f, 1f)
+                Box(
+                    Modifier.weight(1f).clip(RoundedCornerShape(8.dp))
+                        .clickable { aoEscolher(i) }.padding(vertical = if (compacto) 5.dp else 10.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        nome,
+                        style = MaterialTheme.typography.labelLarge,
+                        maxLines = 1, softWrap = false, textAlign = TextAlign.Center,
+                        color = androidx.compose.ui.graphics.lerp(
+                            MaterialTheme.colorScheme.onSurfaceVariant, MaterialTheme.colorScheme.onPrimary, perto,
+                        ),
+                    )
+                }
             }
         }
     }

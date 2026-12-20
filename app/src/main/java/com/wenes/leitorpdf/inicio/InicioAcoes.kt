@@ -1,5 +1,8 @@
 package com.wenes.leitorpdf.inicio
 
+import com.wenes.tema.FormaDoCartao
+import com.wenes.tema.relevoBotao
+import com.wenes.tema.relevoCartao
 import com.wenes.leitorpdf.R
 import com.wenes.leitorpdf.componentes.LocalAcento
 import com.wenes.leitorpdf.componentes.LocalEscuro
@@ -17,7 +20,6 @@ import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -39,7 +41,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
@@ -176,7 +177,7 @@ private fun CartaoAcao(
     onClick: () -> Unit,
 ) {
     val claro = MaterialTheme.colorScheme.background.luminance() > 0.5f
-    val forma = RoundedCornerShape(16.dp)
+    val forma = FormaDoCartao
     val colorido = estilo == 2
     val leve = if (colorido && LocalSuave.current) tonal(cor, !claro) else null
     val fundo = leve?.first ?: if (colorido) cor else MaterialTheme.colorScheme.surfaceContainerHigh
@@ -184,10 +185,8 @@ private fun CartaoAcao(
     // Tablet: quadrado ficaria gigante. Vira um cartão baixo, com o ícone ao lado do nome.
     val largo = LocalConfiguration.current.screenWidthDp >= 600
     val base = (if (largo) modifier.height(96.dp) else modifier.aspectRatio(1f))
-        .then(
-            if (claro || colorido) Modifier.shadow(3.dp, forma)
-            else Modifier.border(1.dp, Color.White.copy(alpha = 0.10f), forma)
-        )
+        // Neutro é cartão; colorido é botão grande.
+        .then(if (colorido) Modifier.relevoBotao(forma) else Modifier.relevoCartao(forma))
         .clip(forma)
         .background(fundo)
         .clickable(onClick = onClick)
@@ -230,7 +229,7 @@ private fun BotaoGrande(
         color = Color.Transparent,
         contentColor = tinta,
         shape = RoundedCornerShape(8.dp),
-        modifier = modifier.height(48.dp),
+        modifier = modifier.height(48.dp).relevoBotao(RoundedCornerShape(8.dp)),
     ) {
         // Três botões na linha: ícone ao lado do nome, com fonte um pouco menor para o nome caber inteiro.
         Row(
