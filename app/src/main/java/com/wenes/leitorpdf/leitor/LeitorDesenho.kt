@@ -319,7 +319,7 @@ private fun DrawScope.desenharFormaEscolhida(tela: EstadoDoLeitor, corDoTema: Co
                 }
                 // O botão de girar: círculo com uma seta que dá a volta.
                 drawCircle(Color.White, 11.dp.toPx(), g)
-                drawCircle(cor, 11.dp.toPx(), g, style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx()))
+                drawCircle(Color(0xFF3A3F47), 11.dp.toPx(), g, style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx()))
                 val raio = 5.dp.toPx()
                 val setinha = Color(0xFF3A3F47)
                 drawArc(
