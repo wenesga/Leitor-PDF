@@ -162,6 +162,9 @@ internal class EstadoDoLeitor(
     var apresentando by apresentandoSalvo
     /** O componente conta o zoom a partir de outra base: mostramos 100% no ajuste inicial da página. */
     var zoomBase by mutableStateOf(0f)
+
+    /** Quanto a folha foi empurrada para além da borda, com dois dedos, enquanto se desenha. */
+    var folga by mutableStateOf(androidx.compose.ui.geometry.Offset.Zero)
     val zoomRelativo get() = if (zoomBase > 0f) estado.zoom / zoomBase else 1f
     var tamanhoPdf by mutableStateOf(IntSize.Zero)
     /** Seleção de texto própria (o componente de PDF não mostra alças) e as áreas tocáveis dela. */
