@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.dp
 import androidx.pdf.ExperimentalPdfApi
 import androidx.pdf.PdfDocument
 import androidx.pdf.PdfPoint
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlin.math.max
 import kotlin.math.min
@@ -46,10 +47,10 @@ internal class FolhaPropria {
     private var ys = FloatArray(0)
     private var largura = 0f
     private var altura = 0f
-    /** Respiro acima da primeira folha, em pixels. */
-    var topo = 0f
-    /** Onde o visor estava quando a tela própria entrou: o ponto, o lugar dele na tela e o zoom. */
-    private var ancora: Triple<PdfPoint, Offset, Float>? = null
+    /** [FOLGA_DA_FOLHA] em pixels. */
+    var folga = 0f
+    /** Com o lápis, a folha pode ser empurrada para longe da borda; na leitura, não. */
+    var livre = false
     /** Rolagem solta ou zoom animado em andamento. */
     var inercia: Job? = null
 
@@ -58,16 +59,6 @@ internal class FolhaPropria {
     fun parar() {
         inercia?.cancel()
         inercia = null
-    }
-
-    /** Começa de novo, saindo do lugar em que o visor está (ou, sem ele, da página inicial). */
-    fun reiniciar(ponto: PdfPoint?, naTela: Offset?, zoomDoVisor: Float) {
-        parar()
-        zoom = 0f
-        paginas = emptyList()
-        ancora = if (ponto != null && naTela != null && naTela.isSpecified && zoomDoVisor > 0f) {
-            Triple(ponto, naTela, zoomDoVisor)
-        } else null
     }
 
     fun medir(tamanhos: List<Size>) {
@@ -79,21 +70,51 @@ internal class FolhaPropria {
         paginas = tamanhos
     }
 
-    /** O zoom em que a folha mais larga ocupa a tela. */
-    fun ajuste() = if (largura > 0f) tela.width / largura else 1f
+    /** O zoom em que a folha mais larga ocupa a tela, menos a folga dos lados. */
+    fun ajuste() = if (largura > 0f) (tela.width - 2 * folga) / largura else 1f
 
     /** Primeira vez com as medidas prontas: põe a folha no lugar. */
     fun posicionar(paginaInicial: Int) {
         if (zoom > 0f || paginas.isEmpty() || tela == IntSize.Zero) return
-        val a = ancora?.takeIf { it.first.pageNum in paginas.indices }
-        if (a != null) {
-            zoom = a.third
-            desloc = a.second - noConteudo(a.first) * zoom
-        } else {
-            zoom = ajuste()
-            val y = topo - ys[paginaInicial.coerceIn(paginas.indices)] * zoom
-            desloc = Offset(natural(zoom, tela.width, largura, 0f).let { 0f.coerceIn(it) }, y.coerceIn(natural(zoom, tela.height, altura, topo)))
+        zoom = ajuste()
+        val y = folga - ys[paginaInicial.coerceIn(paginas.indices)] * zoom
+        desloc = Offset(folga, y.coerceIn(natural(zoom, tela.height, altura, folga)))
+    }
+
+    /** A janela mudou: girando o aparelho, a folha mantém a mesma proporção da largura. */
+    fun medirTela(nova: IntSize) {
+        if (nova == tela) return
+        val antes = if (pronta && nova.width != tela.width) ajuste() else 0f
+        tela = nova
+        if (antes > 0f) {
+            val r = ajuste() / antes
+            zoom *= r
+            desloc *= r
         }
+        if (pronta && !livre) enquadrar()
+    }
+
+    /** Traz a folha de volta para os limites da leitura. */
+    fun enquadrar() {
+        if (!pronta) return
+        desloc = Offset(
+            desloc.x.coerceIn(natural(zoom, tela.width, largura, 0f)),
+            desloc.y.coerceIn(natural(zoom, tela.height, altura, folga)),
+        )
+    }
+
+    /** Quanto já se rolou, de 0 a 1; nulo quando o documento cabe na tela. */
+    fun rolado(): Float? {
+        if (!pronta) return null
+        val sobra = altura * zoom + folga - tela.height
+        return if (sobra <= 1f) null else ((folga - desloc.y) / sobra).coerceIn(0f, 1f)
+    }
+
+    fun rolarPara(f: Float) {
+        if (!pronta) return
+        parar()
+        val sobra = altura * zoom + folga - tela.height
+        if (sobra > 0f) desloc = Offset(desloc.x, folga - f.coerceIn(0f, 1f) * sobra)
     }
 
     private fun noConteudo(p: PdfPoint) = Offset(xs[p.pageNum] + p.x, ys[p.pageNum] + p.y)
@@ -143,7 +164,7 @@ internal class FolhaPropria {
     fun arrastar(d: Offset) {
         if (!pronta) return
         val x = natural(zoom, tela.width, largura, 0f)
-        val y = natural(zoom, tela.height, altura, topo)
+        val y = natural(zoom, tela.height, altura, folga)
         desloc = Offset(
             (desloc.x + d.x).coerceIn(min(x.start, desloc.x), max(x.endInclusive, desloc.x)),
             (desloc.y + d.y).coerceIn(min(y.start, desloc.y), max(y.endInclusive, desloc.y)),
@@ -160,6 +181,7 @@ internal class FolhaPropria {
         val d = foco - (foco - mover - desloc) * (z / zoom)
         zoom = z
         desloc = Offset(comFolga(d.x, z, tela.width, largura), comFolga(d.y, z, tela.height, altura))
+        if (!livre) enquadrar()
     }
 
     /** Leva o ponto para o meio da tela. */
@@ -169,14 +191,14 @@ internal class FolhaPropria {
         val d = Offset(tela.width / 2f, tela.height / 2f) - noConteudo(p) * zoom
         desloc = Offset(
             d.x.coerceIn(natural(zoom, tela.width, largura, 0f)),
-            d.y.coerceIn(natural(zoom, tela.height, altura, topo)),
+            d.y.coerceIn(natural(zoom, tela.height, altura, folga)),
         )
     }
 
     /** Onde a folha fica ao voltar para o zoom [z]: centrada na largura, com o ponto [foco] na mesma altura. */
     fun ajustadaEm(z: Float, foco: Offset) = Offset(
         (tela.width - largura * z) / 2f,
-        (foco.y - (foco.y - desloc.y) * (z / zoom)).coerceIn(natural(z, tela.height, altura, topo)),
+        (foco.y - (foco.y - desloc.y) * (z / zoom)).coerceIn(natural(z, tela.height, altura, folga)),
     )
 
     fun por(z: Float, d: Offset) {
@@ -187,16 +209,29 @@ internal class FolhaPropria {
     fun irParaPagina(n: Int) {
         if (!pronta) return
         parar()
-        val y = topo - ys[n.coerceIn(paginas.indices)] * zoom
-        desloc = Offset(desloc.x, y.coerceIn(natural(zoom, tela.height, altura, topo)))
+        val y = folga - ys[n.coerceIn(paginas.indices)] * zoom
+        desloc = Offset(desloc.x, y.coerceIn(natural(zoom, tela.height, altura, folga)))
     }
 }
 
 // ---- A conversão única: tudo o que desenha ou toca na folha passa por aqui
 
-/** A tela própria vale com o lápis ligado, menos em PDF com formulário, que continua no visor do componente. */
+/** A tela própria vale na leitura e na edição, menos em PDF com campo para preencher. */
 internal val EstadoDoLeitor.usaFolha: Boolean
-    get() = barra && doc?.formType == PdfDocument.PDF_FORM_TYPE_NONE
+    get() = doc != null && temCampos == false
+
+/**
+ * O PDF tem campo para preencher? Muitos se dizem formulário sem ter campo nenhum, então vale o que está nas
+ * páginas. Na dúvida, fica com o visor do componente.
+ */
+internal suspend fun procurarCampos(d: PdfDocument): Boolean = try {
+    d.formType != PdfDocument.PDF_FORM_TYPE_NONE && (0 until d.pageCount).any { d.getFormWidgetInfos(it).isNotEmpty() }
+} catch (e: CancellationException) {
+    throw e
+} catch (e: Exception) {
+    android.util.Log.e("LeitorPdf", "campos", e)
+    true
+}
 
 internal fun EstadoDoLeitor.naTela(p: PdfPoint): Offset =
     if (usaFolha) folha.naTela(p) else estado.pdfPointToVisibleOffset(p)
@@ -216,12 +251,4 @@ internal suspend fun EstadoDoLeitor.irParaPagina(n: Int) {
 
 internal suspend fun EstadoDoLeitor.irParaPonto(p: PdfPoint) {
     if (usaFolha) folha.irPara(p) else estado.scrollToPosition(p)
-}
-
-/** Antes de ligar o lápis: guarda onde o visor está, para a tela própria abrir no mesmo lugar. */
-internal fun EstadoDoLeitor.prepararFolha() {
-    // Com o lápis já ligado (barra recolhida), a tela própria segue como está: zerar deixava a folha em branco.
-    if (barra) return
-    val ponto = meioDaTela()
-    folha.reiniciar(ponto, ponto?.let { estado.pdfPointToVisibleOffset(it) }, estado.zoom)
 }

@@ -55,7 +55,9 @@ internal fun EstadoDoLeitor.FolhaNaTela(entrada: EntradaDoLeitor, doc: PdfDocume
     val folha = folha
     val leves = remember(doc) { mutableStateMapOf<Int, Bitmap>() }
     val nitidas = remember(doc) { mutableStateMapOf<Int, Recorte>() }
-    folha.topo = with(LocalDensity.current) { FOLGA_DA_FOLHA.toPx() }
+    folha.folga = with(LocalDensity.current) { FOLGA_DA_FOLHA.toPx() }
+    folha.livre = barra
+    LaunchedEffect(barra) { if (!barra) folha.enquadrar() }
 
     LaunchedEffect(doc) {
         try {
@@ -71,7 +73,10 @@ internal fun EstadoDoLeitor.FolhaNaTela(entrada: EntradaDoLeitor, doc: PdfDocume
     }
     LaunchedEffect(doc, folha.paginas, folha.tela) {
         folha.posicionar(entrada.paginaInicial)
-        if (folha.pronta && zoomBase <= 0f) zoomBase = folha.ajuste()
+        if (folha.pronta) {
+            zoomBase = folha.ajuste()
+            restaurou = true
+        }
     }
 
     // As imagens leves: das páginas na tela e de uma vizinha de cada lado.
@@ -136,7 +141,7 @@ internal fun EstadoDoLeitor.FolhaNaTela(entrada: EntradaDoLeitor, doc: PdfDocume
         papel to imagem
     }
     androidx.compose.foundation.Canvas(
-        Modifier.fillMaxSize().clipToBounds().onSizeChanged { folha.tela = it }.then(navegarNaFolha()),
+        Modifier.fillMaxSize().clipToBounds().onSizeChanged { folha.medirTela(it) }.then(navegarNaFolha()),
     ) {
         val (papel, imagem) = tintas
         // No noturno o fundo já sai preto do filtro de cores: aqui vai o branco que será invertido.

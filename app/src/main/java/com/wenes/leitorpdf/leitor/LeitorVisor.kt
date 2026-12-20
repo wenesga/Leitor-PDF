@@ -139,13 +139,8 @@ internal fun EstadoDoLeitor.Visor(entrada: EntradaDoLeitor, modifier: Modifier) 
         }
     }
     val raiz = androidx.compose.ui.platform.LocalView.current
-    val claro = !entrada.noturno && MaterialTheme.colorScheme.background.luminance() > 0.5f
-    val fundo = if (claro) MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.background
     Box(
         modifier.comFiltro(if (entrada.noturno) CORES_INVERTIDAS else null)
-            // Borda livre nos lados, igual à do topo: a pessoa vê onde a folha acaba. Fica por fora de tudo,
-            // para o visor, as marcas e os toques medirem a partir do mesmo canto.
-            .then(if (apresentando) Modifier else Modifier.background(fundo).padding(horizontal = FOLGA_DA_FOLHA))
             .then(liberarZoom(raiz)).then(gestoDeMarcacao()).then(toqueFecha).then(toqueOculta).onSizeChanged { tamanhoPdf = it },
     ) {
         // O visor pede o preenchimento automático (gerenciador de senhas) a cada toque num campo do
@@ -156,9 +151,13 @@ internal fun EstadoDoLeitor.Visor(entrada: EntradaDoLeitor, modifier: Modifier) 
                     if (name == "autofill") null else super.getSystemService(name)
             }
         }
-        // Com o lápis, a folha é desenhada pela tela própria; sem ele, pelo visor do componente.
+        // A folha é desenhada pela tela própria; só o PDF com formulário usa o visor do componente.
         val docFolha = doc
-        if (usaFolha && docFolha != null) FolhaNaTela(entrada, docFolha) else {
+        LaunchedEffect(docFolha) {
+            temCampos = null
+            temCampos = docFolha?.let { procurarCampos(it) }
+        }
+        if (temCampos == null) Unit else if (usaFolha && docFolha != null) FolhaNaTela(entrada, docFolha) else {
             // No claro, o fundo escurece um pouco e cada folha ganha sombra, para separar uma da outra.
             if (!entrada.noturno && MaterialTheme.colorScheme.background.luminance() > 0.5f) {
                 SombraDasPaginas(doc, estado, MaterialTheme.colorScheme.surfaceContainerHighest)
@@ -214,7 +213,7 @@ internal fun EstadoDoLeitor.Visor(entrada: EntradaDoLeitor, modifier: Modifier) 
             doc?.let { d ->
                 SelecaoTexto(
                     sel = st,
-                    estado = estado,
+                    leitor = this@Visor,
                     doc = d,
                     cor = LocalAcento.current,
                     onSel = { selTexto = it },
@@ -224,6 +223,7 @@ internal fun EstadoDoLeitor.Visor(entrada: EntradaDoLeitor, modifier: Modifier) 
             }
         }
         MarcacoesNaPagina()
+        if (usaFolha && !(cheia && ocultar)) BolinhaDaFolha()
     }
 }
 
@@ -288,7 +288,7 @@ private fun SombraDasPaginas(doc: PdfDocument?, estado: PdfViewerState, fundo: C
 internal fun EstadoDoLeitor.PedirPaginasQueFaltam() {
     val raiz = androidx.compose.ui.platform.LocalView.current
     LaunchedEffect(doc, restaurou) {
-        if (doc == null) return@LaunchedEffect
+        if (doc == null || usaFolha) return@LaunchedEffect
         val esperas = if (restaurou) longArrayOf(400, 1200) else longArrayOf(100, 100, 200, 300, 500, 800, 1000, 2000, 5000)
         for (espera in esperas) {
             delay(espera)

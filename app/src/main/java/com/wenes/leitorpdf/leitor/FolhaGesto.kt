@@ -37,13 +37,29 @@ internal fun EstadoDoLeitor.navegarNaFolha(): Modifier = Modifier.pointerInput(U
         var andou = false
         var pinca = false
         var fim = down.uptimeMillis
+        // Segurar o dedo parado, sem ferramenta, seleciona a palavra.
+        var segurou = false
+        val prazo = android.os.SystemClock.uptimeMillis() + viewConfiguration.longPressTimeoutMillis
         while (true) {
-            val ev = awaitPointerEvent()
+            val ev = if (ferramenta == null && !andou && !segurou) {
+                withTimeoutOrNull((prazo - android.os.SystemClock.uptimeMillis()).coerceAtLeast(1L)) { awaitPointerEvent() }
+            } else {
+                awaitPointerEvent()
+            }
+            if (ev == null) {
+                segurou = true
+                selecionarPalavra(down.position)
+                continue
+            }
             if (ev.changes.any { it.isConsumed }) return@awaitEachGesture
             val dedos = ev.changes.filter { it.pressed }
             if (dedos.isEmpty()) {
                 fim = ev.changes.first().uptimeMillis
                 break
+            }
+            if (segurou) {
+                ev.changes.forEach { it.consume() }
+                continue
             }
             if (dedos.size >= 2) {
                 pinca = true
@@ -57,6 +73,7 @@ internal fun EstadoDoLeitor.navegarNaFolha(): Modifier = Modifier.pointerInput(U
             }
             if (andou) ev.changes.forEach { it.consume() }
         }
+        if (segurou) return@awaitEachGesture
         if (andou) {
             if (!pinca) {
                 val v = velocidade.calculateVelocity()
@@ -69,6 +86,7 @@ internal fun EstadoDoLeitor.navegarNaFolha(): Modifier = Modifier.pointerInput(U
                 }
             }
         } else if (ferramenta == null && fim - down.uptimeMillis < viewConfiguration.longPressTimeoutMillis) {
+            abrirLink(down.position)
             if (down.uptimeMillis - toqueEm < viewConfiguration.doubleTapTimeoutMillis &&
                 (down.position - toqueOnde).getDistance() < 48.dp.toPx()
             ) {

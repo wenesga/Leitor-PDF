@@ -118,6 +118,8 @@ internal class EstadoDoLeitor(
     var recarga by mutableIntStateOf(0)
     /** Já voltou para a página guardada (ou para o ponto em que estava) depois de abrir. */
     var restaurou by mutableStateOf(false)
+    /** Se o documento aberto tem campo de formulário; nulo enquanto se procura. */
+    var temCampos by mutableStateOf<Boolean?>(null)
     /** Entrar e sair da edição recarrega o documento: o ponto do meio da tela, para voltar a ele. */
     var voltarPara by mutableStateOf<PdfPoint?>(null)
     /** A senha é de cada arquivo: ao passar para uma cópia, vai junto a que ela tem (ou nenhuma). */

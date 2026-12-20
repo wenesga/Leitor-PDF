@@ -85,7 +85,6 @@ internal fun EstadoDoLeitor.BotaoDoLapis(modifier: Modifier) {
 /** Liga a edição na última faixa usada, e traz de volta as marcações do app que já estavam no arquivo. */
 private fun EstadoDoLeitor.ligarLapis() {
     if (editorOk) {
-        prepararFolha()
         selTexto = null
         barra = true
         reabrirMarcas()
@@ -165,7 +164,6 @@ internal fun EstadoDoLeitor.BarraDeEdicao(entrada: EntradaDoLeitor, modifier: Mo
 internal fun EstadoDoLeitor.AbrirDesenhando(entrada: EntradaDoLeitor) {
     LaunchedEffect(entrada.desenharJa, doc, editorOk) {
         if (!entrada.desenharJa || doc == null || !editorOk) return@LaunchedEffect
-        prepararFolha()
         barra = true
         recolhida = false
         desenhando = true

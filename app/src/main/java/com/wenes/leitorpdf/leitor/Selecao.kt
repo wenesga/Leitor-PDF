@@ -45,7 +45,6 @@ import androidx.compose.ui.unit.sp
 import androidx.pdf.ExperimentalPdfApi
 import androidx.pdf.PdfDocument
 import androidx.pdf.PdfPoint
-import androidx.pdf.compose.PdfViewerState
 import androidx.pdf.content.PdfPageTextContent
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -102,9 +101,9 @@ fun selecaoDosRetangulos(pagina: Int, retangulos: List<RectF>, texto: String): S
  */
 @OptIn(ExperimentalPdfApi::class)
 @Composable
-fun SelecaoTexto(
+internal fun SelecaoTexto(
     sel: SelTexto,
-    estado: PdfViewerState,
+    leitor: EstadoDoLeitor,
     doc: PdfDocument,
     cor: Color,
     onSel: (SelTexto) -> Unit,
@@ -119,14 +118,18 @@ fun SelecaoTexto(
 
     // Lê o estado do visualizador para redesenhar ao rolar ou dar zoom.
     @Suppress("UNUSED_VARIABLE")
+    val estado = leitor.estado
+    @Suppress("UNUSED_VARIABLE")
+    val acompanha2 = leitor.zoomAtual
+    @Suppress("UNUSED_VARIABLE")
     val acompanha = estado.zoom + estado.firstVisiblePage + estado.firstVisiblePageOffset.x +
         estado.firstVisiblePageOffset.y + estado.visiblePagesCount
 
     // Retângulos na tela
     val telas = sel.retangulos.mapNotNull { r ->
         try {
-            val a = estado.pdfPointToVisibleOffset(PdfPoint(sel.pagina, min(r.left, r.right), min(r.top, r.bottom)))
-            val b = estado.pdfPointToVisibleOffset(PdfPoint(sel.pagina, max(r.left, r.right), max(r.top, r.bottom)))
+            val a = leitor.naTela(PdfPoint(sel.pagina, min(r.left, r.right), min(r.top, r.bottom)))
+            val b = leitor.naTela(PdfPoint(sel.pagina, max(r.left, r.right), max(r.top, r.bottom)))
             if (a.isSpecified && b.isSpecified) Rect(a, b) else null
         } catch (_: Exception) {
             null
@@ -172,7 +175,7 @@ fun SelecaoTexto(
                                 c.consume()
                                 alvo += d
                                 // O dedo fica embaixo da linha; o ponto de seleção é o meio da linha acima.
-                                val p = estado.visibleOffsetToPdfPoint(Offset(alvo.x, alvo.y - meiaLinha))
+                                val p = leitor.naFolha(Offset(alvo.x, alvo.y - meiaLinha))
                                 if (p != null) {
                                     val atual = selAtual
                                     val a = if (esquerda) p else atual.ini
