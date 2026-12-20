@@ -21,6 +21,15 @@ internal const val DISTANCIA_DO_GIRO = 34f
  * a bolinha vai para baixo dela. [umDp] é quantos pixels vale 1 dp.
  */
 internal fun EstadoDoLeitor.bolinhaDoGiro(t: TracoPdf, umDp: Float): Offset? {
+    if (t.girada) {
+        // Forma girada: a bolinha fica acima do meio do lado de cima da moldura inclinada.
+        val m = molduraNaTela(t, 8f * umDp) ?: return null
+        val cima = (m[0] + m[1]) / 2f
+        val baixo = (m[2] + m[3]) / 2f
+        val d = cima - baixo
+        if (d.getDistance() < 1f) return null
+        return cima + d / d.getDistance() * (DISTANCIA_DO_GIRO * umDp)
+    }
     if (t.ehReta || t.curvavel) {
         // Reta e seta: a bolinha fica além da última ponta, no rumo da linha; ela gira pela primeira.
         val a = naTela(PdfPoint(t.pagina, t.pontos.first().x, t.pontos.first().y))
@@ -36,4 +45,19 @@ internal fun EstadoDoLeitor.bolinhaDoGiro(t: TracoPdf, umDp: Float): Offset? {
     if (!topo.isSpecified || !base.isSpecified) return null
     val acima = Offset(topo.x, topo.y - DISTANCIA_DO_GIRO * umDp)
     return if (acima.y >= 24f * umDp) acima else Offset(base.x, base.y + DISTANCIA_DO_GIRO * umDp)
+}
+
+/**
+ * Os cantos, na tela, da moldura inclinada de uma forma fechada girada (cima à esquerda, cima à direita,
+ * baixo à direita, baixo à esquerda), afastados [folga] pixels para fora.
+ */
+internal fun EstadoDoLeitor.molduraNaTela(t: TracoPdf, folga: Float): List<Offset>? {
+    val c = t.moldura().map { naTela(PdfPoint(t.pagina, it.x, it.y)) }
+    if (c.any { !it.isSpecified }) return null
+    val u = c[1] - c[0]
+    val v = c[3] - c[0]
+    if (u.getDistance() < 1f || v.getDistance() < 1f) return null
+    val eu = u / u.getDistance() * folga
+    val ev = v / v.getDistance() * folga
+    return listOf(c[0] - eu - ev, c[1] + eu - ev, c[2] + eu + ev, c[3] - eu + ev)
 }

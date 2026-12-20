@@ -277,7 +277,21 @@ private fun DrawScope.desenharFormaEscolhida(tela: EstadoDoLeitor, cor: Color) {
             val area = t.curva() + t.alcas()
             val a = tela.naTela(PdfPoint(t.pagina, area.minOf { it.x }, area.minOf { it.y }))
             val b = tela.naTela(PdfPoint(t.pagina, area.maxOf { it.x }, area.maxOf { it.y }))
-            if (a.isSpecified && b.isSpecified) {
+            val girada = if (t.girada) tela.molduraNaTela(t, 8.dp.toPx()) else null
+            if (girada != null) {
+                val moldura = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(girada[0].x, girada[0].y)
+                    for (k in 1..3) lineTo(girada[k].x, girada[k].y)
+                    close()
+                }
+                drawPath(
+                    moldura, cor,
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(
+                        1.5.dp.toPx(),
+                        pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx())),
+                    ),
+                )
+            } else if (a.isSpecified && b.isSpecified) {
                 val folga = 8.dp.toPx()
                 drawRoundRect(
                     cor,
@@ -296,6 +310,8 @@ private fun DrawScope.desenharFormaEscolhida(tela: EstadoDoLeitor, cor: Color) {
                     // Reta e seta giram pela primeira ponta: a linha vai dela até a bolinha.
                     tela.naTela(PdfPoint(t.pagina, t.pontos.first().x, t.pontos.first().y)).takeIf { it.isSpecified }
                         ?.let { drawLine(cor, it, g, 1.dp.toPx(), alpha = 0.5f) }
+                } else if (girada != null) {
+                    drawLine(cor, (girada[0] + girada[1]) / 2f, g, 1.5.dp.toPx())
                 } else {
                     val borda = if (a.isSpecified && g.y < a.y) Offset(g.x, a.y - 8.dp.toPx()) else null
                     if (borda != null) drawLine(cor, borda, g, 1.5.dp.toPx())

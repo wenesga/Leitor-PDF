@@ -435,7 +435,7 @@ private class GestoNaPagina(
             encaixes.encaixarPonta(outra!!, posicao, de, linha!!.ehReta || linha.semCurva)
         } else null
         // Puxando o canto de um círculo, ele pode encostar noutra forma.
-        val circulo = movendo.traco?.takeIf { alca >= 0 && it.elipse() != null }
+        val circulo = movendo.traco?.takeIf { alca >= 0 && it.elipse() != null && !it.girada }
         val tangente = if (preso == null && circulo != null) {
             encaixes.circuloTangente(
                 android.graphics.PointF(circulo.pontos.minOf { it.x }, circulo.pontos.minOf { it.y }), posicao, de,
