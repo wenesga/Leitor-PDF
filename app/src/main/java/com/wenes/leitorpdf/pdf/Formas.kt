@@ -132,7 +132,7 @@ fun contornoSeta(x1: Float, y1: Float, x2: Float, y2: Float, w: Float, tipo: Int
         }
         // Na cota, as cabeças encostam num risco atravessado em cada ponta.
         val risco = if (tipo == 5) minOf(w, tam * 0.05f) else 0f
-        val alto = maxOf(w * 4f, aba * 1.4f)
+        val alto = maxOf(w * 6f, aba * 2.1f)
         val e = risco + cabeca
         val d = tam - risco - cabeca
         val cima = listOf(p(e, aba), p(e, haste), p(d, haste), p(d, aba), p(tam - risco, 0f))
