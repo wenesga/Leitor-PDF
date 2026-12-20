@@ -216,7 +216,7 @@ private fun EstadoDoLeitor.CaixaIrParaPagina() {
         "Página", onFechar = { dialogoPagina = false }, textoAcao = "Ir",
         onAcao = {
             val n = texto.toIntOrNull()
-            if (n != null && n in 1..max(total, 1)) escopo.launch { estado.scrollToPage(n - 1) }
+            if (n != null && n in 1..max(total, 1)) escopo.launch { irParaPagina(n - 1) }
         },
     ) {
         CampoNativo(texto, dica = "1 a $total", numerico = true, selecionar = false) { texto = it.filter(Char::isDigit).take(5) }

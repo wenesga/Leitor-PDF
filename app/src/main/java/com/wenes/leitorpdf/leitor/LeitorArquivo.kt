@@ -212,6 +212,8 @@ internal fun EstadoDoLeitor.reabrirMarcas() {
 
 /** Sai do modo de marcação. As marcações ficam só na memória do documento aberto: recarrega o arquivo. */
 internal fun EstadoDoLeitor.fecharBarra() {
+    // O ponto do meio tem que ser lido antes de sair da tela própria.
+    val meio = meioDaTela()
     barra = false
     recolhida = false
     ferramenta = null
@@ -223,8 +225,8 @@ internal fun EstadoDoLeitor.fecharBarra() {
     iniciais = emptyList()
     base = null
     formMudou = false
-    voltarPara = meioDaTela()
-    estado.setHighlights(emptyList())
+    voltarPara = meio
+    destacar(emptyList())
     doc = null
     erro = null
     restaurou = false
@@ -303,7 +305,6 @@ internal fun EstadoDoLeitor.gravar(nomeEscolhido: String) {
             tempo("arquivo")
             aviso(if (noOriginal) "Salvo" else "Salvo em Documentos/Leitor PDF")
             formMudou = false
-            barra = false
             recolhida = false
             ferramenta = null
             selCaixa = null
@@ -312,6 +313,7 @@ internal fun EstadoDoLeitor.gravar(nomeEscolhido: String) {
             refazer.clear()
             val novo = destino
             if (novo != null) {
+                barra = false
                 senhasDasCopias[novo.toString()] = senha
                 entrada.onSalvou(novo)
             } else {

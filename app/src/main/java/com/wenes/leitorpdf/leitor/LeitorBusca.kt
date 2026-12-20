@@ -45,7 +45,7 @@ private fun EstadoDoLeitor.pintar(lista: List<Achado>, indice: Int) {
     // Alfa baixo escurece o amarelo sobre o texto (fica verde-oliva), então os dois são bem opacos.
     val corOutros = Color(0xE6FFF176).toArgb()
     val corAtual = Color(0xFFFFD600).toArgb()
-    estado.setHighlights(
+    destacar(
         lista.flatMapIndexed { i, a ->
             a.retangulos.map { r ->
                 Highlight(PdfRect(a.pagina, r.left, r.top, r.right, r.bottom), if (i == indice) corAtual else corOutros)
@@ -59,7 +59,7 @@ private suspend fun EstadoDoLeitor.irPara(lista: List<Achado>, indice: Int) {
     atual = indice
     pintar(lista, indice)
     val r = lista[indice].retangulos.first()
-    estado.scrollToPosition(PdfPoint(lista[indice].pagina, r.left, r.top))
+    irParaPonto(PdfPoint(lista[indice].pagina, r.left, r.top))
 }
 
 /** Procura o que está no campo, no documento inteiro, e vai ao primeiro achado. */
@@ -76,7 +76,7 @@ internal fun EstadoDoLeitor.buscar() {
         achados = lista
         buscou = true
         atual = 0
-        if (lista.isNotEmpty()) irPara(lista, 0) else estado.setHighlights(emptyList())
+        if (lista.isNotEmpty()) irPara(lista, 0) else destacar(emptyList())
     }
 }
 

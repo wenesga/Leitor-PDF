@@ -146,12 +146,12 @@ fun Leitor(
         // Modo slide: cobre a tela toda. Ao sair, o leitor volta na página em que a apresentação parou.
         val docSlide = tela.doc
         if (tela.apresentando && docSlide != null) {
-            Apresentacao(docSlide, estado.firstVisiblePage) { pagina ->
+            Apresentacao(docSlide, tela.paginaAtual) { pagina ->
                 tela.apresentando = false
                 tela.cheia = false
                 escopo.launch {
                     kotlinx.coroutines.delay(700)
-                    estado.scrollToPage(pagina)
+                    tela.irParaPagina(pagina)
                 }
             }
         }
@@ -213,10 +213,10 @@ private fun EstadoDoLeitor.BarrasDoSistema(entrada: EntradaDoLeitor) {
 /** Guarda a página atual quando a leitura para de mudar. */
 @Composable
 private fun EstadoDoLeitor.GuardarPagina(entrada: EntradaDoLeitor) {
-    LaunchedEffect(estado.firstVisiblePage, restaurou) {
+    LaunchedEffect(paginaAtual, restaurou) {
         if (restaurou) {
             delay(500)
-            entrada.onPagina(estado.firstVisiblePage)
+            entrada.onPagina(paginaAtual)
         }
     }
 }

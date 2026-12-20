@@ -86,6 +86,7 @@ private fun EstadoDoLeitor.BotoesDaEdicao(normal: Color, cinza: Color) {
                 .padding(horizontal = 18.dp, vertical = 8.dp),
         )
         Box(Modifier.weight(1f))
+        BotoesDeZoom(normal)
         IconButton(enabled = passos.isNotEmpty(), onClick = { andar(passos, refazer) }) {
             Icon(
                 Icons.AutoMirrored.Rounded.Undo, contentDescription = "Desfazer",

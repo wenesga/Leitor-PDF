@@ -106,8 +106,9 @@ internal fun Modifier.comFiltro(filtro: ColorFilter?) = drawWithContent {
 
 /** O ponto do PDF no meio da tela; no vão entre duas folhas, um pouco abaixo dele. */
 internal fun EstadoDoLeitor.meioDaTela(): PdfPoint? = listOf(0.5f, 0.56f, 0.44f).firstNotNullOfOrNull {
-    estado.visibleOffsetToPdfPoint(Offset(tamanhoPdf.width / 2f, tamanhoPdf.height * it))
-}
+    naFolha(Offset(tamanhoPdf.width / 2f, tamanhoPdf.height * it))
+} // Com a folha empurrada para o lado, o meio da tela pode estar fora dela.
+    ?: if (usaFolha && folha.pronta) PdfPoint(paginaAtual, 0f, 0f) else null
 
 /**
  * O visor com tudo o que vai por cima da folha. Só existe com o documento aberto: quando ele sai (recarregar, trocar),
@@ -150,56 +151,60 @@ internal fun EstadoDoLeitor.Visor(entrada: EntradaDoLeitor, modifier: Modifier) 
                     if (name == "autofill") null else super.getSystemService(name)
             }
         }
-        // No claro, o fundo escurece um pouco e cada folha ganha sombra, para separar uma da outra.
-        if (!entrada.noturno && MaterialTheme.colorScheme.background.luminance() > 0.5f) {
-            SombraDasPaginas(doc, estado, MaterialTheme.colorScheme.surfaceContainerHighest)
-        }
-        // O PdfViewer entrega o documento ao visor antes de ligar o formulário: a primeira página às vezes
-        // carregava nesse intervalo e vinha sem os campos. Monta vazio, já ligado, e só então recebe o PDF.
-        var visorPronto by remember { mutableStateOf(false) }
-        LaunchedEffect(Unit) { visorPronto = true }
-        androidx.compose.runtime.CompositionLocalProvider(LocalContext provides semAutofill) { PdfViewer(
-            pdfDocument = doc.takeIf { visorPronto },
-            state = estado,
-            // clipToBounds: com o espaçamento, a folha rolava por cima da barra do topo.
-            modifier = Modifier.fillMaxSize().clipToBounds(),
-            // Respiro entre a barra do topo e a primeira folha.
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 4.dp),
-            // Campos de formulário (AcroForm): o componente detecta e deixa preencher.
-            isFormFillingEnabled = true,
-            // O visor só avisa: quem grava a mudança no documento é o app.
-            onFormWidgetInfoUpdated = { info ->
-                formMudou = true
-                escopo.launch {
-                    try {
-                        (doc as? EditablePdfDocument)?.applyEdit(info)
-                    } catch (e: Exception) {
-                        android.util.Log.e("LeitorPdf", "formulário", e)
+        // Com o lápis, a folha é desenhada pela tela própria; sem ele, pelo visor do componente.
+        val docFolha = doc
+        if (usaFolha && docFolha != null) FolhaNaTela(entrada, docFolha) else {
+            // No claro, o fundo escurece um pouco e cada folha ganha sombra, para separar uma da outra.
+            if (!entrada.noturno && MaterialTheme.colorScheme.background.luminance() > 0.5f) {
+                SombraDasPaginas(doc, estado, MaterialTheme.colorScheme.surfaceContainerHighest)
+            }
+            // O PdfViewer entrega o documento ao visor antes de ligar o formulário: a primeira página às vezes
+            // carregava nesse intervalo e vinha sem os campos. Monta vazio, já ligado, e só então recebe o PDF.
+            var visorPronto by remember { mutableStateOf(false) }
+            LaunchedEffect(Unit) { visorPronto = true }
+            androidx.compose.runtime.CompositionLocalProvider(LocalContext provides semAutofill) { PdfViewer(
+                pdfDocument = doc.takeIf { visorPronto },
+                state = estado,
+                // clipToBounds: com o espaçamento, a folha rolava por cima da barra do topo.
+                modifier = Modifier.fillMaxSize().clipToBounds(),
+                // Respiro entre a barra do topo e a primeira folha.
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 4.dp),
+                // Campos de formulário (AcroForm): o componente detecta e deixa preencher.
+                isFormFillingEnabled = true,
+                // O visor só avisa: quem grava a mudança no documento é o app.
+                onFormWidgetInfoUpdated = { info ->
+                    formMudou = true
+                    escopo.launch {
+                        try {
+                            (doc as? EditablePdfDocument)?.applyEdit(info)
+                        } catch (e: Exception) {
+                            android.util.Log.e("LeitorPdf", "formulário", e)
+                        }
                     }
-                }
-            },
-            // Barra de rolagem: a bolinha vermelha. O número que anda junto com ela fica fora da tela
-            // (o número da página é o fixo, embaixo no centro).
-            fastScrollConfig = androidx.pdf.compose.FastScrollConfiguration.withDrawableIdsAndDp(
-                R.drawable.sem_indicador,
-                // Bolinha na cor de destaque (tom forte, por ser preenchida).
-                if (cheia && ocultar) R.drawable.sem_indicador else bolinhaDaRolagem(entrada.destaque),
-                (-400).dp, 4.dp,
-            ),
-            // O menu é o nosso (Selecao.kt): esconde o do componente para não piscar antes.
-            filterContextMenuComponents = { false },
-            onFirstContentLoad = {
-                // Os destaques postos antes de o documento recarregado aparecer se perdem.
-                if (barra) pintarMarcas()
-                if (zoomBase <= 0f && estado.zoom > 0f) zoomBase = estado.zoom
-                if (!restaurou) {
-                    restaurou = true
-                    val ponto = voltarPara
-                    if (recarga == 0 && entrada.paginaInicial > 0) escopo.launch { estado.scrollToPage(entrada.paginaInicial) }
-                    if (recarga > 0 && ponto != null) escopo.launch { estado.scrollToPosition(ponto) }
-                }
-            },
-        ) }
+                },
+                // Barra de rolagem: a bolinha vermelha. O número que anda junto com ela fica fora da tela
+                // (o número da página é o fixo, embaixo no centro).
+                fastScrollConfig = androidx.pdf.compose.FastScrollConfiguration.withDrawableIdsAndDp(
+                    R.drawable.sem_indicador,
+                    // Bolinha na cor de destaque (tom forte, por ser preenchida).
+                    if (cheia && ocultar) R.drawable.sem_indicador else bolinhaDaRolagem(entrada.destaque),
+                    (-400).dp, 4.dp,
+                ),
+                // O menu é o nosso (Selecao.kt): esconde o do componente para não piscar antes.
+                filterContextMenuComponents = { false },
+                onFirstContentLoad = {
+                    // Os destaques postos antes de o documento recarregado aparecer se perdem.
+                    if (barra) pintarMarcas()
+                    if (zoomBase <= 0f && estado.zoom > 0f) zoomBase = estado.zoom
+                    if (!restaurou) {
+                        restaurou = true
+                        val ponto = voltarPara
+                        if (recarga == 0 && entrada.paginaInicial > 0) escopo.launch { estado.scrollToPage(entrada.paginaInicial) }
+                        if (recarga > 0 && ponto != null) escopo.launch { estado.scrollToPosition(ponto) }
+                    }
+                },
+            ) }
+        }
         selTexto?.let { st ->
             doc?.let { d ->
                 SelecaoTexto(

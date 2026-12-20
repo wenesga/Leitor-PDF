@@ -44,11 +44,18 @@ private fun EstadoDoLeitor.marcasVisuais(): List<Highlight> = marcas.filter { it
 internal fun EstadoDoLeitor.pintarMarcas() {
     previaLinhas = emptyList()
     tracoAtual = null
-    estado.setHighlights(marcasVisuais())
+    destacar(marcasVisuais())
+}
+
+/** Põe os destaques na página, no visor do componente e na tela própria. */
+internal fun EstadoDoLeitor.destacar(lista: List<Highlight>) {
+    destaques = lista
+    estado.setHighlights(lista)
 }
 
 /** O visualizador só redesenha as páginas quando algo mexe nelas: dá um empurrãozinho de 1 pixel e volta. */
 internal fun EstadoDoLeitor.atualizarVisor() {
+    if (usaFolha) return
     escopo.launch {
         delay(60)
         estado.zoomScroll {
@@ -120,7 +127,7 @@ internal fun EstadoDoLeitor.previa(f: Ferramenta, a: PdfPoint, b: PdfPoint) {
             }
             val formas = formasMarca(a.pageNum, retangulosDoTexto(d, a, b))
             if (g == geracao) {
-                estado.setHighlights(
+                destacar(
                     marcasVisuais() +
                         formas.map { Highlight(PdfRect(a.pageNum, it.left, it.top, it.right, it.bottom), corDaMarca(f, true)) },
                 )

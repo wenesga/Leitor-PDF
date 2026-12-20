@@ -162,8 +162,12 @@ internal class EstadoDoLeitor(
     var apresentando by apresentandoSalvo
     /** O componente conta o zoom a partir de outra base: mostramos 100% no ajuste inicial da página. */
     var zoomBase by mutableStateOf(0f)
-    val zoomRelativo get() = if (zoomBase > 0f) estado.zoom / zoomBase else 1f
+    val zoomRelativo get() = if (zoomBase > 0f) zoomAtual / zoomBase else 1f
     var tamanhoPdf by mutableStateOf(IntSize.Zero)
+    /** A tela própria da folha, usada com o lápis ligado. Vive aqui para não perder o lugar quando o documento recarrega. */
+    val folha = FolhaPropria()
+    /** Destaques do marca-texto, da prévia e da busca: o visor desenha os dele, e a tela própria desenha estes. */
+    var destaques by mutableStateOf<List<androidx.pdf.Highlight>>(emptyList())
     /** Seleção de texto própria (o componente de PDF não mostra alças) e as áreas tocáveis dela. */
     var selTexto by mutableStateOf<SelTexto?>(null)
     var zonasSel by mutableStateOf(listOf<androidx.compose.ui.geometry.Rect>())

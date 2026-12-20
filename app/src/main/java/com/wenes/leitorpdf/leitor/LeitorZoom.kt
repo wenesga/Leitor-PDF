@@ -29,7 +29,7 @@ internal fun EstadoDoLeitor.liberarZoom(raiz: View): Modifier = Modifier.pointer
     awaitPointerEventScope {
         while (true) {
             awaitPointerEvent(PointerEventPass.Initial)
-            if (zoomBase <= 0f) continue
+            if (zoomBase <= 0f || usaFolha) continue
             val v = visor?.takeIf { it.isAttachedToWindow }
                 ?: (raiz.rootView as? ViewGroup)?.descendants?.filterIsInstance<PdfView>()?.firstOrNull()
                 ?: continue
@@ -42,6 +42,11 @@ internal fun EstadoDoLeitor.liberarZoom(raiz: View): Modifier = Modifier.pointer
 /** Muda o zoom mantendo o ponto [foco] (na tela) parado, e move a página por [mover] (pinça com dois dedos). */
 @OptIn(ExperimentalPdfApi::class)
 internal fun EstadoDoLeitor.zoomEm(novo: Float, foco: Offset, mover: Offset = Offset.Zero) {
+    if (usaFolha) {
+        folha.parar()
+        folha.zoomEm(novo, foco, mover, zoomBase)
+        return
+    }
     escopo.launch {
         estado.zoomScroll {
             val ponto = estado.visibleOffsetToPdfPoint(foco)

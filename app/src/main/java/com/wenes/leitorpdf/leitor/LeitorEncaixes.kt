@@ -36,7 +36,7 @@ internal class Encaixes(
             val t = m.traco ?: return@forEach
             if (m === fora || m.pagina != pagina) return@forEach
             t.imas().forEach { q ->
-                val o = tela.estado.pdfPointToVisibleOffset(PdfPoint(m.pagina, q.x, q.y))
+                val o = tela.naTela(PdfPoint(m.pagina, q.x, q.y))
                 if (o.isSpecified && (o - toque).getDistance() < menor) {
                     menor = (o - toque).getDistance()
                     melhor = q
@@ -53,7 +53,7 @@ internal class Encaixes(
     private fun igualar(de: android.graphics.PointF, ate: Offset, fora: Marca?): android.graphics.PointF? {
         tela.guiaIgual = null
         if (pagina == null || tela.escondido) return null
-        fun naTela(q: android.graphics.PointF) = tela.estado.pdfPointToVisibleOffset(PdfPoint(pagina, q.x, q.y))
+        fun naTela(q: android.graphics.PointF) = tela.naTela(PdfPoint(pagina, q.x, q.y))
         val origem = naTela(de)
         if (!origem.isSpecified) return null
         val novo = ate - origem
@@ -85,7 +85,7 @@ internal class Encaixes(
                 par = if (junto < 0) t.pontos.last() to t.pontos.first() else t.pontos.first() to t.pontos.last()
             }
         }
-        val alvo = fim?.let { tela.estado.visibleOffsetToPdfPoint(it) } ?: return null
+        val alvo = fim?.let { tela.naFolha(it) } ?: return null
         if (alvo.pageNum != pagina) return null
         val (p1, p2) = par!!
         tela.guiaIgual = listOf(
@@ -107,7 +107,7 @@ internal class Encaixes(
             val t = m.traco ?: return@forEach
             if (m === fora || !t.forma || m.pagina != pagina) return@forEach
             t.imas().forEach { q ->
-                val o = tela.estado.pdfPointToVisibleOffset(PdfPoint(m.pagina, q.x, q.y))
+                val o = tela.naTela(PdfPoint(m.pagina, q.x, q.y))
                 if (!o.isSpecified) return@forEach
                 pontas.forEach { ponta ->
                     val falta = if (deitada) o.x - ponta.x else o.y - ponta.y
@@ -129,13 +129,13 @@ internal class Encaixes(
     fun encaixarPonta(de: android.graphics.PointF, ate: Offset, fora: Marca?, reta: Boolean): android.graphics.PointF? {
         tela.guiaIgual = null
         if (pagina == null) return null
-        val origem = tela.estado.pdfPointToVisibleOffset(PdfPoint(pagina, de.x, de.y))
+        val origem = tela.naTela(PdfPoint(pagina, de.x, de.y))
         if (!origem.isSpecified) return null
         if ((ate - origem).getDistance() < 24.dp.toPx()) return null
         val ponta = if (!reta) ate else retaExata(origem.x, origem.y, ate.x, ate.y).let { Offset(it.x, it.y) }
         val deitada = kotlin.math.abs(ponta.x - origem.x) >= kotlin.math.abs(ponta.y - origem.y)
         alinhar(listOf(ponta), deitada, fora)?.let { (p, falta, q) ->
-            val alvo = tela.estado.visibleOffsetToPdfPoint(p + falta)
+            val alvo = tela.naFolha(p + falta)
             if (alvo != null && alvo.pageNum == pagina) {
                 tela.guiaIgual = listOf(PdfPoint(pagina, q.x, q.y), alvo)
                 return android.graphics.PointF(alvo.x, alvo.y)

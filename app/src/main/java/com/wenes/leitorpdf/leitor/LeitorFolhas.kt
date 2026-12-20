@@ -159,7 +159,7 @@ internal fun EstadoDoLeitor.FolhaDoMenu(entrada: EntradaDoLeitor) {
                 Rapida(Icons.Rounded.Info, "Propried.") { dialogoInfo = true }
             }
 
-            val paginaAtual = estado.firstVisiblePage
+            val paginaAtual = paginaAtual
             val temMarcador = paginaAtual in entrada.marcadores
             Secao("Marcadores")
             Cartao {
@@ -291,7 +291,7 @@ internal fun EstadoDoLeitor.FolhaDosMarcadores(entrada: EntradaDoLeitor) {
             entrada.marcadores.forEach { p ->
                 Row(
                     Modifier.fillMaxWidth()
-                        .clickable { sair { escopo.launch { estado.scrollToPage(p) } } }
+                        .clickable { sair { escopo.launch { irParaPagina(p) } } }
                         .padding(start = 24.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -324,7 +324,7 @@ internal fun EstadoDoLeitor.PainelDoSumario() {
             modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
         )
         // Capítulo em que você está: a última entrada que começa até a página atual.
-        val paginaAgora = estado.firstVisiblePage
+        val paginaAgora = paginaAtual
         val indiceAtual = sumario.indexOfLast { it.pagina <= paginaAgora }
         if (conteudo == null) Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
             androidx.compose.material3.CircularProgressIndicator(color = LocalAcento.current)
@@ -338,7 +338,7 @@ internal fun EstadoDoLeitor.PainelDoSumario() {
                     val atual = i == indiceAtual
                     Row(
                         Modifier.fillMaxWidth()
-                            .clickable { sair { escopo.launch { estado.scrollToPage(e.pagina) } } }
+                            .clickable { sair { escopo.launch { irParaPagina(e.pagina) } } }
                             .padding(start = (16 + e.nivel * 16).dp, end = 16.dp, top = 12.dp, bottom = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {

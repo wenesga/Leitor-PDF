@@ -56,7 +56,7 @@ internal fun EstadoDoLeitor.ContadorDePaginas(modifier: Modifier) {
     ) {
         Icon(Icons.Rounded.MenuBook, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
         Text(
-            "${estado.firstVisiblePage + 1} / ${doc?.pageCount ?: 0}",
+            "${paginaAtual + 1} / ${doc?.pageCount ?: 0}",
             color = Color.White,
             style = MaterialTheme.typography.titleSmall,
             modifier = Modifier.padding(start = 8.dp),
@@ -85,6 +85,8 @@ internal fun EstadoDoLeitor.BotaoDoLapis(modifier: Modifier) {
 /** Liga a edição na última faixa usada, e traz de volta as marcações do app que já estavam no arquivo. */
 private fun EstadoDoLeitor.ligarLapis() {
     if (editorOk) {
+        prepararFolha()
+        selTexto = null
         barra = true
         reabrirMarcas()
         recolhida = false
@@ -163,6 +165,7 @@ internal fun EstadoDoLeitor.BarraDeEdicao(entrada: EntradaDoLeitor, modifier: Mo
 internal fun EstadoDoLeitor.AbrirDesenhando(entrada: EntradaDoLeitor) {
     LaunchedEffect(entrada.desenharJa, doc, editorOk) {
         if (!entrada.desenharJa || doc == null || !editorOk) return@LaunchedEffect
+        prepararFolha()
         barra = true
         recolhida = false
         desenhando = true
@@ -174,9 +177,9 @@ internal fun EstadoDoLeitor.AbrirDesenhando(entrada: EntradaDoLeitor) {
 /** Mede o texto da página antes do primeiro traço: na hora de marcar, isso demorava. */
 @Composable
 internal fun EstadoDoLeitor.MedirTextoAntes(medidor: Medidor) {
-    LaunchedEffect(barra, estado.firstVisiblePage, medidor) {
+    LaunchedEffect(barra, paginaAtual, medidor) {
         if (!barra) return@LaunchedEffect
-        val primeira = estado.firstVisiblePage
+        val primeira = paginaAtual
         val total = doc?.pageCount ?: return@LaunchedEffect
         withContext(Dispatchers.IO) {
             for (p in primeira..min(primeira + 1, total - 1)) medidor.glifos(p)

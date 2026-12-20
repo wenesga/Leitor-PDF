@@ -55,6 +55,7 @@ internal fun EstadoDoLeitor.MarcacoesNaPagina() {
         // Lê o estado do visualizador para redesenhar ao rolar ou dar zoom.
         @Suppress("UNUSED_VARIABLE") val acompanha =
             estado.zoom + estado.firstVisiblePage + estado.firstVisiblePageOffset.x + estado.firstVisiblePageOffset.y + estado.visiblePagesCount
+        if (usaFolha) destaques.forEach { desenharDestaque(tela, it) }
         (marcas.flatMap { it.linhas } + previaLinhas).forEach { desenharLinha(tela, it) }
         if (!escondido) (marcas.mapNotNull { it.traco } + listOfNotNull(tracoAtual)).forEach { desenharTraco(tela, it) }
         desenharNosCampos(tela)
@@ -64,12 +65,25 @@ internal fun EstadoDoLeitor.MarcacoesNaPagina() {
     }
 }
 
+/** Bloco do marca-texto ou da busca na tela própria, escurecendo o papel sem apagar a letra. */
+private fun DrawScope.desenharDestaque(tela: EstadoDoLeitor, h: androidx.pdf.Highlight) {
+    val a = tela.naTela(PdfPoint(h.area.pageNum, h.area.left, h.area.top))
+    val b = tela.naTela(PdfPoint(h.area.pageNum, h.area.right, h.area.bottom))
+    if (a.isSpecified && b.isSpecified) {
+        drawRect(
+            Color(h.color), topLeft = Offset(minOf(a.x, b.x), minOf(a.y, b.y)),
+            size = androidx.compose.ui.geometry.Size(kotlin.math.abs(b.x - a.x), kotlin.math.abs(b.y - a.y)),
+            blendMode = androidx.compose.ui.graphics.BlendMode.Multiply,
+        )
+    }
+}
+
 /** Riscado e sublinhado: linhas vetoriais, nítidas em qualquer zoom. */
 private fun DrawScope.desenharLinha(tela: EstadoDoLeitor, l: LinhaPdf) {
     try {
-        val ini = tela.estado.pdfPointToVisibleOffset(PdfPoint(l.pagina, l.x1, l.y))
-        val fimL = tela.estado.pdfPointToVisibleOffset(PdfPoint(l.pagina, l.x2, l.y2))
-        val abaixo = tela.estado.pdfPointToVisibleOffset(PdfPoint(l.pagina, l.x1, l.y + 10f))
+        val ini = tela.naTela(PdfPoint(l.pagina, l.x1, l.y))
+        val fimL = tela.naTela(PdfPoint(l.pagina, l.x2, l.y2))
+        val abaixo = tela.naTela(PdfPoint(l.pagina, l.x1, l.y + 10f))
         if (ini.isSpecified && fimL.isSpecified && abaixo.isSpecified) {
             val pxPorPt = (abaixo.y - ini.y) / 10f
             drawLine(Color(l.cor), ini, fimL, strokeWidth = max(1f, l.espessura * pxPorPt))
@@ -81,10 +95,10 @@ private fun DrawScope.desenharLinha(tela: EstadoDoLeitor, l: LinhaPdf) {
 /** Desenhos à mão e formas: um caminho só por traço, para o marcador não escurecer nas emendas. */
 private fun DrawScope.desenharTraco(tela: EstadoDoLeitor, t: TracoPdf) {
     try {
-        val pxs = t.pontos.map { tela.estado.pdfPointToVisibleOffset(PdfPoint(t.pagina, it.x, it.y)) }
+        val pxs = t.pontos.map { tela.naTela(PdfPoint(t.pagina, it.x, it.y)) }
         val a = pxs.firstOrNull() ?: return
         if (pxs.any { !it.isSpecified }) return
-        val b = tela.estado.pdfPointToVisibleOffset(PdfPoint(t.pagina, t.pontos.first().x, t.pontos.first().y + 10f))
+        val b = tela.naTela(PdfPoint(t.pagina, t.pontos.first().x, t.pontos.first().y + 10f))
         if (!b.isSpecified) return
         val grossura = max(1f, t.espessura * (b.y - a.y) / 10f)
         // A seta é uma figura cheia; os outros traços são linhas.
@@ -177,8 +191,8 @@ private fun DrawScope.desenharNosCampos(tela: EstadoDoLeitor) {
     if (tela.base == null) tela.conteudo?.campos?.groupBy { it.pagina }?.forEach { (pagina, campos) ->
         val recorte = androidx.compose.ui.graphics.Path()
         campos.forEach {
-            val a = tela.estado.pdfPointToVisibleOffset(PdfPoint(pagina, it.area.left, it.area.top))
-            val b = tela.estado.pdfPointToVisibleOffset(PdfPoint(pagina, it.area.right, it.area.bottom))
+            val a = tela.naTela(PdfPoint(pagina, it.area.left, it.area.top))
+            val b = tela.naTela(PdfPoint(pagina, it.area.right, it.area.bottom))
             if (a.isSpecified && b.isSpecified) recorte.addRect(androidx.compose.ui.geometry.Rect(a, b))
         }
         if (!recorte.isEmpty) clipPath(recorte) {
@@ -186,8 +200,8 @@ private fun DrawScope.desenharNosCampos(tela: EstadoDoLeitor) {
                 m.linhas.filter { it.pagina == pagina }.forEach { desenharLinha(tela, it) }
                 m.traco?.takeIf { it.pagina == pagina }?.let { desenharTraco(tela, it) }
                 m.caixa?.takeIf { it.pagina == pagina }?.let { c ->
-                    val a = tela.estado.pdfPointToVisibleOffset(PdfPoint(pagina, c.x, c.y))
-                    val b = tela.estado.pdfPointToVisibleOffset(PdfPoint(pagina, c.x, c.y + 10f))
+                    val a = tela.naTela(PdfPoint(pagina, c.x, c.y))
+                    val b = tela.naTela(PdfPoint(pagina, c.x, c.y + 10f))
                     if (a.isSpecified && b.isSpecified) desenharCaixa(drawContext.canvas.nativeCanvas, c, a.x, a.y, (b.y - a.y) / 10f)
                 }
             }
@@ -200,8 +214,8 @@ private fun DrawScope.desenharGuias(tela: EstadoDoLeitor, cor: Color) {
     // De ponta a ponta quando a reta que está sendo puxada encaixa.
     (tela.tracoAtual ?: tela.selForma?.traco?.takeIf { tela.esticando })?.takeIf { it.ehReta || it.semCurva }?.let { t ->
         try {
-            val de = tela.estado.pdfPointToVisibleOffset(PdfPoint(t.pagina, t.pontos[0].x, t.pontos[0].y))
-            val ate = tela.estado.pdfPointToVisibleOffset(PdfPoint(t.pagina, t.pontos.last().x, t.pontos.last().y))
+            val de = tela.naTela(PdfPoint(t.pagina, t.pontos[0].x, t.pontos[0].y))
+            val ate = tela.naTela(PdfPoint(t.pagina, t.pontos.last().x, t.pontos.last().y))
             val ax = kotlin.math.abs(t.pontos.last().x - t.pontos[0].x)
             val ay = kotlin.math.abs(t.pontos.last().y - t.pontos[0].y)
             val encaixada = ax == 0f || ay == 0f || kotlin.math.abs(ax - ay) < 0.05f
@@ -218,8 +232,8 @@ private fun DrawScope.desenharGuias(tela: EstadoDoLeitor, cor: Color) {
             val y0 = t.pontos.minOf { it.y }
             val x1 = t.pontos.maxOf { it.x }
             val y1 = t.pontos.maxOf { it.y }
-            val de = tela.estado.pdfPointToVisibleOffset(PdfPoint(t.pagina, x0, y0))
-            val ate = tela.estado.pdfPointToVisibleOffset(PdfPoint(t.pagina, x1, y1))
+            val de = tela.naTela(PdfPoint(t.pagina, x0, y0))
+            val ate = tela.naTela(PdfPoint(t.pagina, x1, y1))
             if (de.isSpecified && ate.isSpecified && ate != de && kotlin.math.abs((x1 - x0) - (y1 - y0)) < 0.5f) {
                 guiaDePontaAPonta(de, ate, cor)
             }
@@ -227,7 +241,7 @@ private fun DrawScope.desenharGuias(tela: EstadoDoLeitor, cor: Color) {
         }
     }
     tela.guiaIgual?.let { g ->
-        val o = g.map { tela.estado.pdfPointToVisibleOffset(it) }
+        val o = g.map { tela.naTela(it) }
         if (o.all { it.isSpecified }) {
             val tracado = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx()))
             for (i in 0 until o.size step 2) {
@@ -236,7 +250,7 @@ private fun DrawScope.desenharGuias(tela: EstadoDoLeitor, cor: Color) {
         }
     }
     tela.imaAtivo?.let {
-        val o = tela.estado.pdfPointToVisibleOffset(it)
+        val o = tela.naTela(it)
         if (o.isSpecified) {
             drawCircle(cor, 9.dp.toPx(), o, style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()))
         }
@@ -259,8 +273,8 @@ private fun DrawScope.desenharFormaEscolhida(tela: EstadoDoLeitor, cor: Color) {
         val t = escolhida.traco!!
         try {
             val area = t.curva() + t.alcas()
-            val a = tela.estado.pdfPointToVisibleOffset(PdfPoint(t.pagina, area.minOf { it.x }, area.minOf { it.y }))
-            val b = tela.estado.pdfPointToVisibleOffset(PdfPoint(t.pagina, area.maxOf { it.x }, area.maxOf { it.y }))
+            val a = tela.naTela(PdfPoint(t.pagina, area.minOf { it.x }, area.minOf { it.y }))
+            val b = tela.naTela(PdfPoint(t.pagina, area.maxOf { it.x }, area.maxOf { it.y }))
             if (a.isSpecified && b.isSpecified) {
                 val folga = 8.dp.toPx()
                 drawRoundRect(
@@ -276,7 +290,7 @@ private fun DrawScope.desenharFormaEscolhida(tela: EstadoDoLeitor, cor: Color) {
             }
             // Alças para mudar o tamanho.
             t.alcas().forEach {
-                val p = tela.estado.pdfPointToVisibleOffset(PdfPoint(t.pagina, it.x, it.y))
+                val p = tela.naTela(PdfPoint(t.pagina, it.x, it.y))
                 if (p.isSpecified) {
                     drawCircle(Color.White, 8.dp.toPx(), p)
                     drawCircle(cor, 6.dp.toPx(), p)
@@ -293,8 +307,8 @@ private fun DrawScope.desenharCaixas(tela: EstadoDoLeitor, cor: Color) {
         val c = m.caixa ?: return@forEach
         val r = m.formas.first()
         try {
-            val a = tela.estado.pdfPointToVisibleOffset(PdfPoint(m.pagina, r.left, r.top))
-            val b = tela.estado.pdfPointToVisibleOffset(PdfPoint(m.pagina, r.right, r.bottom))
+            val a = tela.naTela(PdfPoint(m.pagina, r.left, r.top))
+            val b = tela.naTela(PdfPoint(m.pagina, r.right, r.bottom))
             if (a.isSpecified && b.isSpecified && r.width() > 0f) {
                 // Desenhado em vetor a cada quadro: fica nítido em qualquer zoom.
                 desenharCaixa(drawContext.canvas.nativeCanvas, c, a.x, a.y, (b.x - a.x) / r.width())
@@ -307,7 +321,7 @@ private fun DrawScope.desenharCaixas(tela: EstadoDoLeitor, cor: Color) {
                     drawCircle(Color.White, 11.dp.toPx(), center = b)
                     drawCircle(cor, 8.dp.toPx(), center = b)
                     // Alça do meio do lado direito: só a largura.
-                    val lado = tela.estado.pdfPointToVisibleOffset(PdfPoint(m.pagina, r.right, (r.top + r.bottom) / 2f))
+                    val lado = tela.naTela(PdfPoint(m.pagina, r.right, (r.top + r.bottom) / 2f))
                     if (lado.isSpecified) {
                         drawCircle(Color.White, 9.dp.toPx(), center = lado)
                         drawCircle(cor, 6.dp.toPx(), center = lado)

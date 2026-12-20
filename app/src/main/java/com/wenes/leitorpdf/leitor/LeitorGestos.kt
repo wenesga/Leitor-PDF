@@ -54,7 +54,7 @@ internal fun EstadoDoLeitor.gestoDeMarcacao(): Modifier = Modifier.pointerInput(
             val desenhaAqui = f == Ferramenta.Caneta || f == Ferramenta.Marcador || f == Ferramenta.Formas
             if (desenhaAqui && entrada.somenteCaneta && down.type != PointerType.Stylus) return@awaitEachGesture
             down.consume()
-            val inicio = estado.visibleOffsetToPdfPoint(down.position)
+            val inicio = naFolha(down.position)
             val deCaixa = f == Ferramenta.Texto || f == Ferramenta.Comentario
             if (deCaixa && inicio != null && moverCaixa(this@gestoDeMarcacao, down, inicio)) return@awaitEachGesture
             gesto = GestoNaPagina(this@gestoDeMarcacao, f, down, inicio, this@pointerInput, viewConfiguration.touchSlop)
@@ -80,8 +80,8 @@ private suspend fun AwaitPointerEventScope.moverCaixa(tela: EstadoDoLeitor, down
     var lado = false
     if (sel != null && sel.pagina == inicio.pageNum) {
         val r = sel.formas.first()
-        val canto = tela.estado.pdfPointToVisibleOffset(PdfPoint(sel.pagina, r.right, r.bottom))
-        val meioLado = tela.estado.pdfPointToVisibleOffset(PdfPoint(sel.pagina, r.right, (r.top + r.bottom) / 2f))
+        val canto = tela.naTela(PdfPoint(sel.pagina, r.right, r.bottom))
+        val meioLado = tela.naTela(PdfPoint(sel.pagina, r.right, (r.top + r.bottom) / 2f))
         if (canto.isSpecified && (canto - down.position).getDistance() < 28.dp.toPx()) {
             alvo = sel
             redim = true
@@ -124,7 +124,7 @@ private suspend fun AwaitPointerEventScope.moverCaixa(tela: EstadoDoLeitor, down
             c.consume()
             if (!mexeu && (c.position - down.position).getDistance() > viewConfiguration.touchSlop) mexeu = true
             if (mexeu) {
-                val pos = tela.estado.visibleOffsetToPdfPoint(c.position)
+                val pos = tela.naFolha(c.position)
                 if (pos != null && pos.pageNum == orig.pagina) {
                     val nova = if (redim) {
                         val e = (orig.escala * (pos.x - orig.x) / larg0).coerceIn(0.4f, 6f)
@@ -244,7 +244,7 @@ private class GestoNaPagina(
         if (f == Ferramenta.Marcar || f == Ferramenta.Sublinhar || f == Ferramenta.Riscar) tela.painelPincel = false
         val escolhida = tela.selForma?.takeIf { ehForma && !tela.escondido && it in tela.marcas }
         alca = escolhida?.traco?.let { t ->
-            t.alcas().map { tela.estado.pdfPointToVisibleOffset(PdfPoint(t.pagina, it.x, it.y)) }
+            t.alcas().map { tela.naTela(PdfPoint(t.pagina, it.x, it.y)) }
                 .indexOfFirst { it.isSpecified && (it - down.position).getDistance() < 24.dp.toPx() }
         } ?: -1
         tela.esticando = false
@@ -296,7 +296,7 @@ private class GestoNaPagina(
             }
             suave2
         }
-        val p = tela.estado.visibleOffsetToPdfPoint(alvo) ?: return
+        val p = tela.naFolha(alvo) ?: return
         if (inicio == null || p.pageNum != inicio.pageNum) return
         if (ehForma) {
             pontos.clear()
@@ -318,7 +318,7 @@ private class GestoNaPagina(
         }
         val u = pontos.lastOrNull()
         // Pontos quase em cima um do outro não mudam o desenho.
-        if (u == null || kotlin.math.hypot(p.x - u.x, p.y - u.y) > min(0.6f, 1.1f / tela.estado.zoom)) pontos.add(android.graphics.PointF(p.x, p.y))
+        if (u == null || kotlin.math.hypot(p.x - u.x, p.y - u.y) > min(0.6f, 1.1f / tela.zoomAtual)) pontos.add(android.graphics.PointF(p.x, p.y))
     }
 
     private fun tracoDe() = TracoPdf(
@@ -334,8 +334,8 @@ private class GestoNaPagina(
             // Com uma caixa selecionada, a pinça muda o tamanho dela (e não o zoom da página).
             tela.trocarCaixa(sp, cp.copia(escala = (cp.escala * fator).coerceIn(0.4f, 6f)))
         } else {
-            val base = if (tela.zoomBase > 0f) tela.zoomBase else tela.estado.zoom
-            val novo = (tela.estado.zoom * fator).coerceIn(base * 0.25f, base * ZOOM_MAXIMO)
+            val base = if (tela.zoomBase > 0f) tela.zoomBase else tela.zoomAtual
+            val novo = (tela.zoomAtual * fator).coerceIn(base * 0.25f, base * ZOOM_MAXIMO)
             tela.zoomEm(novo, centro, mover)
         }
     }
@@ -343,7 +343,7 @@ private class GestoNaPagina(
     /** O dedo andou (ou soltou). */
     fun andar(c: PointerInputChange) {
         if (modo == Modo.Esperando && (c.position - down.position).getDistance() > folgaDoToque) modo = Modo.Marcando
-        tela.estado.visibleOffsetToPdfPoint(c.position)?.let { fim = it }
+        tela.naFolha(c.position)?.let { fim = it }
         if (movendo != null) {
             if (modo == Modo.Marcando) mexerNaForma(c.position)
         } else if (desenho) {
@@ -365,7 +365,7 @@ private class GestoNaPagina(
         inicio?.let { tela.apagarEm(it) }
         val passos = ((posicao - anterior).getDistance() / 6.dp.toPx()).toInt().coerceIn(1, 40)
         for (i in 1..passos) {
-            tela.estado.visibleOffsetToPdfPoint(anterior + (posicao - anterior) * (i / passos.toFloat()))
+            tela.naFolha(anterior + (posicao - anterior) * (i / passos.toFloat()))
                 ?.let { tela.apagarEm(it) }
         }
         anterior = posicao
@@ -374,7 +374,7 @@ private class GestoNaPagina(
     /** Arrasta a forma inteira, ou puxa uma alça dela, com os mesmos encaixes de quando é desenhada. */
     private fun mexerNaForma(posicao: Offset) {
         val movendo = movendo ?: return
-        val p = tela.estado.visibleOffsetToPdfPoint(posicao) ?: return
+        val p = tela.naFolha(posicao) ?: return
         val de = movida ?: return
         if (inicio == null || p.pageNum != inicio.pageNum) return
         val i = tela.marcas.indexOf(de)
@@ -400,13 +400,13 @@ private class GestoNaPagina(
         val inteira = movendo.traco?.takeIf { alca < 0 && (it.ehReta || it.curvavel || it.seta == ARCO) }
         if (inteira != null) {
             val movidas = listOf(inteira.pontos.first(), inteira.pontos.last()).map {
-                tela.estado.pdfPointToVisibleOffset(PdfPoint(inicio.pageNum, it.x + dx, it.y + dy))
+                tela.naTela(PdfPoint(inicio.pageNum, it.x + dx, it.y + dy))
             }
             if (movidas.all { it.isSpecified }) {
                 val deitada = kotlin.math.abs(movidas[1].x - movidas[0].x) >= kotlin.math.abs(movidas[1].y - movidas[0].y)
                 encaixes.alinhar(movidas, deitada, de)?.let { (ponta, falta, q) ->
-                    val antes = tela.estado.visibleOffsetToPdfPoint(ponta)
-                    val depois = tela.estado.visibleOffsetToPdfPoint(ponta + falta)
+                    val antes = tela.naFolha(ponta)
+                    val depois = tela.naFolha(ponta + falta)
                     if (antes != null && depois != null) {
                         dx += depois.x - antes.x
                         dy += depois.y - antes.y
@@ -474,8 +474,8 @@ private class GestoNaPagina(
     private fun cotaEm(toque: Offset, pagina: Int): Marca? {
         return tela.marcas.lastOrNull { m ->
             val t = m.traco?.takeIf { it.seta == COTA && m.pagina == pagina } ?: return@lastOrNull false
-            val a = tela.estado.pdfPointToVisibleOffset(PdfPoint(m.pagina, t.pontos.first().x, t.pontos.first().y))
-            val b = tela.estado.pdfPointToVisibleOffset(PdfPoint(m.pagina, t.pontos.last().x, t.pontos.last().y))
+            val a = tela.naTela(PdfPoint(m.pagina, t.pontos.first().x, t.pontos.first().y))
+            val b = tela.naTela(PdfPoint(m.pagina, t.pontos.last().x, t.pontos.last().y))
             if (!a.isSpecified || !b.isSpecified) return@lastOrNull false
             val comprimento = kotlin.math.hypot(t.pontos.last().x - t.pontos.first().x, t.pontos.last().y - t.pontos.first().y)
             if (comprimento < 1f) return@lastOrNull false
