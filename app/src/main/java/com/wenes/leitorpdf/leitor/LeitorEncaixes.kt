@@ -152,7 +152,13 @@ internal class Encaixes(
         }
         val ponta = if (!reta) ate else retaExata(origem.x, origem.y, ate.x, ate.y).let { Offset(it.x, it.y) }
         val deitada = kotlin.math.abs(ponta.x - origem.x) >= kotlin.math.abs(ponta.y - origem.y)
-        alinhar(listOf(ponta), deitada, fora)?.let { (p, falta, q) ->
+        // Linha num ângulo que encaixou (15, 30, 45, 60...): alinhar com o ponto de outra forma anda ao longo dela,
+        // senão o ângulo exato se perderia.
+        val rumo = ponta - origem
+        val inclinada = reta && kotlin.math.abs(rumo.x) > 0.5f && kotlin.math.abs(rumo.y) > 0.5f &&
+            com.wenes.leitorpdf.pdf.pontaNoAngulo(ate.x - origem.x, ate.y - origem.y) != null
+        alinhar(listOf(ponta), deitada, fora)?.let { (p, falta0, q) ->
+            val falta = if (!inclinada) falta0 else rumo * (if (deitada) falta0.x / rumo.x else falta0.y / rumo.y)
             val alvo = tela.naFolha(p + falta)
             if (alvo != null && alvo.pageNum == pagina) {
                 tela.guiaIgual = listOf(PdfPoint(pagina, q.x, q.y), alvo)
