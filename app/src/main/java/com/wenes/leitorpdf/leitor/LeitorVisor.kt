@@ -52,7 +52,6 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.pdf.EditablePdfDocument
@@ -138,22 +137,10 @@ internal fun EstadoDoLeitor.Visor(entrada: EntradaDoLeitor, modifier: Modifier) 
             ) ocultar = !ocultar
         }
     }
-    // No claro, o fundo escurece um pouco e cada folha ganha sombra, para separar uma da outra.
-    val comSombra = !entrada.noturno && MaterialTheme.colorScheme.background.luminance() > 0.5f
     val raiz = androidx.compose.ui.platform.LocalView.current
-    // Fechou a edição ou a folha voltou a caber na tela: sem folga.
-    val cabe = zoomRelativo <= 1.01f
-    LaunchedEffect(barra, cabe) { if (!barra || cabe) folga = Offset.Zero }
-    // A caixa de fora fica parada e recorta; a de dentro anda com a folga (margem puxada para o meio).
     Box(
-        modifier.clipToBounds().comFiltro(if (entrada.noturno) CORES_INVERTIDAS else null)
-            .then(if (comSombra) Modifier.background(MaterialTheme.colorScheme.surfaceContainerHighest) else Modifier)
-            .then(dedosNaFolha()),
-    ) {
-    Box(
-        Modifier.fillMaxSize().graphicsLayer { translationX = folga.x; translationY = folga.y }
-            .then(liberarZoom(raiz)).then(gestoDeMarcacao()).then(toqueFecha).then(toqueOculta)
-            .onSizeChanged { tamanhoPdf = it },
+        modifier.comFiltro(if (entrada.noturno) CORES_INVERTIDAS else null)
+            .then(liberarZoom(raiz)).then(gestoDeMarcacao()).then(toqueFecha).then(toqueOculta).onSizeChanged { tamanhoPdf = it },
     ) {
         // O visor pede o preenchimento automático (gerenciador de senhas) a cada toque num campo do
         // formulário, e o Android mostra "Não é possível preencher". Sem o serviço, ele não pede.
@@ -163,7 +150,8 @@ internal fun EstadoDoLeitor.Visor(entrada: EntradaDoLeitor, modifier: Modifier) 
                     if (name == "autofill") null else super.getSystemService(name)
             }
         }
-        if (comSombra) {
+        // No claro, o fundo escurece um pouco e cada folha ganha sombra, para separar uma da outra.
+        if (!entrada.noturno && MaterialTheme.colorScheme.background.luminance() > 0.5f) {
             SombraDasPaginas(doc, estado, MaterialTheme.colorScheme.surfaceContainerHighest)
         }
         // O PdfViewer entrega o documento ao visor antes de ligar o formulário: a primeira página às vezes
@@ -226,7 +214,6 @@ internal fun EstadoDoLeitor.Visor(entrada: EntradaDoLeitor, modifier: Modifier) 
             }
         }
         MarcacoesNaPagina()
-    }
     }
 }
 

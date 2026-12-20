@@ -326,8 +326,6 @@ private class GestoNaPagina(
         if (!ehForma) 0 else tela.forma.seta,
     )
 
-    private var folgaVista = tela.folga
-
     /** Dois dedos: zoom e rolagem da página. */
     fun pincar(fator: Float, centro: Offset, mover: Offset) {
         val sp = tela.selCaixa
@@ -338,10 +336,7 @@ private class GestoNaPagina(
         } else {
             val base = if (tela.zoomBase > 0f) tela.zoomBase else tela.estado.zoom
             val novo = (tela.estado.zoom * fator).coerceIn(base * 0.25f, base * ZOOM_MAXIMO)
-            // [mover] vem medido na folha; se a folga a moveu desde o último evento, soma o que ela andou.
-            val naTela = mover + (tela.folga - folgaVista)
-            folgaVista = tela.folga
-            tela.zoomEm(novo, centro, naTela)
+            tela.zoomEm(novo, centro, mover)
         }
     }
 
