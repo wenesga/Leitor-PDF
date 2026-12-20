@@ -292,18 +292,16 @@ private fun DrawScope.desenharFormaEscolhida(tela: EstadoDoLeitor, corDoTema: Co
                     moldura, cor,
                     style = androidx.compose.ui.graphics.drawscope.Stroke(0.8.dp.toPx()),
                 )
-            } else if (a.isSpecified && b.isSpecified) {
-                val folga = 8.dp.toPx()
-                drawRoundRect(
-                    cor,
-                    topLeft = a - Offset(folga, folga),
-                    size = androidx.compose.ui.geometry.Size(b.x - a.x + 2 * folga, b.y - a.y + 2 * folga),
-                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(8.dp.toPx()),
-                    style = androidx.compose.ui.graphics.drawscope.Stroke(
-                        1.5.dp.toPx(),
-                        pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx())),
-                    ),
-                )
+            } else {
+                // Reta, seta, cota e arco: uma linha fina de seleção sobre a própria forma, sem caixa em volta.
+                val ptsTela = t.curva().map { tela.naTela(PdfPoint(t.pagina, it.x, it.y)) }.filter { it.isSpecified }
+                if (ptsTela.size >= 2) {
+                    val caminho = androidx.compose.ui.graphics.Path().apply {
+                        moveTo(ptsTela[0].x, ptsTela[0].y)
+                        for (k in 1 until ptsTela.size) lineTo(ptsTela[k].x, ptsTela[k].y)
+                    }
+                    drawPath(caminho, cor, style = androidx.compose.ui.graphics.drawscope.Stroke(0.8.dp.toPx()))
+                }
             }
             // A bolinha de girar, acima da forma, ligada à moldura por um traço.
             tela.bolinhaDoGiro(t, 1.dp.toPx())?.let { g ->

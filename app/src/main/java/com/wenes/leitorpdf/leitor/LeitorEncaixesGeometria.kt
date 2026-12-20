@@ -212,7 +212,33 @@ internal fun Encaixes.paraleloAoLado(de: PointF, ate: Offset, fora: Marca?): Poi
         }
     }
     val r = melhor ?: return null
-    return naFolhaPt(Pt(origem.x + kotlin.math.cos(r) * n, origem.y + kotlin.math.sin(r) * n))
+    val cs = kotlin.math.cos(r)
+    val sn = kotlin.math.sin(r)
+    // O comprimento gruda na linha que sai de um canto das formas por perto, em ângulo reto com a cota (extensão da cota).
+    var tam = n
+    var canto: Pt? = null
+    var folga = 10.dp.toPx()
+    vizinhas(Offset(ate.x, ate.y), fora, 90.dp.toPx()).forEach { t ->
+        segmentosNaTela(t).forEach { (a, b) ->
+            listOf(a, b).forEach { q ->
+                val s = (q.x - origem.x) * cs + (q.y - origem.y) * sn
+                if (s > 24.dp.toPx() && abs(s - n) < folga) {
+                    folga = abs(s - n)
+                    tam = s
+                    canto = q
+                }
+            }
+        }
+    }
+    val fim = Pt(origem.x + cs * tam, origem.y + sn * tam)
+    canto?.let { c ->
+        val pc = naFolhaPt(c)
+        val pf = naFolhaPt(fim)
+        if (pc != null && pf != null && pagina != null) {
+            tela.guiaIgual = listOf(PdfPoint(pagina, pc.x, pc.y), PdfPoint(pagina, pf.x, pf.y))
+        }
+    }
+    return naFolhaPt(fim)
 }
 
 /**

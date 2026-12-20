@@ -314,13 +314,26 @@ class TracoPdf(
 
     /** Verdadeiro se o ponto está dentro do retângulo que envolve o traço. */
     fun envolve(x: Float, y: Float): Boolean {
+        // Linha, seta, cota e arco: só vale em cima da própria linha, não na caixa vazia em volta (que pode ser enorme na diagonal).
+        if (!fechada) return toca(x, y, 14f)
+        // Figura girada: só dentro da moldura inclinada.
+        if (girada) {
+            val m = moldura()
+            var dentro = false
+            var j = m.size - 1
+            for (i in m.indices) {
+                if ((m[i].y > y) != (m[j].y > y) && x < (m[j].x - m[i].x) * (y - m[i].y) / (m[j].y - m[i].y) + m[i].x) dentro = !dentro
+                j = i
+            }
+            return dentro || toca(x, y, 8f)
+        }
         val q = curva()
         return x >= q.minOf { it.x } - 8f && x <= q.maxOf { it.x } + 8f && y >= q.minOf { it.y } - 8f && y <= q.maxOf { it.y } + 8f
     }
 
     /** Verdadeiro se o ponto está em cima do traço (e não só dentro da área em volta dele). */
-    fun toca(x: Float, y: Float): Boolean {
-        val folga = maxOf(espessura / 2f, 8f)
+    fun toca(x: Float, y: Float, minimo: Float = 8f): Boolean {
+        val folga = maxOf(espessura / 2f, minimo)
         val linha = curva()
         return linha.indices.any { i ->
             val a = linha[i]
