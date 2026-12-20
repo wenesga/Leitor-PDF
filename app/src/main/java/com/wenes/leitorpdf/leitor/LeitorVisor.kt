@@ -139,6 +139,7 @@ internal fun EstadoDoLeitor.Visor(entrada: EntradaDoLeitor, modifier: Modifier) 
     ) {
         // A folha é desenhada pela tela própria, também com formulário.
         doc?.let { FolhaNaTela(entrada, it) }
+        CampoNaFolha()
         selTexto?.let { st ->
             doc?.let { d ->
                 SelecaoTexto(
