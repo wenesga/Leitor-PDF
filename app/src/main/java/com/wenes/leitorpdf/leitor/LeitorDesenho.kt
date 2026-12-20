@@ -318,11 +318,11 @@ private fun DrawScope.desenharFormaEscolhida(tela: EstadoDoLeitor, corDoTema: Co
                     if (borda != null) drawLine(cor, borda, g, 1.5.dp.toPx())
                 }
                 // O botão de girar: círculo com uma seta que dá a volta.
-                drawCircle(Color.White, 14.dp.toPx(), g)
-                drawCircle(cor, 12.dp.toPx(), g)
-                val raio = 6.dp.toPx()
+                drawCircle(Color.White, 11.dp.toPx(), g)
+                drawCircle(cor, 11.dp.toPx(), g, style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx()))
+                val raio = 5.dp.toPx()
                 drawArc(
-                    Color.White, startAngle = 20f, sweepAngle = 290f, useCenter = false,
+                    cor, startAngle = 20f, sweepAngle = 290f, useCenter = false,
                     topLeft = g - Offset(raio, raio), size = androidx.compose.ui.geometry.Size(2 * raio, 2 * raio),
                     style = androidx.compose.ui.graphics.drawscope.Stroke(1.8.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round),
                 )
@@ -336,7 +336,7 @@ private fun DrawScope.desenharFormaEscolhida(tela: EstadoDoLeitor, corDoTema: Co
                     lineTo(ponta.x + sn * 4.dp.toPx(), ponta.y - cs * 4.dp.toPx())
                     close()
                 }
-                drawPath(seta, Color.White)
+                drawPath(seta, cor)
                 tela.anguloGiro?.let { graus ->
                     drawContext.canvas.nativeCanvas.drawText(
                         "${kotlin.math.round(graus).toInt()}°", g.x + 22.dp.toPx(), g.y + 5.dp.toPx(),
@@ -357,8 +357,13 @@ private fun DrawScope.desenharFormaEscolhida(tela: EstadoDoLeitor, corDoTema: Co
             } else t.alcas().map { tela.naTela(PdfPoint(t.pagina, it.x, it.y)) }
             pontasDeAlca.forEach { p ->
                 if (p.isSpecified) {
-                    drawCircle(Color.White, 8.dp.toPx(), p)
-                    drawCircle(cor, 6.dp.toPx(), p)
+                    // Nó branco, de borda fina, como nos programas de desenho.
+                    val m = 4.5.dp.toPx()
+                    drawRect(Color.White, topLeft = p - Offset(m, m), size = androidx.compose.ui.geometry.Size(2 * m, 2 * m))
+                    drawRect(
+                        cor, topLeft = p - Offset(m, m), size = androidx.compose.ui.geometry.Size(2 * m, 2 * m),
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx()),
+                    )
                 }
             }
         } catch (_: Exception) {
