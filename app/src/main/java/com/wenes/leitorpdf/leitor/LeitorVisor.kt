@@ -139,8 +139,13 @@ internal fun EstadoDoLeitor.Visor(entrada: EntradaDoLeitor, modifier: Modifier) 
         }
     }
     val raiz = androidx.compose.ui.platform.LocalView.current
+    val claro = !entrada.noturno && MaterialTheme.colorScheme.background.luminance() > 0.5f
+    val fundo = if (claro) MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.background
     Box(
         modifier.comFiltro(if (entrada.noturno) CORES_INVERTIDAS else null)
+            // Borda livre nos lados, igual à do topo: a pessoa vê onde a folha acaba. Fica por fora de tudo,
+            // para o visor, as marcas e os toques medirem a partir do mesmo canto.
+            .then(if (apresentando) Modifier else Modifier.background(fundo).padding(horizontal = 4.dp))
             .then(liberarZoom(raiz)).then(gestoDeMarcacao()).then(toqueFecha).then(toqueOculta).onSizeChanged { tamanhoPdf = it },
     ) {
         // O visor pede o preenchimento automático (gerenciador de senhas) a cada toque num campo do

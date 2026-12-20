@@ -73,10 +73,18 @@ internal fun EstadoDoLeitor.navegarNaFolha(): Modifier = Modifier.pointerInput(U
                 (down.position - toqueOnde).getDistance() < 48.dp.toPx()
             ) {
                 toqueEm = 0L
-                val alvo = zoomBase * if (zoomRelativo < 1.5f) 2.5f else 1f
+                val ampliar = zoomRelativo < 1.5f
                 val onde = down.position
                 folha.inercia = escopo.launch {
-                    animate(folha.zoom, alvo) { z, _ -> folha.zoomEm(z, onde, Offset.Zero, zoomBase) }
+                    if (ampliar) {
+                        animate(folha.zoom, zoomBase * 2.5f) { z, _ -> folha.zoomEm(z, onde, Offset.Zero, zoomBase) }
+                    } else {
+                        // De volta ao ajuste, a folha se centra, com as duas bordas à vista.
+                        val z0 = folha.zoom
+                        val d0 = folha.desloc
+                        val d1 = folha.ajustadaEm(zoomBase, onde)
+                        animate(0f, 1f) { t, _ -> folha.por(z0 + (zoomBase - z0) * t, d0 + (d1 - d0) * t) }
+                    }
                 }
             } else {
                 toqueEm = fim

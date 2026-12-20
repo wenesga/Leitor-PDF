@@ -169,6 +169,17 @@ internal class FolhaPropria {
         )
     }
 
+    /** Onde a folha fica ao voltar para o zoom [z]: centrada na largura, com o ponto [foco] na mesma altura. */
+    fun ajustadaEm(z: Float, foco: Offset) = Offset(
+        (tela.width - largura * z) / 2f,
+        (foco.y - (foco.y - desloc.y) * (z / zoom)).coerceIn(natural(z, tela.height, altura, topo)),
+    )
+
+    fun por(z: Float, d: Offset) {
+        zoom = z
+        desloc = d
+    }
+
     fun irParaPagina(n: Int) {
         if (!pronta) return
         parar()
