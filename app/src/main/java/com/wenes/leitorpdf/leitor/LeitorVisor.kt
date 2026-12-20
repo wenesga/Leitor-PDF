@@ -141,11 +141,14 @@ internal fun EstadoDoLeitor.Visor(entrada: EntradaDoLeitor, modifier: Modifier) 
     // No claro, o fundo escurece um pouco e cada folha ganha sombra, para separar uma da outra.
     val comSombra = !entrada.noturno && MaterialTheme.colorScheme.background.luminance() > 0.5f
     val raiz = androidx.compose.ui.platform.LocalView.current
-    LaunchedEffect(barra) { if (!barra) folga = Offset.Zero }
+    // Fechou a edição ou a folha voltou a caber na tela: sem folga.
+    val cabe = zoomRelativo <= 1.01f
+    LaunchedEffect(barra, cabe) { if (!barra || cabe) folga = Offset.Zero }
     // A caixa de fora fica parada e recorta; a de dentro anda com a folga (margem puxada para o meio).
     Box(
         modifier.clipToBounds().comFiltro(if (entrada.noturno) CORES_INVERTIDAS else null)
-            .then(if (comSombra) Modifier.background(MaterialTheme.colorScheme.surfaceContainerHighest) else Modifier),
+            .then(if (comSombra) Modifier.background(MaterialTheme.colorScheme.surfaceContainerHighest) else Modifier)
+            .then(dedosNaFolha()),
     ) {
     Box(
         Modifier.fillMaxSize().graphicsLayer { translationX = folga.x; translationY = folga.y }
