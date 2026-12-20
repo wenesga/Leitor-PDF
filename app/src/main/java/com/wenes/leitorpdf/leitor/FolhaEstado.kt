@@ -205,6 +205,8 @@ internal suspend fun EstadoDoLeitor.irParaPonto(p: PdfPoint) {
 
 /** Antes de ligar o lápis: guarda onde o visor está, para a tela própria abrir no mesmo lugar. */
 internal fun EstadoDoLeitor.prepararFolha() {
+    // Com o lápis já ligado (barra recolhida), a tela própria segue como está: zerar deixava a folha em branco.
+    if (barra) return
     val ponto = meioDaTela()
     folha.reiniciar(ponto, ponto?.let { estado.pdfPointToVisibleOffset(it) }, estado.zoom)
 }
