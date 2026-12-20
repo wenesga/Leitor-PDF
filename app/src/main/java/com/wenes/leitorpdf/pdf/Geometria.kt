@@ -40,7 +40,16 @@ fun pontaNoAngulo(dx: Float, dy: Float): Pt? {
         ay >= ax * 0.499f && ay <= ax * 0.662f -> hypot(ax, ay).let { Pt(sx * it * COS30, sy * it * 0.5f) }
         // 56,5 a 63,5 graus: vira 60
         ay >= ax * 1.511f && ay <= ax * 2.0f -> hypot(ax, ay).let { Pt(sx * it * 0.5f, sy * it * COS30) }
-        else -> null
+        else -> {
+            // Os outros de 15 em 15 graus (15, 75...): folga de 2,5 graus.
+            val graus = Math.toDegrees(kotlin.math.atan2(ay.toDouble(), ax.toDouble())).toFloat()
+            val alvo = Math.round(graus / 15f) * 15f
+            if (abs(graus - alvo) <= 2.5f) {
+                val r = Math.toRadians(alvo.toDouble())
+                val n = hypot(ax, ay)
+                Pt(sx * n * kotlin.math.cos(r).toFloat(), sy * n * kotlin.math.sin(r).toFloat())
+            } else null
+        }
     }
 }
 
@@ -61,8 +70,10 @@ fun anguloEncaixado(graus: Float): Float {
 fun noAnguloExato(dx: Float, dy: Float, folga: Float = 0.05f): Boolean {
     val ax = abs(dx)
     val ay = abs(dy)
+    val graus = Math.toDegrees(kotlin.math.atan2(ay.toDouble(), ax.toDouble())).toFloat()
     return ax < folga || ay < folga || abs(ax - ay) < folga ||
-        abs(ay - ax * 0.57735f) < folga || abs(ay - ax * 1.73205f) < folga
+        abs(ay - ax * 0.57735f) < folga || abs(ay - ax * 1.73205f) < folga ||
+        abs(graus - Math.round(graus / 15f) * 15f) < 0.1f
 }
 
 /** Elipse de lados paralelos aos eixos: centro e dois raios. O círculo tem os dois raios iguais. */

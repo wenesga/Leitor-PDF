@@ -13,7 +13,6 @@ import com.wenes.leitorpdf.pdf.TRACO_CHEIO
 import com.wenes.leitorpdf.pdf.TRACO_VAO
 import com.wenes.leitorpdf.pdf.TracoPdf
 import com.wenes.leitorpdf.pdf.contornoSeta
-import com.wenes.leitorpdf.pdf.ALFA_PREENCHIMENTO
 import com.wenes.leitorpdf.pdf.contornoCurvo
 import com.wenes.leitorpdf.pdf.desenharCaixa
 import com.wenes.leitorpdf.pdf.ehSetaTracejada
@@ -138,7 +137,7 @@ private fun DrawScope.desenharTraco(tela: EstadoDoLeitor, t: TracoPdf) {
             }
             if (t.cheia) close()
         }
-        if (t.preenche && t.fechada) drawPath(caminho, Color(t.cor).copy(alpha = ALFA_PREENCHIMENTO), style = androidx.compose.ui.graphics.drawscope.Fill)
+        if (t.preenche > 0f && t.fechada) drawPath(caminho, Color(t.cor).copy(alpha = t.preenche), style = androidx.compose.ui.graphics.drawscope.Fill)
         drawPath(
             caminho,
             Color(t.cor).copy(alpha = if (t.marcador) ALFA_MARCADOR else 1f),

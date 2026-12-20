@@ -199,6 +199,8 @@ internal class EstadoDoLeitor(
     var forma by mutableStateOf(Forma.Quadrado)
     /** Quadrado e círculo novos (e o escolhido) saem com o de dentro pintado. */
     var preencher by mutableStateOf(false)
+    /** Opacidade do preenchimento, de 0,05 a 1. */
+    var forcaPreenche by mutableStateOf(com.wenes.leitorpdf.pdf.ALFA_PREENCHIMENTO)
     val coresEscolhidas = androidx.compose.runtime.mutableStateMapOf<Ferramenta, Color>()
     /** Painel de grossura e suavidade: some quando o desenho começa. */
     var painelPincel by mutableStateOf(false)

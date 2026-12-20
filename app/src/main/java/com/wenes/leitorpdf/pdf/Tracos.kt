@@ -68,8 +68,8 @@ class TracoPdf(
     val rotulo: String = "",
     /** Quadrado e círculo: quanto estão girados, em graus (os pontos já guardam a forma girada). */
     val giro: Float = 0f,
-    /** Quadrado e círculo: o de dentro também é pintado (da mesma cor, com transparência). */
-    val preenche: Boolean = false,
+    /** Quadrado e círculo: opacidade (de 0 a 1) com que o de dentro é pintado, da mesma cor; 0 é sem preenchimento. */
+    val preenche: Float = 0f,
 ) {
     fun movido(dx: Float, dy: Float) =
         TracoPdf(pagina, pontos.map { PointF(it.x + dx, it.y + dy) }, espessura, cor, marcador, forma, seta, rotulo, giro, preenche)
@@ -90,7 +90,7 @@ class TracoPdf(
 
     /** O mesmo desenho com outra grossura e outra cor. */
     /** O mesmo desenho com o de dentro pintado ou não. */
-    fun comPreenchimento(liga: Boolean) = TracoPdf(pagina, pontos, espessura, cor, marcador, forma, seta, rotulo, giro, liga)
+    fun comPreenchimento(opacidade: Float) = TracoPdf(pagina, pontos, espessura, cor, marcador, forma, seta, rotulo, giro, opacidade)
 
     fun comEstilo(espessura: Float, cor: Int) = TracoPdf(pagina, pontos, espessura, cor, marcador, forma, seta, rotulo, giro, preenche)
 
@@ -345,7 +345,7 @@ internal fun linhaDoTraco(t: TracoPdf): List<PointF> =
         else -> contornoSeta(t.pontos[0].x, t.pontos[0].y, t.pontos[1].x, t.pontos[1].y, t.espessura, t.seta)
     }
 
-/** Transparência do preenchimento de quadrado e círculo, na tela e no PDF. */
+/** Força do preenchimento de quadrado e círculo quando se liga, de 0 a 1. */
 const val ALFA_PREENCHIMENTO = 0.35f
 
 /** Transparência do marcador, na tela e no PDF. */

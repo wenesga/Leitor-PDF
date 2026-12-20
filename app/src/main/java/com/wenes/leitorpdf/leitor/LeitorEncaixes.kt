@@ -144,6 +144,7 @@ internal class Encaixes(
         // Tangente, perpendicular e contorno valem para a reta que o dedo puxa, antes de ela virar 30, 45 ou 60 graus.
         if (reta) {
             geometriaDaPonta(de, ate, fora)?.let { return it }
+            paraleloAoLado(de, ate, fora)?.let { return it }
             contornoPerto(ate, fora)?.let { c ->
                 tela.imaAtivo = PdfPoint(pagina, c.x, c.y)
                 return c

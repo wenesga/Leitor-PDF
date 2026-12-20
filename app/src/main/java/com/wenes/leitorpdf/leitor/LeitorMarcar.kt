@@ -276,12 +276,23 @@ internal fun EstadoDoLeitor.escreverCota(marca: Marca, texto: String) {
 /** Liga ou desliga o preenchimento: vale para as próximas formas e para a escolhida, se for quadrado ou círculo. */
 internal fun EstadoDoLeitor.mudarPreencher(liga: Boolean) {
     preencher = liga
+    aplicarPreenchimento(if (liga) forcaPreenche else 0f)
+}
+
+/** Nova força do preenchimento: vale para as próximas formas e para a escolhida que já está pintada. */
+internal fun EstadoDoLeitor.mudarForcaPreenche(forca: Float) {
+    forcaPreenche = forca
+    if (preencher) aplicarPreenchimento(forca)
+}
+
+private fun EstadoDoLeitor.aplicarPreenchimento(opacidade: Float) {
     val m = selForma ?: return
     val i = marcas.indexOf(m)
     val t = m.traco ?: return
-    if (i < 0 || !t.fechada) return
-    guardar()
-    val nova = Marca(m.pagina, emptyList(), 0, traco = t.comPreenchimento(liga))
+    if (i < 0 || !t.fechada || t.preenche == opacidade) return
+    if (m !== doEstilo) guardar()
+    val nova = Marca(m.pagina, emptyList(), 0, traco = t.comPreenchimento(opacidade))
+    doEstilo = nova
     marcas[i] = nova
     selForma = nova
 }

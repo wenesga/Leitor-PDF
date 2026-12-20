@@ -107,4 +107,13 @@ class GeometriaTest {
         assertEquals(15f, anguloEncaixado(16.5f), 0.001f)
         assertEquals(37f, anguloEncaixado(37f), 0.001f)
     }
+
+    @Test
+    fun retaEncaixaDe15Em15Graus() {
+        // 17,6 graus vira 15
+        val r = pontaNoAngulo(200f, 63f)!!
+        assertEquals(Math.toDegrees(Math.atan2(r.y.toDouble(), r.x.toDouble())), 15.0, 0.01)
+        // 22 graus não está perto de nenhum
+        assertEquals(null, pontaNoAngulo(100f, 40.4f))
+    }
 }

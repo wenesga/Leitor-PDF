@@ -179,6 +179,43 @@ internal fun Encaixes.geometriaDaPonta(de: PointF, ate: Offset, fora: Marca?): P
 }
 
 /**
+ * A reta que parte de [de] até [ate]: se fica a menos de 4 graus de ser paralela ou perpendicular a um lado de forma
+ * girada por perto (lado fora dos ângulos de 15 em 15, que já encaixam sozinhos), a ponta gira até ficar exata,
+ * mantendo o comprimento. Devolve a ponta na folha, ou null.
+ */
+internal fun Encaixes.paraleloAoLado(de: PointF, ate: Offset, fora: Marca?): PointF? {
+    val origem = naTelaPt(de) ?: return null
+    val v = Pt(ate.x, ate.y) - origem
+    val n = v.tam
+    if (n < 1f) return null
+    val pi = Math.PI.toFloat()
+    val rumo = kotlin.math.atan2(v.y, v.x)
+    var melhor: Float? = null
+    var menor = Math.toRadians(4.0).toFloat()
+    vizinhas(Offset(ate.x, ate.y), fora, 90.dp.toPx()).forEach { t ->
+        segmentosNaTela(t).forEach { (a, b) ->
+            val lado = b - a
+            if (lado.tam < 1f) return@forEach
+            val ang = kotlin.math.atan2(lado.y, lado.x)
+            val graus = Math.toDegrees(ang.toDouble()).toFloat()
+            // Lados nos ângulos de 15 em 15 graus já têm encaixe próprio.
+            if (abs(graus - Math.round(graus / 15f) * 15f) < 0.5f) return@forEach
+            listOf(0f, pi / 2f).forEach { giro ->
+                var d = (rumo - (ang + giro)) % pi
+                if (d < 0f) d += pi
+                if (d > pi / 2f) d -= pi
+                if (abs(d) < menor) {
+                    menor = abs(d)
+                    melhor = rumo - d
+                }
+            }
+        }
+    }
+    val r = melhor ?: return null
+    return naFolhaPt(Pt(origem.x + kotlin.math.cos(r) * n, origem.y + kotlin.math.sin(r) * n))
+}
+
+/**
  * Círculo que nasce no [canto] fixo e cresce até [ate]: se o lado dele chega perto de deixá-lo encostado numa reta,
  * num lado de quadrado ou noutro círculo, o canto de [ate] anda até o lado exato. Devolve o canto na folha, ou null.
  */

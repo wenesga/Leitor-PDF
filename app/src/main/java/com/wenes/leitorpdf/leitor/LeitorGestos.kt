@@ -336,7 +336,7 @@ private class GestoNaPagina(
     private fun tracoDe() = TracoPdf(
         inicio!!.pageNum, pontos.toList(), pincel.grossura / 2f, pincel.cor.toArgb(), f == Ferramenta.Marcador, ehForma,
         if (!ehForma) 0 else tela.forma.seta,
-        preenche = ehForma && tela.preencher,
+        preenche = if (ehForma && tela.preencher) tela.forcaPreenche else 0f,
     )
 
     /** Dois dedos: zoom e rolagem da página. */

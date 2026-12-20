@@ -246,11 +246,11 @@ private fun desenharTraco(cs: PDPageContentStream, folha: Folha, t: TracoPdf) = 
         alvos.forEach { (x, y) -> cs.lineTo(x, y) }
     }
     if (!t.cheia) {
-        if (t.preenche && t.fechada) {
+        if (t.preenche > 0f && t.fechada) {
             // O de dentro, com transparência; depois o contorno por cima, inteiro.
             cs.saveGraphicsState()
             val gs = PDExtendedGraphicsState()
-            gs.nonStrokingAlphaConstant = ALFA_PREENCHIMENTO
+            gs.nonStrokingAlphaConstant = t.preenche
             cs.setGraphicsStateParameters(gs)
             cs.corDoFundo(t.cor)
             cs.fill()
