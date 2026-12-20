@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -96,10 +97,13 @@ private fun EstadoDoLeitor.BotoesDaEdicao(normal: Color, cinza: Color) {
             color = Color.White,
             modifier = Modifier
                 .padding(end = 8.dp)
+                // A mesma altura da caixa do zoom.
+                .height(36.dp)
                 .relevoBotao(RoundedCornerShape(12.dp))
                 .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(12.dp))
                 .clickable { salvar() }
-                .padding(horizontal = 18.dp, vertical = 8.dp),
+                .padding(horizontal = 18.dp)
+                .wrapContentHeight(),
         )
     }
 }
