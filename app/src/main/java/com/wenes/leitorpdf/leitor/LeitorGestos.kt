@@ -304,14 +304,16 @@ private class GestoNaPagina(
             if ((posicao - down.position).getDistance() > folgaDoToque) {
                 val x0 = partida?.x ?: inicio.x
                 val y0 = partida?.y ?: inicio.y
-                val chegada = encaixes.ima(posicao, null)?.takeIf { it.x != x0 || it.y != y0 }
+                val chegada = encaixes.ima(posicao, null, contorno = tela.forma.deLinha)?.takeIf { it.x != x0 || it.y != y0 }
                 tela.imaAtivo = (chegada ?: partida)?.let { PdfPoint(inicio.pageNum, it.x, it.y) }
                 tela.guiaIgual = null
                 val igual = if (chegada == null && tela.forma.deLinha) encaixes.encaixarPonta(android.graphics.PointF(x0, y0), posicao, null, true) else null
+                // Círculo que encosta numa reta, num lado de quadrado ou noutro círculo.
+                val tangente = if (chegada == null && tela.forma == Forma.Circulo) encaixes.circuloTangente(android.graphics.PointF(x0, y0), posicao, null) else null
                 pontos.addAll(
                     // Encaixada num ponto, a reta vai exatamente até ele.
                     if ((chegada ?: igual) != null && tela.forma.deLinha) tela.forma.linha(android.graphics.PointF(x0, y0), (chegada ?: igual)!!)
-                    else pontosDaForma(tela.forma, x0, y0, chegada?.x ?: p.x, chegada?.y ?: p.y),
+                    else pontosDaForma(tela.forma, x0, y0, (chegada ?: tangente)?.x ?: p.x, (chegada ?: tangente)?.y ?: p.y),
                 )
             }
             return
@@ -381,7 +383,8 @@ private class GestoNaPagina(
         if (i < 0) return
         // Os pontos do meio da seta curvável não encaixam em outras formas.
         val doMeio = movendo.traco?.curvavel == true && alca in 1..2
-        val preso = if (alca >= 0 && !doMeio && movendo.traco?.forma == true) encaixes.ima(posicao, de) else null
+        val pontaOuArco = movendo.traco?.let { it.ehReta || it.curvavel || it.seta == ARCO } == true
+        val preso = if (alca >= 0 && !doMeio && movendo.traco?.forma == true) encaixes.ima(posicao, de, contorno = pontaOuArco) else null
         tela.imaAtivo = preso?.let { PdfPoint(inicio.pageNum, it.x, it.y) }
         tela.guiaIgual = null
         // Puxando uma ponta de linha, valem os mesmos encaixes.
@@ -394,7 +397,14 @@ private class GestoNaPagina(
         val igual = if (preso == null && pontaDaLinha) {
             encaixes.encaixarPonta(outra!!, posicao, de, linha!!.ehReta || linha.semCurva)
         } else null
-        val presa = preso ?: igual
+        // Puxando o canto de um círculo, ele pode encostar noutra forma.
+        val circulo = movendo.traco?.takeIf { alca >= 0 && it.elipse() != null }
+        val tangente = if (preso == null && circulo != null) {
+            encaixes.circuloTangente(
+                android.graphics.PointF(circulo.pontos.minOf { it.x }, circulo.pontos.minOf { it.y }), posicao, de,
+            )
+        } else null
+        val presa = preso ?: igual ?: tangente
         var dx = p.x - inicio.x
         var dy = p.y - inicio.y
         val inteira = movendo.traco?.takeIf { alca < 0 && (it.ehReta || it.curvavel || it.seta == ARCO) }
@@ -413,6 +423,15 @@ private class GestoNaPagina(
                         tela.guiaIgual = listOf(PdfPoint(inicio.pageNum, q.x, q.y), depois)
                     }
                 }
+            }
+        }
+        // Mexendo a forma inteira (quadrado, círculo): centro e lados alinham com os de outras, e o vão fica igual.
+        val fechada = movendo.traco?.takeIf { alca < 0 && it.forma && inteira == null }
+        if (fechada != null) {
+            encaixes.alinharCaixa(fechada.movido(dx, dy), de)?.let { (ajuste, guias) ->
+                dx += ajuste.x / tela.zoomAtual
+                dy += ajuste.y / tela.zoomAtual
+                tela.guiaIgual = encaixes.guiasNaFolha(guias)
             }
         }
         val nova = Marca(

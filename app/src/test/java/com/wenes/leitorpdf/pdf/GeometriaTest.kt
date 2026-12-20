@@ -1,0 +1,98 @@
+package com.wenes.leitorpdf.pdf
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import kotlin.math.abs
+import kotlin.math.hypot
+
+// Contas de geometria dos encaixes: ângulos, tangente, perpendicular, cruzamento e círculo tangente.
+
+class GeometriaTest {
+    @Test
+    fun angulosQueEncaixam() {
+        assertEquals(Pt(100f, 0f), pontaNoAngulo(100f, 4f))
+        assertEquals(Pt(0f, -80f), pontaNoAngulo(3f, -80f))
+        pontaNoAngulo(100f, 98f)!!.let { assertEquals(it.x, it.y, 0.001f) }
+        // 30 graus: o comprimento se mantém
+        val t30 = pontaNoAngulo(100f, 58f)!!
+        assertEquals(hypot(100f, 58f), t30.tam, 0.01f)
+        assertEquals(0.57735f, t30.y / t30.x, 0.001f)
+        val t60 = pontaNoAngulo(-50f, 90f)!!
+        assertEquals(hypot(50f, 90f), t60.tam, 0.01f)
+        assertEquals(1.73205f, t60.y / -t60.x, 0.001f)
+        assertTrue(t60.x < 0f && t60.y > 0f)
+        // 20 graus fica livre
+        assertNull(pontaNoAngulo(100f, 36f))
+        assertTrue(noAnguloExato(t30.x, t30.y))
+    }
+
+    @Test
+    fun tangentesDeUmCirculo() {
+        val c = Elipse(0f, 0f, 1f, 1f)
+        val t = pontosDeTangencia(Pt(2f, 0f), c)
+        assertEquals(2, t.size)
+        t.forEach {
+            assertEquals(0.5f, it.x, 0.001f)
+            assertEquals(0.866f, abs(it.y), 0.001f)
+        }
+        assertTrue(pontosDeTangencia(Pt(0.2f, 0f), c).isEmpty())
+        assertEquals(1, pontosDeTangencia(Pt(1f, 0f), c).size)
+        val r = rumoDaTangente(Pt(1f, 0f), c)
+        assertEquals(0f, r.x, 0.001f)
+        assertEquals(1f, abs(r.y), 0.001f)
+    }
+
+    @Test
+    fun tangentesDeUmaElipse() {
+        val e = Elipse(10f, 5f, 4f, 2f)
+        val p = Pt(30f, 8f)
+        val t = pontosDeTangencia(p, e)
+        assertEquals(2, t.size)
+        t.forEach {
+            // Na tangente, o rumo ponto a ponto é perpendicular à normal da elipse.
+            val nx = (it.x - e.cx) / (e.rx * e.rx)
+            val ny = (it.y - e.cy) / (e.ry * e.ry)
+            assertEquals(0f, (p.x - it.x) * nx + (p.y - it.y) * ny, 0.01f)
+        }
+    }
+
+    @Test
+    fun perpendicularECruzamento() {
+        val (pe, k) = peDaPerpendicular(Pt(1f, 1f), Pt(0f, 0f), Pt(2f, 0f))!!
+        assertEquals(Pt(1f, 0f), pe)
+        assertEquals(0.5f, k, 0.001f)
+        assertEquals(Pt(1f, 1f), cruzamento(Pt(0f, 0f), Pt(2f, 2f), Pt(0f, 2f), Pt(2f, 0f)))
+        assertNull(cruzamento(Pt(0f, 0f), Pt(1f, 0f), Pt(0f, 1f), Pt(1f, 1f)))
+        assertNull(cruzamento(Pt(0f, 0f), Pt(1f, 0f), Pt(5f, -1f), Pt(5f, 1f)))
+        val (perto, d) = maisPertoDe(Pt(5f, 3f), listOf(Pt(0f, 0f), Pt(10f, 0f), Pt(10f, 10f)))!!
+        assertEquals(Pt(5f, 0f), perto)
+        assertEquals(3f, d, 0.001f)
+    }
+
+    @Test
+    fun circuloEncostaNumaReta() {
+        val reta = Pt(0f, 10f) to Pt(100f, 10f)
+        val lados = ladosTangentes(Pt(40f, 0f), 1f, 1f, listOf(reta), emptyList())
+        assertTrue(lados.any { abs(it - 10f) < 0.01f })
+    }
+
+    @Test
+    fun circuloEncostaNoutroCirculo() {
+        val outro = Elipse(50f, 50f, 10f, 10f)
+        val p0 = Pt(0f, 0f)
+        val lados = ladosTangentes(p0, 1f, 1f, emptyList(), listOf(outro))
+        assertTrue(lados.isNotEmpty())
+        lados.forEach { u ->
+            val c = Pt(u / 2f, u / 2f)
+            val d = distancia(c, outro.centro)
+            val r = u / 2f
+            val externo = abs(d - (r + 10f))
+            val interno = abs(d - abs(r - 10f))
+            assertTrue("lado $u: externo $externo interno $interno", externo < 0.01f || interno < 0.01f)
+        }
+        assertNotNull(lados.minByOrNull { it })
+    }
+}

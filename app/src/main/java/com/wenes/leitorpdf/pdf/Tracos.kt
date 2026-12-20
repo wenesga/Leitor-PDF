@@ -111,10 +111,10 @@ class TracoPdf(
     fun alcas(): List<PointF> =
         if (ehReta || curvavel || seta == ARCO) pontos else listOf(PointF(pontos.maxOf { it.x }, pontos.maxOf { it.y }))
 
-    /** Pontos onde outra forma pode encaixar: pontas da reta, cantos do quadrado, extremos do círculo. */
+    /** Pontos onde outra forma pode encaixar: pontas e meio da reta; cantos, meio dos lados e centro do quadrado; extremos e centro do círculo. */
     fun imas(): List<PointF> {
         if (!forma) return emptyList()
-        if (ehReta) return pontos
+        if (ehReta) return pontos + PointF((pontos[0].x + pontos[1].x) / 2f, (pontos[0].y + pontos[1].y) / 2f)
         if (seta == ARCO || curvavel) return listOf(pontos.first(), pontos.last())
         val x0 = pontos.minOf { it.x }
         val y0 = pontos.minOf { it.y }
@@ -122,12 +122,38 @@ class TracoPdf(
         val y1 = pontos.maxOf { it.y }
         // O quadrado tem poucos vértices; o círculo (e o balão) tem muitos.
         return if (pontos.size <= 5) {
-            listOf(x0 to y0, x1 to y0, x1 to y1, x0 to y1).map { PointF(it.first, it.second) }
+            val mx = (x0 + x1) / 2f
+            val my = (y0 + y1) / 2f
+            listOf(x0 to y0, x1 to y0, x1 to y1, x0 to y1, mx to y0, x1 to my, mx to y1, x0 to my, mx to my)
+                .map { PointF(it.first, it.second) }
         } else {
             val mx = (x0 + x1) / 2f
             val my = (y0 + y1) / 2f
-            listOf(mx to y0, x1 to my, mx to y1, x0 to my).map { PointF(it.first, it.second) }
+            listOf(mx to y0, x1 to my, mx to y1, x0 to my, mx to my).map { PointF(it.first, it.second) }
         }
+    }
+
+    /** A elipse que o contorno desenha, se a forma é um círculo ou elipse (muitos pontos, fechada). */
+    fun elipse(): Elipse? {
+        if (!forma || ehReta || seta != 0 || pontos.size <= 5) return null
+        val x0 = pontos.minOf { it.x }
+        val y0 = pontos.minOf { it.y }
+        val x1 = pontos.maxOf { it.x }
+        val y1 = pontos.maxOf { it.y }
+        return Elipse((x0 + x1) / 2f, (y0 + y1) / 2f, (x1 - x0) / 2f, (y1 - y0) / 2f)
+    }
+
+    /** Os segmentos retos que a forma tem: a reta, ou os quatro lados do quadrado. Arcos e círculos não entram. */
+    fun segmentos(): List<Pair<PointF, PointF>> {
+        if (!forma) return emptyList()
+        if (ehReta || semCurva) return listOf(pontos.first() to pontos.last())
+        if (seta != 0 || curvavel || pontos.size > 5) return emptyList()
+        val x0 = pontos.minOf { it.x }
+        val y0 = pontos.minOf { it.y }
+        val x1 = pontos.maxOf { it.x }
+        val y1 = pontos.maxOf { it.y }
+        val c = listOf(PointF(x0, y0), PointF(x1, y0), PointF(x1, y1), PointF(x0, y1))
+        return (0..3).map { c[it] to c[(it + 1) % 4] }
     }
 
     /** A forma com a alça levada até (x, y). [preso]: o ponto já encaixou em outra forma e não se ajusta mais. */

@@ -217,7 +217,7 @@ private fun DrawScope.desenharGuias(tela: EstadoDoLeitor, cor: Color) {
             val ate = tela.naTela(PdfPoint(t.pagina, t.pontos.last().x, t.pontos.last().y))
             val ax = kotlin.math.abs(t.pontos.last().x - t.pontos[0].x)
             val ay = kotlin.math.abs(t.pontos.last().y - t.pontos[0].y)
-            val encaixada = ax == 0f || ay == 0f || kotlin.math.abs(ax - ay) < 0.05f
+            val encaixada = com.wenes.leitorpdf.pdf.noAnguloExato(ax, ay)
             if (de.isSpecified && ate.isSpecified && encaixada && ate != de) {
                 guiaDePontaAPonta(de, ate, cor)
             }

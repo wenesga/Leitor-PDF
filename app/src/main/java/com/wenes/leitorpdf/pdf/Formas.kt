@@ -4,22 +4,10 @@ import android.graphics.PointF
 
 // As contas das formas: encaixe da reta e do quadrado, curva do arco e contorno das setas.
 
-/** Ponta da reta: livre, mas encaixa na horizontal, na vertical ou nos 45 graus quando falta pouco (até 6 graus). */
+/** Ponta da reta: livre, mas encaixa na horizontal, na vertical, nos 45, nos 30 e nos 60 graus quando falta pouco (ver [pontaNoAngulo]). */
 fun retaExata(x1: Float, y1: Float, x2: Float, y2: Float): PointF {
-    val dx = x2 - x1
-    val dy = y2 - y1
-    val ax = kotlin.math.abs(dx)
-    val ay = kotlin.math.abs(dy)
-    return when {
-        ay <= ax * 0.105f -> PointF(x2, y1)
-        ax <= ay * 0.105f -> PointF(x1, y2)
-        // tangente de 39 e de 51 graus
-        ay >= ax * 0.81f && ay <= ax * 1.235f -> {
-            val lado = (ax + ay) / 2f
-            PointF(x1 + kotlin.math.sign(dx) * lado, y1 + kotlin.math.sign(dy) * lado)
-        }
-        else -> PointF(x2, y2)
-    }
+    val r = pontaNoAngulo(x2 - x1, y2 - y1) ?: return PointF(x2, y2)
+    return PointF(x1 + r.x, y1 + r.y)
 }
 
 /** Canto da forma: livre, mas encaixa em lados iguais (quadrado e círculo) quando a diagonal está perto dos 45 graus. */

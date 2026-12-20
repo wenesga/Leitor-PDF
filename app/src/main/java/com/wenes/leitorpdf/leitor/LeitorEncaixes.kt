@@ -23,12 +23,21 @@ import androidx.pdf.PdfPoint
  * forma que está sendo mexida, que não encaixa nela mesma. As guias tracejadas saem em [EstadoDoLeitor.guiaIgual].
  */
 internal class Encaixes(
-    private val tela: EstadoDoLeitor,
+    internal val tela: EstadoDoLeitor,
     densidade: androidx.compose.ui.unit.Density,
-    private val pagina: Int?,
+    internal val pagina: Int?,
 ) : androidx.compose.ui.unit.Density by densidade {
-    /** Ímã: ponto de outra forma a até 7 dp do dedo, na mesma página. */
-    fun ima(toque: Offset, fora: Marca?): android.graphics.PointF? {
+    /**
+     * Ímã: ponto de outra forma (pontas, meio, centro, cantos) ou cruzamento de duas formas, a até 7 dp do dedo, na
+     * mesma página. Com [contorno], sem ponto por perto, vale também qualquer lugar da linha de outra forma.
+     */
+    fun ima(toque: Offset, fora: Marca?, contorno: Boolean = false): android.graphics.PointF? {
+        imaDePonto(toque, fora)?.let { return it }
+        cruzamentoPerto(toque, fora)?.let { return it }
+        return if (contorno) contornoPerto(toque, fora) else null
+    }
+
+    private fun imaDePonto(toque: Offset, fora: Marca?): android.graphics.PointF? {
         if (pagina == null || tela.escondido) return null
         var melhor: android.graphics.PointF? = null
         var menor = 7.dp.toPx()
@@ -132,6 +141,14 @@ internal class Encaixes(
         val origem = tela.naTela(PdfPoint(pagina, de.x, de.y))
         if (!origem.isSpecified) return null
         if ((ate - origem).getDistance() < 24.dp.toPx()) return null
+        // Tangente, perpendicular e contorno valem para a reta que o dedo puxa, antes de ela virar 30, 45 ou 60 graus.
+        if (reta) {
+            geometriaDaPonta(de, ate, fora)?.let { return it }
+            contornoPerto(ate, fora)?.let { c ->
+                tela.imaAtivo = PdfPoint(pagina, c.x, c.y)
+                return c
+            }
+        }
         val ponta = if (!reta) ate else retaExata(origem.x, origem.y, ate.x, ate.y).let { Offset(it.x, it.y) }
         val deitada = kotlin.math.abs(ponta.x - origem.x) >= kotlin.math.abs(ponta.y - origem.y)
         alinhar(listOf(ponta), deitada, fora)?.let { (p, falta, q) ->
