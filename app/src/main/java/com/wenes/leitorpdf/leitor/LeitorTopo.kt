@@ -3,6 +3,7 @@
 
 package com.wenes.leitorpdf.leitor
 
+import com.wenes.tema.relevoBotao
 import android.annotation.SuppressLint
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -79,6 +80,7 @@ private fun EstadoDoLeitor.BotoesDaEdicao(normal: Color, cinza: Color) {
             color = Color.White,
             modifier = Modifier
                 .padding(start = 12.dp)
+                .relevoBotao(RoundedCornerShape(12.dp))
                 .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(12.dp))
                 .clickable { salvar() }
                 .padding(horizontal = 18.dp, vertical = 8.dp),
