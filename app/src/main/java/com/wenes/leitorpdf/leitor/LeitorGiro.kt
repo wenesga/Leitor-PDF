@@ -23,7 +23,7 @@ internal const val DISTANCIA_DO_GIRO = 26f
 internal fun EstadoDoLeitor.bolinhaDoGiro(t: TracoPdf, umDp: Float): Offset? {
     if (t.fechada) {
         // Quadrado e círculo: a bolinha fica acima do meio do lado de cima da moldura (inclinada, se girado).
-        val m = molduraNaTela(t, meiaGrossura(t)) ?: return null
+        val m = molduraNaTela(t, meiaGrossura(t) + 0.6f * umDp) ?: return null
         val cima = (m[0] + m[1]) / 2f
         val baixo = (m[2] + m[3]) / 2f
         val d = cima - baixo

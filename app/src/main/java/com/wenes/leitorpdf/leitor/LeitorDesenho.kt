@@ -267,8 +267,13 @@ private fun DrawScope.guiaDePontaAPonta(de: Offset, ate: Offset, cor: Color) {
     )
 }
 
-/** Moldura tracejada e alças da forma escolhida. */
-private fun DrawScope.desenharFormaEscolhida(tela: EstadoDoLeitor, cor: Color) {
+/** A cor da seleção: um verde vivo, igual em todos os temas, para nunca sumir (ao contrário da cor de destaque). */
+private val CorDaSelecao = Color(0xFF2BE36B)
+
+/** Moldura e alças da forma escolhida. A cor do tema não vale aqui: a seleção usa [CorDaSelecao]. */
+@Suppress("UNUSED_PARAMETER")
+private fun DrawScope.desenharFormaEscolhida(tela: EstadoDoLeitor, corDoTema: Color) {
+    val cor = CorDaSelecao
     val escolhida = tela.selForma
     if (tela.ferramenta == Ferramenta.Formas && !tela.escondido && escolhida != null && escolhida in tela.marcas) {
         val t = escolhida.traco!!
@@ -276,7 +281,7 @@ private fun DrawScope.desenharFormaEscolhida(tela: EstadoDoLeitor, cor: Color) {
             val area = t.curva() + t.alcas()
             val a = tela.naTela(PdfPoint(t.pagina, area.minOf { it.x }, area.minOf { it.y }))
             val b = tela.naTela(PdfPoint(t.pagina, area.maxOf { it.x }, area.maxOf { it.y }))
-            val girada = if (t.fechada) tela.molduraNaTela(t, tela.meiaGrossura(t)) else null
+            val girada = if (t.fechada) tela.molduraNaTela(t, tela.meiaGrossura(t) + 0.6.dp.toPx()) else null
             if (girada != null) {
                 val moldura = androidx.compose.ui.graphics.Path().apply {
                     moveTo(girada[0].x, girada[0].y)
@@ -285,7 +290,7 @@ private fun DrawScope.desenharFormaEscolhida(tela: EstadoDoLeitor, cor: Color) {
                 }
                 drawPath(
                     moldura, cor,
-                    style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()),
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(0.8.dp.toPx()),
                 )
             } else if (a.isSpecified && b.isSpecified) {
                 val folga = 8.dp.toPx()
