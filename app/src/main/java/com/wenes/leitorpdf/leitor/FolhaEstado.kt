@@ -109,7 +109,7 @@ internal class FolhaPropria {
     fun enquadrar() {
         if (!pronta) return
         desloc = Offset(
-            desloc.x.coerceIn(natural(zoom, tela.width, largura, 0f)),
+            desloc.x.coerceIn(naturalX(zoom, tela.width, largura)),
             desloc.y.coerceIn(natural(zoom, tela.height, altura, folga)),
         )
     }
@@ -167,6 +167,15 @@ internal class FolhaPropria {
         } else (janela - total)..respiro
     }
 
+    /** Nos lados: como no topo, sobra a folga da borda, para ver onde a folha acaba mesmo com zoom. */
+    private fun naturalX(z: Float, janela: Int, conteudo: Float): ClosedFloatingPointRange<Float> {
+        val total = conteudo * z
+        return if (total <= janela - 2 * folga) {
+            val meio = (janela - total) / 2f
+            meio..meio
+        } else (janela - total - folga)..folga
+    }
+
     /** Com dois dedos a borda da folha pode chegar até o meio da tela, para desenhar na margem. */
     private fun comFolga(v: Float, z: Float, janela: Int, conteudo: Float) =
         v.coerceIn(janela / 2f - conteudo * z, janela / 2f)
@@ -174,7 +183,7 @@ internal class FolhaPropria {
     /** Um dedo: rola. Não empurra para mais longe da borda do que já está, mas não puxa de volta sozinho. */
     fun arrastar(d: Offset) {
         if (!pronta) return
-        val x = natural(zoom, tela.width, largura, 0f)
+        val x = naturalX(zoom, tela.width, largura)
         val y = natural(zoom, tela.height, altura, folga)
         desloc = Offset(
             (desloc.x + d.x).coerceIn(min(x.start, desloc.x), max(x.endInclusive, desloc.x)),
@@ -201,7 +210,7 @@ internal class FolhaPropria {
         parar()
         val d = Offset(tela.width / 2f, tela.height / 2f) - noConteudo(p) * zoom
         desloc = Offset(
-            d.x.coerceIn(natural(zoom, tela.width, largura, 0f)),
+            d.x.coerceIn(naturalX(zoom, tela.width, largura)),
             d.y.coerceIn(natural(zoom, tela.height, altura, folga)),
         )
     }
