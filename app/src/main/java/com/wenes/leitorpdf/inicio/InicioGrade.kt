@@ -19,11 +19,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentSize
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyGridState
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridState
+import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
+import androidx.compose.foundation.lazy.staggeredgrid.items
+import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -82,18 +82,18 @@ private fun ListaVazia(tela: EstadoDoInicio, aba: Int) {
 @Composable
 private fun Grade(tela: EstadoDoInicio, lista: List<PdfItem>) {
     val colunas = if (LocalConfiguration.current.screenWidthDp >= 600) 3 else 2
-    val grade = rememberLazyGridState()
+    val grade = rememberLazyStaggeredGridState()
     // Lido aqui, e não dentro dos toques: segurar o único item marcado desmarca pelo gesto da grade, e o cartão,
     // que reage logo depois, não pode achar que a seleção ainda não tinha começado.
     val emSelecao = tela.emSelecao
     Box(Modifier.fillMaxSize()) {
-        LazyVerticalGrid(
+        LazyVerticalStaggeredGrid(
             state = grade,
-            columns = GridCells.Fixed(colunas),
+            columns = StaggeredGridCells.Fixed(colunas),
             modifier = Modifier.fillMaxSize().marcarEmFaixa(tela, grade, lista),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalItemSpacing = 12.dp,
         ) {
             items(lista, key = { it.uri }) { item ->
                 CartaoPdf(
@@ -120,7 +120,7 @@ private fun Grade(tela: EstadoDoInicio, lista: List<PdfItem>) {
 }
 
 /** Segurar e arrastar marca do primeiro item até o dedo; começando num item já marcado, a faixa desmarca. */
-private fun Modifier.marcarEmFaixa(tela: EstadoDoInicio, grade: LazyGridState, lista: List<PdfItem>) = pointerInput(lista) {
+private fun Modifier.marcarEmFaixa(tela: EstadoDoInicio, grade: LazyStaggeredGridState, lista: List<PdfItem>) = pointerInput(lista) {
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
         fun indiceEm(p: Offset): Int? = grade.layoutInfo.visibleItemsInfo.firstOrNull {
@@ -172,7 +172,7 @@ private fun Modifier.marcarEmFaixa(tela: EstadoDoInicio, grade: LazyGridState, l
 /** Puxador de rolagem da lista: aparece ao rolar, some depois de parar e pode ser arrastado. */
 @Composable
 private fun BarraRolagem(
-    estado: LazyGridState,
+    estado: LazyStaggeredGridState,
     colunas: Int,
     modifier: Modifier,
 ) {
@@ -189,17 +189,22 @@ private fun BarraRolagem(
             visivel = false
         }
     }
-    // Quantas linhas ainda dá para rolar, e onde a lista está (em linhas, com a fração da primeira).
+    // No mosaico os cartões têm alturas diferentes: a barra trabalha com a altura média e o total de linhas estimado.
+    fun alturaMedia(): Float {
+        val info = estado.layoutInfo
+        val itens = info.visibleItemsInfo
+        if (itens.isEmpty()) return 1f
+        return itens.map { it.size.height }.average().toFloat() + info.mainAxisItemSpacing
+    }
+    // Quanto ainda dá para rolar, em linhas médias.
     fun linhas(): Float {
         val info = estado.layoutInfo
-        val alturaLinha = info.visibleItemsInfo.firstOrNull()?.size?.height?.plus(info.mainAxisItemSpacing) ?: return 1f
         val total = (info.totalItemsCount + colunas - 1) / colunas
-        return (total - info.viewportSize.height.toFloat() / alturaLinha).coerceAtLeast(0.01f)
+        return (total - info.viewportSize.height.toFloat() / alturaMedia()).coerceAtLeast(0.01f)
     }
     val posicao by remember(estado, colunas) {
         derivedStateOf {
-            val altura = estado.layoutInfo.visibleItemsInfo.firstOrNull()?.size?.height ?: 1
-            val linha = estado.firstVisibleItemIndex / colunas + estado.firstVisibleItemScrollOffset / altura.toFloat()
+            val linha = estado.firstVisibleItemIndex / colunas + estado.firstVisibleItemScrollOffset / alturaMedia()
             if (!estado.canScrollForward) 1f else (linha / linhas()).coerceIn(0f, 1f)
         }
     }
@@ -228,7 +233,7 @@ private fun BarraRolagem(
                             y = (y + delta).coerceIn(0f, curso)
                             val alvo = y / curso * linhas()
                             val linha = alvo.toInt()
-                            val altura = estado.layoutInfo.visibleItemsInfo.firstOrNull()?.size?.height ?: 0
+                            val altura = alturaMedia().toInt()
                             escopo.launch { estado.scrollToItem(linha * colunas, ((alvo - linha) * altura).toInt()) }
                         }
                     },
