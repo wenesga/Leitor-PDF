@@ -156,6 +156,7 @@ internal fun BarraDeMarcacao(
         }
         if (maisCores && temCor) PaletaDeCores(
             corGota ?: escolhida, soClaras = ferramenta == Ferramenta.Marcar || ferramenta == Ferramenta.Comentario,
+            comAlfa = ferramenta == Ferramenta.Caneta || ferramenta == Ferramenta.Marcador || ferramenta == Ferramenta.Formas || ferramenta == Ferramenta.Selecionar || pincel != null,
             onCor = ::escolher, onContaGotas = { maisCores = false; gotejando = true },
             fechar = { maisCores = false; corGota = null },
         )

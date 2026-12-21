@@ -144,10 +144,10 @@ private fun DrawScope.desenharTraco(tela: EstadoDoLeitor, t: TracoPdf) {
             }
             if (t.cheia) close()
         }
-        if (t.preenche > 0f && t.fechada) drawPath(caminho, Color(t.cor).copy(alpha = t.preenche), style = androidx.compose.ui.graphics.drawscope.Fill)
+        if (t.preenche > 0f && t.fechada) drawPath(caminho, Color(t.cor).let { it.copy(alpha = t.preenche * it.alpha) }, style = androidx.compose.ui.graphics.drawscope.Fill)
         if (!t.soPreenche) drawPath(
             caminho,
-            Color(t.cor).copy(alpha = if (t.marcador) ALFA_MARCADOR else 1f),
+            Color(t.cor).let { it.copy(alpha = (if (t.marcador) ALFA_MARCADOR else 1f) * it.alpha) },
             style = if (t.cheia) androidx.compose.ui.graphics.drawscope.Fill
             else androidx.compose.ui.graphics.drawscope.Stroke(
                 width = grossura,

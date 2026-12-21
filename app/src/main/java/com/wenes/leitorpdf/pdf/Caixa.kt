@@ -64,7 +64,7 @@ internal const val K = 10f
 private fun layoutDaCaixa(c: Caixa): Pair<StaticLayout, TextPaint> {
     val pincel = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
         textSize = 12f * K * c.escala * c.tam
-        color = if (c.comentario) 0xFF1A1A1A.toInt() else c.cor
+        color = if (c.comentario) 0xFF1A1A1A.toInt() else (c.cor or (0xFF shl 24))
         if (c.negrito) typeface = Typeface.DEFAULT_BOLD
     }
     val alinhamento = when (c.alinhar) {

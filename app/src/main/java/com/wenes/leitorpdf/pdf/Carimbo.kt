@@ -97,6 +97,9 @@ private fun areaDoCarimbo(folha: Folha, item: ItemMarca): PDRectangle? {
     }
 }
 
+/** A transparência guardada no byte alto da cor, de 0 a 1. */
+private fun alfaDaCor(cor: Int) = (cor ushr 24) / 255f
+
 private fun PDPageContentStream.corDoFundo(cor: Int) = setNonStrokingColor((cor shr 16) and 0xFF, (cor shr 8) and 0xFF, cor and 0xFF)
 private fun PDPageContentStream.corDaLinha(cor: Int) = setStrokingColor((cor shr 16) and 0xFF, (cor shr 8) and 0xFF, cor and 0xFF)
 
@@ -228,7 +231,7 @@ private fun desenharComposta(cs: PDPageContentStream, folha: Folha, t: TracoPdf)
     if (t.preenche > 0f) {
         cs.saveGraphicsState()
         val gs = PDExtendedGraphicsState()
-        gs.nonStrokingAlphaConstant = t.preenche
+        gs.nonStrokingAlphaConstant = t.preenche * alfaDaCor(t.cor)
         cs.setGraphicsStateParameters(gs)
         cs.corDoFundo(t.cor)
         caminho()
@@ -236,6 +239,9 @@ private fun desenharComposta(cs: PDPageContentStream, folha: Folha, t: TracoPdf)
         cs.restoreGraphicsState()
     }
     if (!t.soPreenche) {
+        val gl = PDExtendedGraphicsState()
+        gl.strokingAlphaConstant = alfaDaCor(t.cor)
+        cs.setGraphicsStateParameters(gl)
         cs.corDaLinha(t.cor)
         cs.setLineWidth(t.espessura)
         cs.setLineCapStyle(1)
@@ -249,10 +255,12 @@ private fun desenharComposta(cs: PDPageContentStream, folha: Folha, t: TracoPdf)
 /** Desenho à mão, marcador ou forma. */
 private fun desenharTraco(cs: PDPageContentStream, folha: Folha, t: TracoPdf) = with(folha) {
     cs.saveGraphicsState()
-    if (t.marcador) {
+    run {
         val gs = PDExtendedGraphicsState()
-        gs.strokingAlphaConstant = ALFA_MARCADOR
-        gs.blendMode = BlendMode.MULTIPLY
+        val a = alfaDaCor(t.cor)
+        gs.strokingAlphaConstant = (if (t.marcador) ALFA_MARCADOR else 1f) * a
+        gs.nonStrokingAlphaConstant = a
+        if (t.marcador) gs.blendMode = BlendMode.MULTIPLY
         cs.setGraphicsStateParameters(gs)
     }
     cs.corDaLinha(t.cor)
@@ -289,7 +297,7 @@ private fun desenharTraco(cs: PDPageContentStream, folha: Folha, t: TracoPdf) = 
             // O de dentro, com transparência; depois o contorno por cima, inteiro.
             cs.saveGraphicsState()
             val gs = PDExtendedGraphicsState()
-            gs.nonStrokingAlphaConstant = t.preenche
+            gs.nonStrokingAlphaConstant = t.preenche * alfaDaCor(t.cor)
             cs.setGraphicsStateParameters(gs)
             cs.corDoFundo(t.cor)
             cs.fill()

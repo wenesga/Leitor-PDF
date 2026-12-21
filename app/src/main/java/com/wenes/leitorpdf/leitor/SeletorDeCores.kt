@@ -117,6 +117,38 @@ private fun SeletorLivre(cor: Color, onCor: (Color) -> Unit) {
     }
 }
 
+/** Barra fina da transparência: do transparente (esquerda) à cor cheia (direita), com a porcentagem ao lado. */
+@Composable
+private fun BarraDeTransparencia(cor: Color, alfa: Float, aoMudar: (Float) -> Unit) {
+    val borda = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
+    Row(Modifier.padding(top = 10.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            Modifier.weight(1f).height(16.dp).clip(RoundedCornerShape(8.dp)).border(0.5.dp, borda, RoundedCornerShape(8.dp))
+                .arrastarPonto { p, t -> aoMudar((p.x / t.width).coerceIn(0f, 1f)) },
+        ) {
+            Canvas(Modifier.fillMaxSize()) {
+                // Xadrez cinza e branco por baixo, para ver a transparência.
+                val q = 4.dp.toPx()
+                var y = 0f; var l = 0
+                while (y < size.height) {
+                    var x = 0f; var c = l
+                    while (x < size.width) {
+                        drawRect(if (c % 2 == 0) Color.White else Color(0xFFCCCCCC), Offset(x, y), androidx.compose.ui.geometry.Size(q, q))
+                        x += q; c++
+                    }
+                    y += q; l++
+                }
+                drawRect(Brush.horizontalGradient(listOf(cor.copy(alpha = 0f), cor.copy(alpha = 1f))))
+                bolinha(Offset(alfa * size.width, size.height / 2f), cor.copy(alpha = alfa))
+            }
+        }
+        Text(
+            "${(alfa * 100).toInt()}%", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            softWrap = false, maxLines = 1, modifier = Modifier.padding(start = 8.dp).width(42.dp),
+        )
+    }
+}
+
 private fun androidx.compose.ui.graphics.drawscope.DrawScope.bolinha(centro: Offset, preenchimento: Color) {
     drawCircle(preenchimento, 7.dp.toPx(), centro)
     drawCircle(Color.White, 7.dp.toPx(), centro, style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()))
@@ -137,7 +169,7 @@ private object EstadoDaPaleta {
 
 /** Janela pequena e móvel: seletor livre em cima, a grade de atalhos embaixo. */
 @Composable
-internal fun PaletaDeCores(escolhida: Color?, soClaras: Boolean, onCor: (Color) -> Unit, onContaGotas: () -> Unit, fechar: () -> Unit) {
+internal fun PaletaDeCores(escolhida: Color?, soClaras: Boolean, comAlfa: Boolean, onCor: (Color) -> Unit, onContaGotas: () -> Unit, fechar: () -> Unit) {
     val config = androidx.compose.ui.platform.LocalConfiguration.current
     val largo = config.screenWidthDp >= 600
     val densidade = androidx.compose.ui.platform.LocalDensity.current.density
@@ -149,7 +181,9 @@ internal fun PaletaDeCores(escolhida: Color?, soClaras: Boolean, onCor: (Color) 
         // Sem escurecer o fundo: dá para ver o desenho enquanto escolhe a cor.
         val janela = (androidx.compose.ui.platform.LocalView.current.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window
         androidx.compose.runtime.SideEffect { janela?.setDimAmount(0f) }
-        var atual by remember { mutableStateOf(escolhida ?: Color.Red) }
+        var atual by remember { mutableStateOf((escolhida ?: Color.Red).copy(alpha = 1f)) }
+        // Transparência da cor (só nas ferramentas que desenham traço): 1 é opaca.
+        var alfa by remember { mutableFloatStateOf(if (comAlfa) escolhida?.alpha ?: 1f else 1f) }
         // Sobe quando um atalho é tocado: o seletor refaz o círculo e a barra a partir da cor nova.
         var versao by remember { mutableIntStateOf(0) }
         val contexto = androidx.compose.ui.platform.LocalContext.current
@@ -208,9 +242,10 @@ internal fun PaletaDeCores(escolhida: Color?, soClaras: Boolean, onCor: (Color) 
                 }
             }
             androidx.compose.runtime.key(versao) { SeletorLivre(atual) { atual = it } }
+            if (comAlfa) BarraDeTransparencia(atual, alfa) { alfa = it }
             Row(Modifier.padding(top = 10.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Box(
-                    Modifier.size(30.dp).background(atual, RoundedCornerShape(8.dp))
+                    Modifier.size(30.dp).background(Color(0xFFE6E6E6), RoundedCornerShape(8.dp)).background(atual.copy(alpha = alfa), RoundedCornerShape(8.dp))
                         .border(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f), RoundedCornerShape(8.dp)),
                 )
                 Text("#", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 8.dp, end = 3.dp))
@@ -224,7 +259,7 @@ internal fun PaletaDeCores(escolhida: Color?, soClaras: Boolean, onCor: (Color) 
                 Box(
                     Modifier.padding(start = 8.dp).width(56.dp).height(32.dp).clip(RoundedCornerShape(8.dp))
                         .background(LocalAcento.current)
-                        .clickable { CoresRecentes.guardar(contexto, atual); sair { onCor(atual) } },
+                        .clickable { CoresRecentes.guardar(contexto, atual); sair { onCor(atual.copy(alpha = alfa)) } },
                     contentAlignment = Alignment.Center,
                 ) { Text("OK", style = MaterialTheme.typography.labelLarge, color = Color.White) }
             }

@@ -22,7 +22,7 @@ internal fun EstadoDoLeitor.pintarConjunto(c: Color) {
     selVarias = alvo.map { m ->
         val nova = when {
             m.traco != null -> Marca(m.pagina, m.formas, m.visual, traco = m.traco.comEstilo(m.traco.espessura, c.toArgb()))
-            else -> caixaDaMarca(m.caixa!!.copia(cor = c.toArgb()))
+            else -> caixaDaMarca(m.caixa!!.copia(cor = c.copy(alpha = 1f).toArgb()))
         }
         val i = marcas.indexOf(m)
         if (i >= 0) marcas[i] = nova
