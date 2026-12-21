@@ -6,6 +6,9 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.getValue
@@ -91,7 +94,7 @@ private fun SeletorLivre(cor: Color, onCor: (Color) -> Unit) {
     val borda = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
     Column {
         Box(
-            Modifier.fillMaxWidth().height(110.dp).clip(RoundedCornerShape(8.dp)).border(0.5.dp, borda, RoundedCornerShape(8.dp))
+            Modifier.fillMaxWidth().aspectRatio(2.4f).clip(RoundedCornerShape(8.dp)).border(0.5.dp, borda, RoundedCornerShape(8.dp))
                 .arrastarPonto { p, t ->
                     sat = (p.x / t.width).coerceIn(0f, 1f); v = 1f - (p.y / t.height).coerceIn(0f, 1f); avisar()
                 },
@@ -125,14 +128,28 @@ private fun Modifier.arrastarPonto(aoMudar: (Offset, androidx.compose.ui.unit.In
     pointerInput(Unit) { detectTapGestures { aoMudar(it, size) } }
         .pointerInput(Unit) { detectDragGestures(onDragStart = { aoMudar(it, size) }) { c, _ -> aoMudar(c.position, size) } }
 
-/** Janela pequena no meio da tela: seletor livre em cima, a grade de atalhos embaixo. */
+/** Onde a janela está, de que tamanho e se está recolhida: guardado enquanto o app roda, para reabrir do mesmo jeito. */
+private object EstadoDaPaleta {
+    var dx by mutableFloatStateOf(0f)
+    var dy by mutableFloatStateOf(0f)
+    var largura by mutableFloatStateOf(300f)
+    var recolhida by mutableStateOf(false)
+}
+
+/** Janela pequena e móvel: seletor livre em cima, a grade de atalhos embaixo. */
 @Composable
 internal fun PaletaDeCores(escolhida: Color?, soClaras: Boolean, onCor: (Color) -> Unit, onContaGotas: () -> Unit, fechar: () -> Unit) {
-    val largo = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600
+    val config = androidx.compose.ui.platform.LocalConfiguration.current
+    val largo = config.screenWidthDp >= 600
+    val densidade = androidx.compose.ui.platform.LocalDensity.current.density
+    val estado = EstadoDaPaleta
     androidx.compose.ui.window.Dialog(
         onDismissRequest = fechar,
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
     ) {
+        // Sem escurecer o fundo: dá para ver o desenho enquanto escolhe a cor.
+        val janela = (androidx.compose.ui.platform.LocalView.current.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window
+        androidx.compose.runtime.SideEffect { janela?.setDimAmount(0f) }
         var atual by remember { mutableStateOf(escolhida ?: Color.Red) }
         // Sobe quando um atalho é tocado: o seletor refaz o círculo e a barra a partir da cor nova.
         var versao by remember { mutableIntStateOf(0) }
@@ -147,14 +164,27 @@ internal fun PaletaDeCores(escolhida: Color?, soClaras: Boolean, onCor: (Color) 
             contentAlignment = if (largo) Alignment.BottomEnd else Alignment.BottomCenter,
         ) {
         androidx.compose.material3.Surface(
-            Modifier.widthIn(max = 300.dp).fillMaxWidth().clickable(
+            Modifier.offset { androidx.compose.ui.unit.IntOffset(estado.dx.toInt(), estado.dy.toInt()) }
+                .width(estado.largura.coerceAtMost(config.screenWidthDp - 32f).dp).clickable(
                 interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null, onClick = {},
             ),
             shape = RoundedCornerShape(16.dp),
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
         ) {
+        Box {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(14.dp)) {
-            Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            // O título é a alça: arrastar por ele leva a janela para onde o dedo for.
+            Row(
+                Modifier.fillMaxWidth().padding(bottom = 8.dp).pointerInput(Unit) {
+                    detectDragGestures { c, d ->
+                        c.consume()
+                        val limiteX = config.screenWidthDp * densidade; val limiteY = config.screenHeightDp * densidade
+                        estado.dx = (estado.dx + d.x).coerceIn(-limiteX, limiteX)
+                        estado.dy = (estado.dy + d.y).coerceIn(-limiteY, limiteY)
+                    }
+                },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Text(
                     "Mais cores", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.weight(1f),
@@ -169,8 +199,19 @@ internal fun PaletaDeCores(escolhida: Color?, soClaras: Boolean, onCor: (Color) 
                         tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp),
                     )
                 }
+                Box(
+                    Modifier.size(32.dp).clip(RoundedCornerShape(8.dp)).clickable { estado.recolhida = !estado.recolhida }
+                        .semantics { contentDescription = if (estado.recolhida) "Expandir" else "Recolher"; role = Role.Button },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    androidx.compose.material3.Icon(
+                        if (estado.recolhida) androidx.compose.material.icons.Icons.Rounded.ExpandMore else androidx.compose.material.icons.Icons.Rounded.ExpandLess,
+                        contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp),
+                    )
+                }
             }
-            androidx.compose.runtime.key(versao) { SeletorLivre(atual) { atual = it } }
+            // Recolhida: só a cor atual e as recentes. Expandida: o seletor completo e os atalhos.
+            if (!estado.recolhida) androidx.compose.runtime.key(versao) { SeletorLivre(atual) { atual = it } }
             Row(Modifier.padding(top = 10.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     Modifier.size(30.dp).background(atual, RoundedCornerShape(8.dp))
@@ -205,11 +246,11 @@ internal fun PaletaDeCores(escolhida: Color?, soClaras: Boolean, onCor: (Color) 
                     }
                 }
             }
-            Text(
+            if (!estado.recolhida) Text(
                 "Atalhos", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 12.dp, bottom = 6.dp),
             )
-            paletaDeCores(soClaras).forEach { linha ->
+            if (!estado.recolhida) paletaDeCores(soClaras).forEach { linha ->
                 // Distribuídos por igual na largura da janela (uns 25 dp), alinhados com o seletor.
                 Row(Modifier.fillMaxWidth()) {
                     linha.forEach { c ->
@@ -228,6 +269,25 @@ internal fun PaletaDeCores(escolhida: Color?, soClaras: Boolean, onCor: (Color) 
                     }
                 }
             }
+        }
+        // Alça de tamanho no canto de baixo à direita: arrastar muda a largura; o lado esquerdo fica parado.
+        Canvas(
+            Modifier.align(Alignment.BottomEnd).size(22.dp).pointerInput(Unit) {
+                detectDragGestures { c, d ->
+                    c.consume()
+                    val antes = estado.largura
+                    estado.largura = (antes + d.x / densidade).coerceIn(220f, 360f)
+                    val dw = (estado.largura - antes) * densidade
+                    estado.dx += if (largo) dw else dw / 2f
+                }
+            },
+        ) {
+            val cor = Color.Gray.copy(alpha = 0.7f)
+            for (k in 1..2) {
+                val o = k * 5.dp.toPx()
+                drawLine(cor, Offset(size.width - 3.dp.toPx(), size.height - 3.dp.toPx() - o), Offset(size.width - 3.dp.toPx() - o, size.height - 3.dp.toPx()), 1.2.dp.toPx())
+            }
+        }
         }
         }
         }
