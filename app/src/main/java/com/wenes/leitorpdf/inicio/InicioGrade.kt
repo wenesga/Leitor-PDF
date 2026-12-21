@@ -8,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -230,11 +231,11 @@ private fun BarraRolagem(
                             onDragCancel = { arrastando = false },
                         ) { toque, delta ->
                             toque.consume()
+                            val antes = y
                             y = (y + delta).coerceIn(0f, curso)
-                            val alvo = y / curso * linhas()
-                            val linha = alvo.toInt()
-                            val altura = alturaMedia().toInt()
-                            escopo.launch { estado.scrollToItem(linha * colunas, ((alvo - linha) * altura).toInt()) }
+                            // Rola em pixels, sem pular para um item: pular refaz a divisão dos cartões entre as colunas.
+                            val px = (y - antes) / curso * linhas() * alturaMedia()
+                            escopo.launch { estado.scrollBy(px) }
                         }
                     },
                 contentAlignment = Alignment.CenterEnd,

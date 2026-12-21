@@ -23,6 +23,9 @@ import java.security.MessageDigest
 object Miniaturas {
     private const val LARGURA = 420
     private val memoria = LruCache<String, Bitmap>(40)
+    // Últimas miniaturas já prontas: um cartão que volta à tela (rolagem) já nasce com a imagem, sem piscar o selo PDF.
+    private val recentes = LruCache<String, Bitmap>(80)
+    fun daMemoria(uri: String): Bitmap? = recentes.get(uri)
     // Poucas miniaturas ao mesmo tempo: pasta grande abre centenas de cartões de uma vez.
     private val limite = java.util.concurrent.Semaphore(2)
 
@@ -61,6 +64,7 @@ object Miniaturas {
         File(pastaDe(ctx), "$chave.png").delete()
         File(pastaDe(ctx), "$chave.senha").delete()
         memoria.remove(chave)
+        recentes.remove(uri)
         comSenha.remove(uri)
         daNuvem(ctx).edit().remove(uri).apply()
         versao++
@@ -70,6 +74,7 @@ object Miniaturas {
     fun esquecerTudo(ctx: Context) {
         pastaDe(ctx).listFiles()?.forEach { it.delete() }
         memoria.evictAll()
+        recentes.evictAll()
         comSenha.clear()
         versao++
     }
@@ -86,7 +91,9 @@ object Miniaturas {
         try { File(pastaDe(ctx), chaveDe(ctx, uri) + ".senha").createNewFile() } catch (_: Exception) {}
     }
 
-    fun obter(ctx: Context, uri: String): Bitmap? {
+    fun obter(ctx: Context, uri: String): Bitmap? = gerar(ctx, uri)?.also { recentes.put(uri, it) }
+
+    private fun gerar(ctx: Context, uri: String): Bitmap? {
         val u = Uri.parse(uri)
         // Na nuvem (Drive) abrir o PDF baixa o arquivo inteiro: pede ao próprio provedor a imagem pequena
         // que ele já tem pronta. Fica só na memória; sem ela, o cartão mostra o selo PDF.
