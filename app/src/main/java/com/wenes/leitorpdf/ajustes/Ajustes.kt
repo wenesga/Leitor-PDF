@@ -32,7 +32,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.AutoAwesome
+import com.wenes.tema.IconeAutomatica
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -119,11 +119,7 @@ fun Ajustes(vm: MainViewModel, onVoltar: () -> Unit) {
                             contentAlignment = Alignment.Center,
                         ) {
                             if (d == CorDestaque.AUTOMATICA) {
-                                Icon(
-                                    Icons.Rounded.AutoAwesome, contentDescription = null,
-                                    tint = if (escuro) Color.White else Color(0xFF1A1A1A),
-                                    modifier = Modifier.size(20.dp),
-                                )
+                                IconeAutomatica(escuro)
                             }
                         }
                     }
