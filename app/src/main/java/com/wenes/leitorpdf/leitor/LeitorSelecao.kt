@@ -4,6 +4,7 @@
 package com.wenes.leitorpdf.leitor
 
 import android.annotation.SuppressLint
+import android.graphics.RectF
 import androidx.compose.ui.geometry.Offset
 import androidx.pdf.ExperimentalPdfApi
 import androidx.pdf.PdfPoint
@@ -19,9 +20,13 @@ import com.wenes.leitorpdf.pdf.pontoDentro
 private fun TracoPdf.acerta(x: Float, y: Float): Boolean =
     toca(x, y, 10f) || (fechada && pontoDentro(Pt(x, y), curva().map { Pt(it.x, it.y) }))
 
+/** O toque em ([x], [y]) está em cima desta marcação? Desenho, texto ou comentário (a caixa inteira conta). */
+internal fun Marca.acerta(x: Float, y: Float): Boolean =
+    traco?.acerta(x, y) ?: (caixa != null && formas.any { it.contains(x, y) })
+
 /** O desenho mais de cima na página [pagina] que está em ([x], [y]). */
 private fun EstadoDoLeitor.desenhoEm(pagina: Int, x: Float, y: Float): Marca? =
-    marcas.lastOrNull { it.pagina == pagina && it.traco?.acerta(x, y) == true }
+    marcas.lastOrNull { it.pagina == pagina && it.acerta(x, y) }
 
 /** Começa um gesto com a ferramenta: se desceu num desenho já escolhido, o arrasto leva todos. */
 internal fun EstadoDoLeitor.selecaoComecar(inicio: PdfPoint?, posicao: Offset, umDp: Float) {
@@ -33,7 +38,7 @@ internal fun EstadoDoLeitor.selecaoComecar(inicio: PdfPoint?, posicao: Offset, u
     if (inicio == null || escondido) return
     // Uma das alças do conjunto (tamanho ou giro) leva todos, mesmo fora de cima dos desenhos.
     alcaEm(posicao, umDp)?.let { acaoSel = it; arrastoSel = selVarias; return }
-    if (selVarias.any { it.pagina == inicio.pageNum && it.traco?.acerta(inicio.x, inicio.y) == true }) arrastoSel = selVarias
+    if (selVarias.any { it.pagina == inicio.pageNum && it.acerta(inicio.x, inicio.y) }) arrastoSel = selVarias
 }
 
 /** O dedo andou: leva os escolhidos junto, ou estica o retângulo de escolha. */
@@ -45,7 +50,7 @@ internal fun EstadoDoLeitor.selecaoAndar(inicio: PdfPoint, fim: PdfPoint) {
         return
     }
     val mexido = transformarConjunto(acaoSel, originais, giroSelPartida, inicio, fim) ?: return
-    val novos = originais.mapIndexed { k, m -> Marca(m.pagina, emptyList(), 0, traco = mexido.tracos[k]) }
+    val novos = mexido.marcas
     giroSel = mexido.graus
     // [selVarias] guarda as versões de agora, na mesma ordem dos [originais].
     selVarias.forEachIndexed { k, atual ->
@@ -76,7 +81,10 @@ internal fun EstadoDoLeitor.selecaoSoltar(inicio: PdfPoint?, toque: Boolean, fim
     val (a, b) = retangulo
     giroSel = 0f
     selVarias = marcas.filter { m ->
-        m.pagina == inicio.pageNum && m.traco?.let { t -> linhaTocaRetangulo(t.curva().map { Pt(it.x, it.y) }, a.x, a.y, b.x, b.y) } == true
+        m.pagina == inicio.pageNum && (
+            m.traco?.let { t -> linhaTocaRetangulo(t.curva().map { Pt(it.x, it.y) }, a.x, a.y, b.x, b.y) }
+                ?: m.formas.any { r -> m.caixa != null && RectF.intersects(r, RectF(minOf(a.x, b.x), minOf(a.y, b.y), maxOf(a.x, b.x), maxOf(a.y, b.y))) }
+            )
     }
 }
 

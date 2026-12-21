@@ -25,6 +25,17 @@ internal fun DrawScope.desenharConjunto(tela: EstadoDoLeitor) {
     val escolhidos = tela.selVarias.filter { it in tela.marcas }
     val fina = Stroke(1.dp.toPx())
     escolhidos.forEach { m ->
+        if (m.traco == null) {
+            // Texto ou comentário: o contorno da caixa.
+            m.formas.forEach { r ->
+                val a = tela.naTela(PdfPoint(m.pagina, r.left, r.top))
+                val b = tela.naTela(PdfPoint(m.pagina, r.right, r.bottom))
+                if (a.isSpecified && b.isSpecified) {
+                    drawRect(VerdeDaSelecao, topLeft = a, size = androidx.compose.ui.geometry.Size(b.x - a.x, b.y - a.y), style = fina)
+                }
+            }
+            return@forEach
+        }
         val t = m.traco ?: return@forEach
         val pts = t.curva().map { tela.naTela(PdfPoint(t.pagina, it.x, it.y)) }.filter { it.isSpecified }
         if (pts.size < 2) return@forEach

@@ -9,6 +9,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.isSpecified
 import androidx.pdf.ExperimentalPdfApi
 import androidx.pdf.PdfPoint
+import com.wenes.leitorpdf.pdf.Caixa
 import com.wenes.leitorpdf.pdf.TracoPdf
 import com.wenes.leitorpdf.pdf.anguloEncaixado
 import com.wenes.leitorpdf.pdf.escalado
@@ -33,14 +34,18 @@ private const val DISTANCIA_DA_BOLINHA = 34f
 /** Os pontos que definem o contorno de [t] (a figura composta tem vários contornos). */
 private fun pontosDe(t: TracoPdf): List<PointF> = if (t.composta) t.contornos().flatten() else t.curva()
 
+/** Os pontos que definem a marcação: o contorno do desenho ou os quatro cantos da caixa de texto ou comentário. */
+private fun pontosDaMarca(m: Marca): List<PointF> = m.traco?.let { pontosDe(it) }
+    ?: m.formas.flatMap { r -> listOf(PointF(r.left, r.top), PointF(r.right, r.top), PointF(r.right, r.bottom), PointF(r.left, r.bottom)) }
+
 /**
  * O menor retângulo inclinado [graus] que cerca os [escolhidos], em pontos da página: cima à esquerda, cima à direita,
  * baixo à direita, baixo à esquerda (no sentido do quadro). Só vale se todos estão na mesma página.
  */
 internal fun molduraDoConjunto(escolhidos: List<Marca>, graus: Float): List<PointF>? {
-    val tracos = escolhidos.mapNotNull { it.traco }
-    if (tracos.isEmpty() || tracos.any { it.pagina != tracos[0].pagina }) return null
-    val p = tracos.flatMap { pontosDe(it) }
+    val itens = escolhidos.filter { it.traco != null || it.caixa != null }
+    if (itens.isEmpty() || itens.any { it.pagina != itens[0].pagina }) return null
+    val p = itens.flatMap { pontosDaMarca(it) }
     if (p.isEmpty()) return null
     val r = Math.toRadians(graus.toDouble())
     val c = cos(r).toFloat()
@@ -96,8 +101,19 @@ internal fun EstadoDoLeitor.alcaEm(posicao: Offset, umDp: Float): AcaoDoConjunto
     }
 }
 
-/** O que sai de um arrasto do conjunto: os desenhos como ficam e o ângulo novo do quadro. */
-internal class ConjuntoMexido(val tracos: List<TracoPdf>, val graus: Float)
+/** O que sai de um arrasto do conjunto: as marcações como ficam e o ângulo novo do quadro. */
+internal class ConjuntoMexido(val marcas: List<Marca>, val graus: Float)
+
+/**
+ * Leva uma marcação pela [conta] dos desenhos. Texto e comentário acompanham: mudam de lugar e, ao esticar, de tamanho.
+ * Ao girar, a caixa vai para onde o giro leva o centro dela, mas fica em pé (a caixa não gira).
+ */
+private fun mexida(m: Marca, desenho: (TracoPdf) -> TracoPdf, caixa: (Caixa, Float, Float) -> Caixa): Marca {
+    m.traco?.let { return Marca(m.pagina, emptyList(), 0, traco = desenho(it)) }
+    val c = m.caixa ?: return m
+    val r = m.formas.firstOrNull() ?: return m
+    return caixaDaMarca(caixa(c, r.width(), r.height()))
+}
 
 /** Leva os [originais] (com o quadro inclinado [graus0]) para onde o dedo, de [inicio] a [fim], os põe. */
 internal fun transformarConjunto(
@@ -110,7 +126,11 @@ internal fun transformarConjunto(
             val d0 = hypot(inicio.x - m[0].x, inicio.y - m[0].y)
             if (d0 < 1f) return null
             val k = (hypot(fim.x - m[0].x, fim.y - m[0].y) / d0).coerceIn(0.1f, 20f)
-            ConjuntoMexido(originais.map { it.traco!!.escalado(k, m[0].x, m[0].y) }, graus0)
+            ConjuntoMexido(originais.map { o ->
+                mexida(o, { it.escalado(k, m[0].x, m[0].y) }) { c, _, _ ->
+                    c.copia(x = m[0].x + (c.x - m[0].x) * k, y = m[0].y + (c.y - m[0].y) * k, escala = c.escala * k)
+                }
+            }, graus0)
         }
         AcaoDoConjunto.Girar -> {
             val cx = (m[0].x + m[2].x) / 2f
@@ -120,8 +140,21 @@ internal fun transformarConjunto(
             val delta = ((a1 - a0) % 360f + 540f) % 360f - 180f
             // O encaixe de 15 em 15 graus vale para o ângulo do quadro, não só para o giro deste arrasto.
             val total = (anguloEncaixado(graus0 + delta) % 360f + 360f) % 360f
-            ConjuntoMexido(originais.map { it.traco!!.girado(total - graus0, cx, cy) }, total)
+            val r = Math.toRadians((total - graus0).toDouble())
+            val co = cos(r).toFloat()
+            val si = sin(r).toFloat()
+            ConjuntoMexido(originais.map { o ->
+                mexida(o, { it.girado(total - graus0, cx, cy) }) { c, w, h ->
+                    val mx = c.x + w / 2f - cx
+                    val my = c.y + h / 2f - cy
+                    c.copia(x = cx + mx * co - my * si - w / 2f, y = cy + mx * si + my * co - h / 2f)
+                }
+            }, total)
         }
-        AcaoDoConjunto.Mover -> ConjuntoMexido(originais.map { it.traco!!.movido(fim.x - inicio.x, fim.y - inicio.y) }, graus0)
+        AcaoDoConjunto.Mover -> {
+            val dx = fim.x - inicio.x
+            val dy = fim.y - inicio.y
+            ConjuntoMexido(originais.map { o -> mexida(o, { it.movido(dx, dy) }) { c, _, _ -> c.copia(x = c.x + dx, y = c.y + dy) } }, graus0)
+        }
     }
 }
