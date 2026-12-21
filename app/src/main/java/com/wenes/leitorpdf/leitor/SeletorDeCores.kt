@@ -92,6 +92,7 @@ private fun SeletorLivre(cor: Color, onCor: (Color) -> Unit) {
     var v by remember { mutableFloatStateOf(hsv[2]) }
     fun avisar() = onCor(Color.hsv(h, sat, v))
     val borda = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
+    val folga = 9 * androidx.compose.ui.platform.LocalDensity.current.density
     Column {
         Box(
             Modifier.fillMaxWidth().aspectRatio(2.4f).clip(RoundedCornerShape(8.dp)).border(0.5.dp, borda, RoundedCornerShape(8.dp))
@@ -107,11 +108,11 @@ private fun SeletorLivre(cor: Color, onCor: (Color) -> Unit) {
         }
         Box(
             Modifier.padding(top = 10.dp).fillMaxWidth().height(16.dp).clip(RoundedCornerShape(8.dp)).border(0.5.dp, borda, RoundedCornerShape(8.dp))
-                .arrastarPonto { p, t -> h = (p.x / t.width).coerceIn(0f, 1f) * 359.9f; avisar() },
+                .arrastarPonto { p, t -> h = ((p.x - folga) / (t.width - 2 * folga)).coerceIn(0f, 1f) * 359.9f; avisar() },
         ) {
             Canvas(Modifier.fillMaxSize()) {
                 drawRect(Brush.horizontalGradient(List(7) { Color.hsv(it * 60f, 1f, 1f) }))
-                bolinha(Offset(h / 359.9f * size.width, size.height / 2f), Color.hsv(h, 1f, 1f))
+                bolinha(Offset(folga + h / 359.9f * (size.width - 2 * folga), size.height / 2f), Color.hsv(h, 1f, 1f))
             }
         }
     }
@@ -121,10 +122,11 @@ private fun SeletorLivre(cor: Color, onCor: (Color) -> Unit) {
 @Composable
 private fun BarraDeTransparencia(cor: Color, alfa: Float, aoMudar: (Float) -> Unit) {
     val borda = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
+    val folga = 9 * androidx.compose.ui.platform.LocalDensity.current.density
     Row(Modifier.padding(top = 10.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Box(
             Modifier.weight(1f).height(16.dp).clip(RoundedCornerShape(8.dp)).border(0.5.dp, borda, RoundedCornerShape(8.dp))
-                .arrastarPonto { p, t -> aoMudar((p.x / t.width).coerceIn(0f, 1f)) },
+                .arrastarPonto { p, t -> aoMudar(((p.x - folga) / (t.width - 2 * folga)).coerceIn(0f, 1f)) },
         ) {
             Canvas(Modifier.fillMaxSize()) {
                 // Xadrez cinza e branco por baixo, para ver a transparência.
@@ -139,7 +141,7 @@ private fun BarraDeTransparencia(cor: Color, alfa: Float, aoMudar: (Float) -> Un
                     y += q; l++
                 }
                 drawRect(Brush.horizontalGradient(listOf(cor.copy(alpha = 0f), cor.copy(alpha = 1f))))
-                bolinha(Offset(alfa * size.width, size.height / 2f), cor.copy(alpha = alfa))
+                bolinha(Offset(folga + alfa * (size.width - 2 * folga), size.height / 2f), cor.copy(alpha = alfa))
             }
         }
         Text(
