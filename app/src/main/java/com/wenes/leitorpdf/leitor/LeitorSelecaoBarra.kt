@@ -45,12 +45,12 @@ internal fun EstadoDoLeitor.BarraDoConjunto(modifier: Modifier) {
     ) {
         Row(Modifier.height(40.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                if (n == 1) "1 escolhido" else "$n escolhidos",
+                if (n == 1) "1 selecionado" else "$n selecionados",
                 color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleSmall,
                 modifier = Modifier.padding(end = 8.dp),
             )
             BotaoDoConjunto(Icons.Rounded.DeleteOutline, "Apagar") { apagarVarias() }
-            BotaoDoConjunto(Icons.Rounded.Close, "Limpar escolha") { selVarias = emptyList() }
+            BotaoDoConjunto(Icons.Rounded.Close, "Limpar seleção") { selVarias = emptyList() }
         }
         // Pathfinder: só com duas figuras fechadas ou mais.
         if (pathfinder) {
