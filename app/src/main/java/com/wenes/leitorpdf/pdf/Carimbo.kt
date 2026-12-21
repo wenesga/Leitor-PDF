@@ -235,12 +235,14 @@ private fun desenharComposta(cs: PDPageContentStream, folha: Folha, t: TracoPdf)
         cs.fillEvenOdd()
         cs.restoreGraphicsState()
     }
-    cs.corDaLinha(t.cor)
-    cs.setLineWidth(t.espessura)
-    cs.setLineCapStyle(1)
-    cs.setLineJoinStyle(1)
-    caminho()
-    cs.stroke()
+    if (!t.soPreenche) {
+        cs.corDaLinha(t.cor)
+        cs.setLineWidth(t.espessura)
+        cs.setLineCapStyle(1)
+        cs.setLineJoinStyle(1)
+        caminho()
+        cs.stroke()
+    }
     cs.restoreGraphicsState()
 }
 
@@ -293,11 +295,13 @@ private fun desenharTraco(cs: PDPageContentStream, folha: Folha, t: TracoPdf) = 
             cs.fill()
             cs.restoreGraphicsState()
             // O caminho foi gasto pelo fill: refaz para o contorno.
-            val (rx, ry) = ponto(linha.first())
-            cs.moveTo(rx, ry)
-            alvos.forEach { (x, y) -> cs.lineTo(x, y) }
+            if (!t.soPreenche) {
+                val (rx, ry) = ponto(linha.first())
+                cs.moveTo(rx, ry)
+                alvos.forEach { (x, y) -> cs.lineTo(x, y) }
+            }
         }
-        cs.stroke()
+        if (!(t.soPreenche && t.fechada)) cs.stroke()
         // As cabeças da seta tracejada são cheias.
         if (ehSetaTracejada(t.seta)) {
             cs.corDoFundo(t.cor)

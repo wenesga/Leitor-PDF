@@ -288,6 +288,19 @@ internal fun EstadoDoLeitor.mudarPreencher(liga: Boolean) {
     aplicarPreenchimento(if (liga) forcaPreenche else 0f)
 }
 
+/** Liga ou desliga a borda das formas preenchidas: vale para as próximas e para a escolhida. */
+internal fun EstadoDoLeitor.mudarBorda(liga: Boolean) {
+    comBorda = liga
+    val m = selForma ?: return
+    val i = marcas.indexOf(m)
+    val t = m.traco ?: return
+    if (i < 0 || !t.preenchivel || t.semBorda == !liga) return
+    guardar()
+    val nova = Marca(m.pagina, emptyList(), 0, traco = t.comBorda(liga))
+    marcas[i] = nova
+    selForma = nova
+}
+
 /** Nova força do preenchimento: vale para as próximas formas e para a escolhida que já está pintada. */
 internal fun EstadoDoLeitor.mudarForcaPreenche(forca: Float) {
     forcaPreenche = forca

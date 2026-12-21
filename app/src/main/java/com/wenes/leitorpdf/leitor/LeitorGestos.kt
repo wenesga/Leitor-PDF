@@ -355,6 +355,7 @@ private class GestoNaPagina(
         inicio!!.pageNum, pontos.toList(), pincel.grossura / 2f, pincel.cor.toArgb(), f == Ferramenta.Marcador, ehForma,
         if (!ehForma) 0 else tela.forma.seta,
         preenche = if (ehForma && tela.preencher) tela.forcaPreenche else 0f,
+        semBorda = ehForma && tela.preencher && !tela.comBorda,
     )
 
     /** Dois dedos: zoom e rolagem da página. */

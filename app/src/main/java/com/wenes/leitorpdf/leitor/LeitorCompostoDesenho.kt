@@ -37,7 +37,7 @@ internal fun DrawScope.desenharComposta(tela: EstadoDoLeitor, t: TracoPdf) {
             }
         }
         if (t.preenche > 0f) drawPath(caminho, Color(t.cor).copy(alpha = t.preenche), style = Fill)
-        drawPath(caminho, Color(t.cor), style = Stroke(width = grossura, cap = StrokeCap.Round, join = StrokeJoin.Round))
+        if (!t.soPreenche) drawPath(caminho, Color(t.cor), style = Stroke(width = grossura, cap = StrokeCap.Round, join = StrokeJoin.Round))
     } catch (_: Exception) {
     }
 }

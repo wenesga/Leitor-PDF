@@ -148,6 +148,8 @@ internal fun EstadoDoLeitor.BarraDeEdicao(entrada: EntradaDoLeitor, modifier: Mo
         onPreencher = { mudarPreencher(it) },
         forcaPreenche = Math.round(forcaPreenche * 100f),
         onForcaPreenche = { mudarForcaPreenche(it / 100f) },
+        comBorda = comBorda,
+        onComBorda = { mudarBorda(it) },
         corDe = { corDe(it) },
         painelPincel = painelPincel,
         onFecharPainel = { painelPincel = false },

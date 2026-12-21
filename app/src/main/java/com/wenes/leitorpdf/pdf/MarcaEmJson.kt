@@ -25,7 +25,7 @@ internal fun jsonDoItem(item: ItemMarca): JSONObject {
     }
     item.traco?.let { t ->
         o.put("t", "t").put("v", numeros(t.pontos.flatMap { listOf(it.x, it.y) })).put("esp", t.espessura.toDouble())
-            .put("cor", t.cor).put("m", t.marcador).put("f", t.forma).put("seta", t.seta).put("txt", t.rotulo).put("g", t.giro.toDouble()).put("pr", t.preenche.toDouble()).put("gr", t.grupo)
+            .put("cor", t.cor).put("m", t.marcador).put("f", t.forma).put("seta", t.seta).put("txt", t.rotulo).put("g", t.giro.toDouble()).put("pr", t.preenche.toDouble()).put("gr", t.grupo).put("sb", t.semBorda)
         // Só na figura composta (Pathfinder): os contornos além do primeiro.
         if (t.outros.isNotEmpty()) o.put("o", JSONArray().also { a -> t.outros.forEach { c -> a.put(numeros(c.flatMap { listOf(it.x, it.y) })) } })
     }
@@ -58,7 +58,7 @@ internal fun itemDoJson(pagina: Int, o: JSONObject): ItemMarca = when (o.getStri
             o.getDouble("esp").toFloat(), o.getInt("cor"), o.getBoolean("m"), o.getBoolean("f"), o.getInt("seta"), o.optString("txt"),
             o.optDouble("g", 0.0).toFloat(), o.optDouble("pr", 0.0).toFloat(),
             o.optJSONArray("o")?.let { a -> List(a.length()) { i -> a.getJSONArray(i).numeros().chunked(2).map { PointF(it[0], it[1]) } } } ?: emptyList(),
-            o.optInt("gr", 0),
+            o.optInt("gr", 0), o.optBoolean("sb", false),
         ),
     )
     else -> ItemMarca(destaque = MarcaTexto(pagina, o.getJSONArray("v").numeros().chunked(4).map { RectF(it[0], it[1], it[2], it[3]) }, o.getInt("cor")))

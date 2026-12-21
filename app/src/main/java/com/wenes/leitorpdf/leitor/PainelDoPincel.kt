@@ -66,6 +66,8 @@ internal fun PainelDoPincel(
     onPreencher: (Boolean) -> Unit = {},
     forcaPreenche: Int = 35,
     onForcaPreenche: (Int) -> Unit = {},
+    comBorda: Boolean = true,
+    onComBorda: (Boolean) -> Unit = {},
 ) {
     val esquema = MaterialTheme.colorScheme
     // Em tela larga (tablet) o painel é estreito e baixo.
@@ -118,6 +120,13 @@ internal fun PainelDoPincel(
                     checked = preencher, onCheckedChange = onPreencher,
                     modifier = Modifier.scale(0.8f),
                 )
+            }
+            if (forma != null && preencher) Row(
+                Modifier.fillMaxWidth().clickable { onComBorda(!comBorda) }.padding(vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Borda", style = MaterialTheme.typography.labelLarge, color = esquema.onSurface, modifier = Modifier.weight(1f))
+                androidx.compose.material3.Switch(checked = comBorda, onCheckedChange = onComBorda, modifier = Modifier.scale(0.8f))
             }
             if (forma != null && preencher) Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Força", style = MaterialTheme.typography.labelLarge, color = esquema.onSurfaceVariant, modifier = Modifier.width(52.dp))
