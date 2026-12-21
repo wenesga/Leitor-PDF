@@ -4,6 +4,7 @@
 package com.wenes.leitorpdf.leitor
 
 import android.annotation.SuppressLint
+import androidx.compose.ui.geometry.Offset
 import androidx.pdf.ExperimentalPdfApi
 import androidx.pdf.PdfPoint
 import com.wenes.leitorpdf.pdf.Pt
@@ -23,11 +24,14 @@ private fun EstadoDoLeitor.desenhoEm(pagina: Int, x: Float, y: Float): Marca? =
     marcas.lastOrNull { it.pagina == pagina && it.traco?.acerta(x, y) == true }
 
 /** Começa um gesto com a ferramenta: se desceu num desenho já escolhido, o arrasto leva todos. */
-internal fun EstadoDoLeitor.selecaoComecar(inicio: PdfPoint?) {
+internal fun EstadoDoLeitor.selecaoComecar(inicio: PdfPoint?, posicao: Offset, umDp: Float) {
     arrastoSel = null
+    acaoSel = AcaoDoConjunto.Mover
     retanguloSel = null
     selVarias = selVarias.filter { it in marcas }
     if (inicio == null || escondido) return
+    // Uma das alças do conjunto (tamanho ou giro) leva todos, mesmo fora de cima dos desenhos.
+    alcaEm(posicao, umDp)?.let { acaoSel = it; arrastoSel = selVarias; return }
     if (selVarias.any { it.pagina == inicio.pageNum && it.traco?.acerta(inicio.x, inicio.y) == true }) arrastoSel = selVarias
 }
 
@@ -39,9 +43,8 @@ internal fun EstadoDoLeitor.selecaoAndar(inicio: PdfPoint, fim: PdfPoint) {
         retanguloSel = inicio to fim
         return
     }
-    val dx = fim.x - inicio.x
-    val dy = fim.y - inicio.y
-    val novos = originais.map { m -> Marca(m.pagina, emptyList(), 0, traco = m.traco!!.movido(dx, dy)) }
+    val tracos = transformarConjunto(acaoSel, originais, inicio, fim) ?: return
+    val novos = originais.mapIndexed { k, m -> Marca(m.pagina, emptyList(), 0, traco = tracos[k]) }
     // [selVarias] guarda as versões de agora, na mesma ordem dos [originais].
     selVarias.forEachIndexed { k, atual ->
         val i = marcas.indexOf(atual)

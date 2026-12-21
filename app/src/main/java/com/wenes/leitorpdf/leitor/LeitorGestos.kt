@@ -212,7 +212,7 @@ private class GestoNaPagina(
     private val encaixes = Encaixes(tela, densidade, inicio?.pageNum)
 
     init {
-        if (ehSelecao) tela.selecaoComecar(inicio)
+        if (ehSelecao) tela.selecaoComecar(inicio, down.position, density)
     }
 
     var modo = Modo.Esperando

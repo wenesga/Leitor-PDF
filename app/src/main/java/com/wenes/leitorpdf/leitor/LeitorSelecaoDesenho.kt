@@ -49,6 +49,7 @@ internal fun DrawScope.desenharConjunto(tela: EstadoDoLeitor) {
             style = Stroke(1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()))),
         )
     }
+    desenharAlcasDoConjunto(tela)
     tela.retanguloSel?.let { (a, b) ->
         val pa = tela.naTela(PdfPoint(a.pageNum, a.x, a.y))
         val pb = tela.naTela(PdfPoint(b.pageNum, b.x, b.y))
@@ -59,4 +60,28 @@ internal fun DrawScope.desenharConjunto(tela: EstadoDoLeitor) {
             drawRect(VerdeDaSelecao, topLeft = topo, size = tam, style = fina)
         }
     }
+}
+
+/** A alça de tamanho (bolinha branca de borda verde) e o botão de girar (cinza-escuro, com uma seta curva) do conjunto. */
+private fun DrawScope.desenharAlcasDoConjunto(tela: EstadoDoLeitor) {
+    val dp = 1.dp.toPx()
+    val a = tela.alcasDoConjunto(dp) ?: return
+    drawCircle(Color.White, radius = 8 * dp, center = a.tamanho)
+    drawCircle(VerdeDaSelecao, radius = 8 * dp, center = a.tamanho, style = Stroke(2 * dp))
+    drawCircle(Color(0xFF3A3F47), radius = 16 * dp, center = a.giro)
+    val r = 7 * dp
+    drawArc(
+        Color.White, startAngle = -60f, sweepAngle = 290f, useCenter = false,
+        topLeft = Offset(a.giro.x - r, a.giro.y - r), size = androidx.compose.ui.geometry.Size(2 * r, 2 * r),
+        style = Stroke(2 * dp, cap = androidx.compose.ui.graphics.StrokeCap.Round),
+    )
+    // A ponta da seta, no começo do arco.
+    val rad = Math.toRadians(-60.0)
+    val ponta = Offset(a.giro.x + r * Math.cos(rad).toFloat(), a.giro.y + r * Math.sin(rad).toFloat())
+    val seta = Path().apply {
+        moveTo(ponta.x - 4 * dp, ponta.y - 5 * dp)
+        lineTo(ponta.x + 1 * dp, ponta.y + 1 * dp)
+        lineTo(ponta.x + 5 * dp, ponta.y - 4 * dp)
+    }
+    drawPath(seta, Color.White, style = Stroke(2 * dp, cap = androidx.compose.ui.graphics.StrokeCap.Round))
 }

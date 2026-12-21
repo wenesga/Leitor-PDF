@@ -222,6 +222,8 @@ internal class EstadoDoLeitor(
     var retanguloSel by mutableStateOf<Pair<PdfPoint, PdfPoint>?>(null)
     /** Os escolhidos como estavam quando o dedo desceu em cima deles: o arrasto parte sempre daí. */
     var arrastoSel: List<Marca>? = null
+    /** O que o arrasto dos escolhidos faz: mover, mudar o tamanho ou girar. */
+    internal var acaoSel = AcaoDoConjunto.Mover
     /** Uma alça da forma escolhida está sendo puxada. */
     var esticando by mutableStateOf(false)
     /** Traço ou forma que ainda está sendo feito. */
