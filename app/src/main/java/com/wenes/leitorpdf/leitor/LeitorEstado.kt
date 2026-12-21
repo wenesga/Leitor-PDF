@@ -224,6 +224,9 @@ internal class EstadoDoLeitor(
     var arrastoSel: List<Marca>? = null
     /** O que o arrasto dos escolhidos faz: mover, mudar o tamanho ou girar. */
     internal var acaoSel = AcaoDoConjunto.Mover
+    /** Quanto o quadro em volta dos escolhidos está girado, em graus (0 quando se escolhe de novo), e quanto estava ao começar o arrasto. */
+    var giroSel by mutableStateOf(0f)
+    var giroSelPartida = 0f
     /** Uma alça da forma escolhida está sendo puxada. */
     var esticando by mutableStateOf(false)
     /** Traço ou forma que ainda está sendo feito. */

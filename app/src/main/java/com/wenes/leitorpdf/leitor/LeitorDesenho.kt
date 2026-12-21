@@ -320,27 +320,7 @@ private fun DrawScope.desenharFormaEscolhida(tela: EstadoDoLeitor, corDoTema: Co
                     val borda = if (a.isSpecified && g.y < a.y) Offset(g.x, a.y - 8.dp.toPx()) else null
                     if (borda != null) drawLine(cor, borda, g, 1.5.dp.toPx())
                 }
-                // O botão de girar: círculo com uma seta que dá a volta.
-                drawCircle(Color.White, 11.dp.toPx(), g)
-                drawCircle(Color(0xFF3A3F47), 11.dp.toPx(), g, style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx()))
-                val raio = 5.dp.toPx()
-                val setinha = Color(0xFF3A3F47)
-                drawArc(
-                    setinha, startAngle = 20f, sweepAngle = 290f, useCenter = false,
-                    topLeft = g - Offset(raio, raio), size = androidx.compose.ui.geometry.Size(2 * raio, 2 * raio),
-                    style = androidx.compose.ui.graphics.drawscope.Stroke(1.8.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round),
-                )
-                val fim = Math.toRadians(310.0)
-                val cs = kotlin.math.cos(fim).toFloat()
-                val sn = kotlin.math.sin(fim).toFloat()
-                val ponta = g + Offset(cs, sn) * raio
-                val seta = androidx.compose.ui.graphics.Path().apply {
-                    moveTo(ponta.x - sn * 4.dp.toPx(), ponta.y + cs * 4.dp.toPx())
-                    lineTo(ponta.x + cs * 3.dp.toPx(), ponta.y + sn * 3.dp.toPx())
-                    lineTo(ponta.x + sn * 4.dp.toPx(), ponta.y - cs * 4.dp.toPx())
-                    close()
-                }
-                drawPath(seta, setinha)
+                desenharBotaoDeGirar(g)
                 // A lixeira, ao lado do botão de girar.
                 tela.lixeiraDaForma(t, 1.dp.toPx())?.let { l ->
                     val cinza = Color(0xFF3A3F47)

@@ -51,6 +51,7 @@ internal fun EstadoDoLeitor.combinarEscolhidas(operacao: OperacaoDeFormas) {
     val onde = marcas.indexOf(figuras.first())
     marcas.removeAll(figuras.toSet())
     marcas.add(onde.coerceIn(0, marcas.size), nova)
+    giroSel = 0f
     selVarias = selVarias.filter { it in marcas } + nova
     pintarMarcas()
 }

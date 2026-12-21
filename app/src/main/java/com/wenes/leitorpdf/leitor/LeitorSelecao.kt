@@ -27,6 +27,7 @@ private fun EstadoDoLeitor.desenhoEm(pagina: Int, x: Float, y: Float): Marca? =
 internal fun EstadoDoLeitor.selecaoComecar(inicio: PdfPoint?, posicao: Offset, umDp: Float) {
     arrastoSel = null
     acaoSel = AcaoDoConjunto.Mover
+    giroSelPartida = giroSel
     retanguloSel = null
     selVarias = selVarias.filter { it in marcas }
     if (inicio == null || escondido) return
@@ -43,8 +44,9 @@ internal fun EstadoDoLeitor.selecaoAndar(inicio: PdfPoint, fim: PdfPoint) {
         retanguloSel = inicio to fim
         return
     }
-    val tracos = transformarConjunto(acaoSel, originais, inicio, fim) ?: return
-    val novos = originais.mapIndexed { k, m -> Marca(m.pagina, emptyList(), 0, traco = tracos[k]) }
+    val mexido = transformarConjunto(acaoSel, originais, giroSelPartida, inicio, fim) ?: return
+    val novos = originais.mapIndexed { k, m -> Marca(m.pagina, emptyList(), 0, traco = mexido.tracos[k]) }
+    giroSel = mexido.graus
     // [selVarias] guarda as versões de agora, na mesma ordem dos [originais].
     selVarias.forEachIndexed { k, atual ->
         val i = marcas.indexOf(atual)
@@ -61,6 +63,7 @@ internal fun EstadoDoLeitor.selecaoSoltar(inicio: PdfPoint?, toque: Boolean, fim
     arrastoSel = null
     if (inicio == null || escondido) return
     if (toque) {
+        giroSel = 0f
         val m = desenhoEm(inicio.pageNum, inicio.x, inicio.y)
         selVarias = when {
             m == null -> emptyList()
@@ -71,6 +74,7 @@ internal fun EstadoDoLeitor.selecaoSoltar(inicio: PdfPoint?, toque: Boolean, fim
     }
     if (movia || retangulo == null || fim == null || fim.pageNum != inicio.pageNum) return
     val (a, b) = retangulo
+    giroSel = 0f
     selVarias = marcas.filter { m ->
         m.pagina == inicio.pageNum && m.traco?.let { t -> linhaTocaRetangulo(t.curva().map { Pt(it.x, it.y) }, a.x, a.y, b.x, b.y) } == true
     }

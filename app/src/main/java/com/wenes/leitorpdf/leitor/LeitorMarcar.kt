@@ -172,6 +172,7 @@ internal fun EstadoDoLeitor.andar(de: MutableList<List<Marca>>, para: MutableLis
     if (de.isEmpty()) return
     val lista = de.removeAt(de.lastIndex)
     doEstilo = null
+    giroSel = 0f
     para.add(marcas.toList())
     selCaixa = null
     selForma = null
