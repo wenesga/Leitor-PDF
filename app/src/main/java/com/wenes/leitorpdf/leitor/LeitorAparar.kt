@@ -14,6 +14,7 @@ import com.wenes.leitorpdf.pdf.SETA_TRACEJADA_DUPLA
 import com.wenes.leitorpdf.pdf.TRACEJADA
 import com.wenes.leitorpdf.pdf.Trecho
 import com.wenes.leitorpdf.pdf.TracoPdf
+import com.wenes.leitorpdf.pdf.apararLinha
 import com.wenes.leitorpdf.pdf.apararReta
 import com.wenes.leitorpdf.pdf.ehSetaTracejada
 import com.wenes.leitorpdf.pdf.tercos
@@ -21,8 +22,11 @@ import com.wenes.leitorpdf.pdf.tercos
 // A ferramenta Aparar: tocar num pedaço de reta ou seta apaga o trecho até a linha que cruza (como no AutoCAD).
 // A conta está em pdf/Aparar.kt; aqui só se acha o traço, se montam os trechos que sobram e se troca na lista.
 
-/** Reta ou seta reta (tracejada inclusive) pode ser aparada. Cota, arco, seta curva e figuras fechadas, não. */
-private val TracoPdf.apara get() = forma && seta != COTA && (ehReta || semCurva)
+/** Até que distância, em pontos da página, a ponta de um traço que encosta em outro conta como cruzamento. */
+private const val ENCOSTA = 5f
+
+/** Reta, seta reta (tracejada inclusive) e traço à mão podem ser aparados. Cota, arco, seta curva e figuras fechadas, não. */
+private val TracoPdf.apara get() = !forma || (seta != COTA && (ehReta || semCurva))
 
 /** Apara a reta ou seta que está em [p], até o cruzamento mais perto de cada lado. Não faz nada se nada a cruza. */
 internal fun EstadoDoLeitor.apararEm(p: PdfPoint) {
@@ -31,13 +35,25 @@ internal fun EstadoDoLeitor.apararEm(p: PdfPoint) {
     val t = alvo.traco ?: return
     val outras = marcas.filter { it !== alvo && it.pagina == p.pageNum }
         .mapNotNull { it.traco?.curva()?.map { q -> Pt(q.x, q.y) } }
-    val a = t.pontos.first()
-    val b = t.pontos.last()
-    val sobras = apararReta(Pt(a.x, a.y), Pt(b.x, b.y), Pt(p.x, p.y), outras) ?: return
     val i = marcas.indexOf(alvo)
     if (i < 0) return
+    if (!t.forma) {
+        val pedacos = apararLinha(t.pontos.map { Pt(it.x, it.y) }, Pt(p.x, p.y), outras, ENCOSTA) ?: return
+        trocar(i, alvo, pedacos.map { l ->
+            TracoPdf(t.pagina, l.map { PointF(it.x, it.y) }, t.espessura, t.cor, t.marcador, false, 0, "", 0f, 0f)
+        })
+        return
+    }
+    val a = t.pontos.first()
+    val b = t.pontos.last()
+    val sobras = apararReta(Pt(a.x, a.y), Pt(b.x, b.y), Pt(p.x, p.y), outras, ENCOSTA) ?: return
+    trocar(i, alvo, sobras.map { trechoDe(t, it) })
+}
+
+/** Troca [alvo], que está em [i], pelos traços que sobraram. */
+private fun EstadoDoLeitor.trocar(i: Int, alvo: Marca, novos: List<TracoPdf>) {
     marcas.removeAt(i)
-    marcas.addAll(i, sobras.map { Marca(alvo.pagina, emptyList(), 0, traco = trechoDe(t, it)) })
+    marcas.addAll(i, novos.map { Marca(alvo.pagina, emptyList(), 0, traco = it) })
     if (selForma === alvo) selForma = null
     pintarMarcas()
 }

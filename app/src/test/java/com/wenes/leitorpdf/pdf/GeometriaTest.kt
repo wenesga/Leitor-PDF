@@ -146,4 +146,35 @@ class GeometriaTest {
         assertNull(apararReta(a, b, Pt(50f, 0f), emptyList()))
         assertNull(apararReta(a, b, Pt(50f, 0f), listOf(listOf(Pt(100f, -5f), Pt(100f, 5f)))))
     }
+
+    @Test
+    fun apararTracoAMao() {
+        val linha = listOf(Pt(0f, 0f), Pt(20f, 0f), Pt(40f, 0f), Pt(60f, 0f), Pt(80f, 0f))
+        val c1 = listOf(Pt(30f, -5f), Pt(30f, 5f))
+        val c2 = listOf(Pt(70f, -5f), Pt(70f, 5f))
+        // Toque entre os dois cruzamentos: sobram o começo e o fim.
+        apararLinha(linha, Pt(50f, 0f), listOf(c1, c2))!!.let {
+            assertEquals(2, it.size)
+            assertEquals(30f, it[0].last().x, 0.01f)
+            assertEquals(3, it[0].size)
+            assertEquals(70f, it[1].first().x, 0.01f)
+            assertEquals(80f, it[1].last().x, 0.01f)
+        }
+        // Toque no começo: some até o primeiro cruzamento.
+        apararLinha(linha, Pt(5f, 0f), listOf(c1))!!.let {
+            assertEquals(1, it.size)
+            assertEquals(30f, it[0].first().x, 0.01f)
+            assertEquals(80f, it[0].last().x, 0.01f)
+        }
+        assertNull(apararLinha(linha, Pt(5f, 0f), emptyList()))
+        // Ponta de outro traço que só encosta (para 2 pontos antes) vale como cruzamento, com folga.
+        val encosta = listOf(Pt(30f, 2f), Pt(30f, 30f))
+        assertNull(apararLinha(linha, Pt(5f, 0f), listOf(encosta)))
+        apararLinha(linha, Pt(5f, 0f), listOf(encosta), folga = 5f)!!.let {
+            assertEquals(30f, it[0].first().x, 0.01f)
+        }
+        apararReta(Pt(0f, 0f), Pt(100f, 0f), Pt(10f, 0f), listOf(encosta), folga = 5f)!!.let {
+            assertEquals(30f, it[0].de.x, 0.01f)
+        }
+    }
 }
