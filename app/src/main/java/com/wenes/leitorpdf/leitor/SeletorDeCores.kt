@@ -9,6 +9,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -127,6 +128,8 @@ private fun Modifier.arrastarPonto(aoMudar: (Offset, androidx.compose.ui.unit.In
 internal fun PaletaDeCores(escolhida: Color?, soClaras: Boolean, onCor: (Color) -> Unit, fechar: () -> Unit) {
     androidx.compose.ui.window.Dialog(onDismissRequest = fechar) {
         var atual by remember { mutableStateOf(escolhida ?: Color.Red) }
+        // Sobe quando um atalho é tocado: o seletor refaz o círculo e a barra a partir da cor nova.
+        var versao by remember { mutableIntStateOf(0) }
         fun sair(depois: () -> Unit) { fechar(); depois() }
         androidx.compose.material3.Surface(
             Modifier.widthIn(max = 340.dp).fillMaxWidth(),
@@ -138,7 +141,7 @@ internal fun PaletaDeCores(escolhida: Color?, soClaras: Boolean, onCor: (Color) 
                 "Mais cores", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.padding(bottom = 12.dp),
             )
-            SeletorLivre(atual) { atual = it }
+            androidx.compose.runtime.key(versao) { SeletorLivre(atual) { atual = it } }
             Row(Modifier.padding(top = 14.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     Modifier.size(44.dp).background(atual, RoundedCornerShape(12.dp))
@@ -160,15 +163,15 @@ internal fun PaletaDeCores(escolhida: Color?, soClaras: Boolean, onCor: (Color) 
                     linha.forEach { c ->
                         val marcada = c.toArgb() == atual.toArgb()
                         Box(
-                            Modifier.weight(1f).aspectRatio(1f).padding(1.5.dp)
-                                .background(c, RoundedCornerShape(3.dp))
+                            Modifier.weight(1f).aspectRatio(1f).padding(0.75.dp)
+                                .background(c, RoundedCornerShape(1.dp))
                                 .border(
-                                    if (marcada) 1.5.dp else 0.5.dp,
-                                    if (marcada) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline.copy(alpha = 0.4f),
-                                    RoundedCornerShape(3.dp),
+                                    if (marcada) 1.5.dp else 0.25.dp,
+                                    if (marcada) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline.copy(alpha = 0.25f),
+                                    RoundedCornerShape(1.dp),
                                 )
-                                .clip(RoundedCornerShape(3.dp))
-                                .clickable { sair { onCor(c) } },
+                                .clip(RoundedCornerShape(1.dp))
+                                .clickable { atual = c; versao++ },
                         )
                     }
                 }
