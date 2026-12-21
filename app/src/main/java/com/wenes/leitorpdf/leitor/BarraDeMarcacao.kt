@@ -137,7 +137,7 @@ internal fun BarraDeMarcacao(
             )
         }
         val cores = if (ferramenta == Ferramenta.Marcar || ferramenta == Ferramenta.Comentario) coresMarcar else coresDesenho
-        val temCor = ferramenta != null && ferramenta != Ferramenta.Apagar
+        val temCor = ferramenta != null && ferramenta != Ferramenta.Apagar && ferramenta != Ferramenta.Aparar
         val escolhida = pincel?.cor ?: ferramenta?.let { corDe(it) }
         // Escolhida a cor, as cores e o ajuste do traço se recolhem sozinhos.
         fun escolher(c: Color) {
@@ -175,6 +175,7 @@ internal fun BarraDeMarcacao(
                             Ferramenta.Formas.icone, "Formas", ferramenta == Ferramenta.Formas, risco = pincelForma.cor,
                         ) { onFerramenta(Ferramenta.Formas) }
                         BotaoDaBarra(IconeBorracha, "Borracha", ferramenta == Ferramenta.Apagar) { onFerramenta(Ferramenta.Apagar) }
+                        BotaoDaBarra(Ferramenta.Aparar.icone, "Aparar", ferramenta == Ferramenta.Aparar) { onFerramenta(Ferramenta.Aparar) }
                         BotaoDaBarra(
                             if (escondido) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
                             if (escondido) "Mostrar desenhos" else "Esconder desenhos", escondido, acao = onEsconder,

@@ -116,4 +116,34 @@ class GeometriaTest {
         // 22 graus não está perto de nenhum
         assertEquals(null, pontaNoAngulo(100f, 40.4f))
     }
+
+    @Test
+    fun aparar() {
+        val a = Pt(0f, 0f)
+        val b = Pt(100f, 0f)
+        val cruza30 = listOf(Pt(30f, -10f), Pt(30f, 10f))
+        val cruza70 = listOf(Pt(70f, -10f), Pt(70f, 10f))
+        // Toque na ponta de trás: some até o primeiro cruzamento.
+        apararReta(a, b, Pt(10f, 0f), listOf(cruza30, cruza70))!!.let {
+            assertEquals(1, it.size)
+            assertEquals(30f, it[0].de.x, 0.01f)
+            assertEquals(100f, it[0].ate.x, 0.01f)
+            assertTrue(it[0].temFim && !it[0].temInicio)
+        }
+        // Toque no meio: sobram dois trechos.
+        apararReta(a, b, Pt(50f, 0f), listOf(cruza30, cruza70))!!.let {
+            assertEquals(2, it.size)
+            assertEquals(30f, it[0].ate.x, 0.01f)
+            assertEquals(70f, it[1].de.x, 0.01f)
+        }
+        // Só um cruzamento, toque depois dele: sobra o começo.
+        apararReta(a, b, Pt(90f, 0f), listOf(cruza30))!!.let {
+            assertEquals(1, it.size)
+            assertEquals(30f, it[0].ate.x, 0.01f)
+            assertTrue(it[0].temInicio)
+        }
+        // Nada cruza: não apara. Cruzamento na ponta também não conta.
+        assertNull(apararReta(a, b, Pt(50f, 0f), emptyList()))
+        assertNull(apararReta(a, b, Pt(50f, 0f), listOf(listOf(Pt(100f, -5f), Pt(100f, 5f)))))
+    }
 }

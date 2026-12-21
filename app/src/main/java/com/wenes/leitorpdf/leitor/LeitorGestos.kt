@@ -202,7 +202,7 @@ private class GestoNaPagina(
     private val ehForma = f == Ferramenta.Formas
     /** Caneta, marcador e formas; as outras marcam texto, colocam caixa ou apagam. */
     val desenho = ehForma || f == Ferramenta.Caneta || f == Ferramenta.Marcador
-    private val porToque = f == Ferramenta.Texto || f == Ferramenta.Comentario || f == Ferramenta.Apagar
+    private val porToque = f == Ferramenta.Texto || f == Ferramenta.Comentario || f == Ferramenta.Apagar || f == Ferramenta.Aparar
     private val pincel = when (f) {
         Ferramenta.Marcador -> tela.marcador
         Ferramenta.Formas -> tela.pincelForma
@@ -235,14 +235,14 @@ private class GestoNaPagina(
 
     /** A forma escolhida, se o dedo desceu na bolinha de girar dela. */
     private val giroDe: Marca? = tela.selForma
-        ?.takeIf { ehForma && !tela.escondido && it in tela.marcas && it.traco?.forma == true }
+        ?.takeIf { ehForma && !tela.escondido && it in tela.marcas }
         ?.takeIf { m ->
             tela.bolinhaDoGiro(m.traco!!, 1.dp.toPx())?.let { (it - down.position).getDistance() < 22.dp.toPx() } == true
         }
 
     /** A forma escolhida, se o dedo desceu na lixeira dela. */
     private val lixeiraDe: Marca? = tela.selForma
-        ?.takeIf { ehForma && !tela.escondido && it in tela.marcas && it.traco?.forma == true && giroDe == null }
+        ?.takeIf { ehForma && !tela.escondido && it in tela.marcas && giroDe == null }
         ?.takeIf { m ->
             tela.lixeiraDaForma(m.traco!!, 1.dp.toPx())?.let { (it - down.position).getDistance() < 20.dp.toPx() } == true
         }
@@ -411,7 +411,8 @@ private class GestoNaPagina(
         if (delta > 180f) delta -= 360f
         if (delta < -180f) delta += 360f
         val partida = original.angulo
-        val alvo = anguloEncaixado(partida + delta)
+        // Traço à mão não tem ângulo próprio: o encaixe de 15 em 15 graus vale para o quanto girou.
+        val alvo = if (original.forma) anguloEncaixado(partida + delta) else partida + anguloEncaixado(delta)
         val nova = Marca(original.pagina, emptyList(), 0, traco = original.girado(alvo - partida, c.x, c.y))
         tela.marcas[i] = nova
         movida = nova
@@ -536,6 +537,7 @@ private class GestoNaPagina(
             if (modo == Modo.Marcando) tela.aplicar(f, inicio, fim ?: inicio)
         } else if (modo == Modo.Esperando) {
             if (f == Ferramenta.Apagar) tela.apagarEm(inicio)
+            else if (f == Ferramenta.Aparar) tela.apararEm(inicio)
             else if (tela.selCaixa != null) tela.selCaixa = null
             else tela.pontoTexto = inicio
         }
