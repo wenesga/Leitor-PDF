@@ -139,12 +139,12 @@ internal fun PaletaDeCores(escolhida: Color?, soClaras: Boolean, onCor: (Color) 
         val contexto = androidx.compose.ui.platform.LocalContext.current
         val recentes = remember { CoresRecentes.ler(contexto) }
         fun sair(depois: () -> Unit) { fechar(); depois() }
-        // Tablet: a caixa fica encostada no lado direito; celular: no meio. Tocar fora fecha.
+        // Embaixo, logo acima da barra de ferramentas. Tablet: no lado direito; celular: no meio. Tocar fora fecha.
         Box(
-            Modifier.fillMaxSize().padding(16.dp).clickable(
+            Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 150.dp).clickable(
                 interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null, onClick = fechar,
             ),
-            contentAlignment = if (largo) Alignment.CenterEnd else Alignment.Center,
+            contentAlignment = if (largo) Alignment.BottomEnd else Alignment.BottomCenter,
         ) {
         androidx.compose.material3.Surface(
             Modifier.widthIn(max = 300.dp).fillMaxWidth().clickable(
