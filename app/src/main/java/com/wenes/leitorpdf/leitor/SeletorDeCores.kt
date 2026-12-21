@@ -220,12 +220,13 @@ internal fun PaletaDeCores(escolhida: Color?, soClaras: Boolean, onCor: (Color) 
                     val limpo = texto.uppercase().filter { it in "0123456789ABCDEF" }.take(6)
                     deHex(limpo)?.let { if (it.toArgb() != atual.toArgb()) { atual = it; versao++ } }
                 }
+                androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
                 Box(
-                    Modifier.padding(start = 8.dp).weight(1f).height(32.dp).clip(RoundedCornerShape(8.dp))
+                    Modifier.padding(start = 8.dp).width(56.dp).height(32.dp).clip(RoundedCornerShape(8.dp))
                         .background(LocalAcento.current)
                         .clickable { CoresRecentes.guardar(contexto, atual); sair { onCor(atual) } },
                     contentAlignment = Alignment.Center,
-                ) { Text("Selecionar", style = MaterialTheme.typography.labelLarge, color = Color.White) }
+                ) { Text("OK", style = MaterialTheme.typography.labelLarge, color = Color.White) }
             }
             if (recentes.isNotEmpty()) {
                 Text(
