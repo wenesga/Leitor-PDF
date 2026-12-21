@@ -57,6 +57,9 @@ internal class Marca(
     /** Só para desenho à mão e formas. */
     val traco: TracoPdf? = null,
 ) {
+    /** O grupo a que pertence (0 = nenhum); só texto, comentário e desenho entram em grupo. */
+    val grupo: Int get() = traco?.grupo ?: caixa?.grupo ?: 0
+
     /** Sem caixa, linha nem traço, é marca-texto. */
     fun paraArquivo() = when {
         caixa != null -> ItemMarca(caixa = caixa)

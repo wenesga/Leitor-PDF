@@ -91,20 +91,20 @@ internal fun EstadoDoLeitor.selecaoSoltar(inicio: PdfPoint?, toque: Boolean, fim
         val m = desenhoEm(inicio.pageNum, inicio.x, inicio.y)
         selVarias = when {
             m == null -> emptyList()
-            m in selVarias -> selVarias - m
-            else -> selVarias + m
+            m in selVarias -> selVarias - comOsDoGrupo(m).toSet()
+            else -> selVarias + comOsDoGrupo(m).filter { it !in selVarias }
         }
         return
     }
     if (movia || retangulo == null || fim == null || fim.pageNum != inicio.pageNum) return
     val (a, b) = retangulo
     giroSel = 0f
-    selVarias = marcas.filter { m ->
+    selVarias = expandirGrupos(marcas.filter { m ->
         m.pagina == inicio.pageNum && (
             m.traco?.let { t -> linhaTocaRetangulo(t.curva().map { Pt(it.x, it.y) }, a.x, a.y, b.x, b.y) }
                 ?: (m.caixa?.let { c -> caixaToca(c, a.x, a.y, b.x, b.y) } ?: false)
             )
-    }
+    })
 }
 
 /** Apaga os escolhidos. Um passo só no desfazer. */

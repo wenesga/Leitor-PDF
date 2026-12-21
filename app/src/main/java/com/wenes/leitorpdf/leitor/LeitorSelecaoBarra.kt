@@ -46,6 +46,8 @@ private fun EstadoDoLeitor.ferramentasDoConjunto(): List<FerramentaDoConjunto> {
         FerramentaDoConjunto("Unir", figuras, { IconeDeOperacao(OperacaoDeFormas.Unir) }) { combinarEscolhidas(OperacaoDeFormas.Unir) },
         FerramentaDoConjunto("Subtrair", figuras, { IconeDeOperacao(OperacaoDeFormas.Subtrair) }) { combinarEscolhidas(OperacaoDeFormas.Subtrair) },
         FerramentaDoConjunto("Interseção", figuras, { IconeDeOperacao(OperacaoDeFormas.Intersecao) }) { combinarEscolhidas(OperacaoDeFormas.Intersecao) },
+        FerramentaDoConjunto("Agrupar", podeAgrupar(), { IconeDeGrupo(true) }) { agrupar() },
+        FerramentaDoConjunto("Desagrupar", podeDesagrupar(), { IconeDeGrupo(false) }) { desagrupar() },
     )
 }
 

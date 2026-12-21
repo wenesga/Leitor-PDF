@@ -33,12 +33,14 @@ class Caixa(
     val alinhar: Int = 0,
     /** Giro em graus (sentido horário na tela), em volta do centro da caixa sem giro. */
     val giro: Float = 0f,
+    /** Mesmo número (maior que 0) = mesmo grupo; 0 é sem grupo. */
+    val grupo: Int = 0,
 ) {
     fun copia(
         x: Float = this.x, y: Float = this.y, texto: String = this.texto, cor: Int = this.cor, escala: Float = this.escala,
         larg: Float = this.larg, tam: Float = this.tam, estilo: Int = this.estilo,
-        negrito: Boolean = this.negrito, alinhar: Int = this.alinhar, giro: Float = this.giro,
-    ) = Caixa(pagina, x, y, texto, comentario, cor, escala, larg, tam, estilo, negrito, alinhar, giro)
+        negrito: Boolean = this.negrito, alinhar: Int = this.alinhar, giro: Float = this.giro, grupo: Int = this.grupo,
+    ) = Caixa(pagina, x, y, texto, comentario, cor, escala, larg, tam, estilo, negrito, alinhar, giro, grupo)
 
     /** O texto é medido uma vez por caixa (e não a cada quadro desenhado): sem tremer ao mexer nas alças. */
     val layoutPronto: Pair<StaticLayout, TextPaint> by lazy(LazyThreadSafetyMode.NONE) { layoutDaCaixa(this) }

@@ -75,11 +75,13 @@ class TracoPdf(
     val preenche: Float = 0f,
     /** Só na figura composta: os contornos além do primeiro (furos e peças separadas), cada um fechado (o primeiro ponto repete no fim). */
     val outros: List<List<PointF>> = emptyList(),
+    /** Desenhos do mesmo grupo têm o mesmo número (maior que 0): escolher um escolhe todos. 0 é sem grupo. */
+    val grupo: Int = 0,
 ) {
     fun movido(dx: Float, dy: Float) =
         TracoPdf(
             pagina, pontos.map { PointF(it.x + dx, it.y + dy) }, espessura, cor, marcador, forma, seta, rotulo, giro, preenche,
-            outros.map { c -> c.map { PointF(it.x + dx, it.y + dy) } },
+            outros.map { c -> c.map { PointF(it.x + dx, it.y + dy) } }, grupo,
         )
 
     /** Figura composta (resultado do Pathfinder). */
@@ -103,13 +105,16 @@ class TracoPdf(
     /** Distância, em pontos, da linha até a base do texto da cota. */
     val folgaDoTexto get() = espessura * 2.25f + 3f
 
-    fun comRotulo(texto: String) = TracoPdf(pagina, pontos, espessura, cor, marcador, forma, seta, texto, giro, preenche, outros)
+    fun comRotulo(texto: String) = TracoPdf(pagina, pontos, espessura, cor, marcador, forma, seta, texto, giro, preenche, outros, grupo)
 
     /** O mesmo desenho com outra grossura e outra cor. */
     /** O mesmo desenho com o de dentro pintado ou não. */
-    fun comPreenchimento(opacidade: Float) = TracoPdf(pagina, pontos, espessura, cor, marcador, forma, seta, rotulo, giro, opacidade, outros)
+    fun comPreenchimento(opacidade: Float) = TracoPdf(pagina, pontos, espessura, cor, marcador, forma, seta, rotulo, giro, opacidade, outros, grupo)
 
-    fun comEstilo(espessura: Float, cor: Int) = TracoPdf(pagina, pontos, espessura, cor, marcador, forma, seta, rotulo, giro, preenche, outros)
+    fun comEstilo(espessura: Float, cor: Int) = TracoPdf(pagina, pontos, espessura, cor, marcador, forma, seta, rotulo, giro, preenche, outros, grupo)
+
+    /** O mesmo desenho em outro grupo (0 tira do grupo). */
+    fun comGrupo(g: Int) = TracoPdf(pagina, pontos, espessura, cor, marcador, forma, seta, rotulo, giro, preenche, outros, g)
 
     val ehReta get() = forma && pontos.size == 2
 
@@ -206,7 +211,7 @@ class TracoPdf(
         val sx = (nx1 - nx0) / larg
         val sy = (ny1 - ny0) / alt
         val novos = l.map { giraPonto(PointF(nx0 + (it.x - x0) * sx, ny0 + (it.y - y0) * sy), c, giro) }
-        return TracoPdf(pagina, novos, espessura, cor, marcador, forma, seta, rotulo, giro, preenche)
+        return TracoPdf(pagina, novos, espessura, cor, marcador, forma, seta, rotulo, giro, preenche, emptyList(), grupo)
     }
 
 
@@ -230,7 +235,7 @@ class TracoPdf(
         val s = kotlin.math.sin(r).toFloat()
         fun gira(l: List<PointF>) = l.map { PointF(cx + (it.x - cx) * c - (it.y - cy) * s, cy + (it.x - cx) * s + (it.y - cy) * c) }
         val g = if (fechada) ((giro + graus) % 360f + 360f) % 360f else giro
-        return TracoPdf(pagina, gira(pontos), espessura, cor, marcador, forma, seta, rotulo, g, preenche, outros.map(::gira))
+        return TracoPdf(pagina, gira(pontos), espessura, cor, marcador, forma, seta, rotulo, g, preenche, outros.map(::gira), grupo)
     }
 
     private fun meio(a: PointF, b: PointF) = PointF((a.x + b.x) / 2f, (a.y + b.y) / 2f)
@@ -320,7 +325,7 @@ class TracoPdf(
                 val e = maxOf(((x - x0) * larg + (y - y0) * alt) / diagonal, 8f / kotlin.math.sqrt(diagonal))
                 return TracoPdf(
                     pagina, pontos.map { PointF(x0 + (it.x - x0) * e, y0 + (it.y - y0) * e) },
-                    espessura, cor, marcador, forma, seta, rotulo, giro, preenche,
+                    espessura, cor, marcador, forma, seta, rotulo, giro, preenche, emptyList(), grupo,
                 )
             }
             val canto = cantoExato(x0, y0, maxOf(x, x0 + 8f), maxOf(y, y0 + 8f))
@@ -328,7 +333,7 @@ class TracoPdf(
             val sy = (canto.y - y0) / alt
             pontos.map { PointF(x0 + (it.x - x0) * sx, y0 + (it.y - y0) * sy) }
         }
-        return TracoPdf(pagina, novos, espessura, cor, marcador, forma, seta, rotulo, giro, preenche)
+        return TracoPdf(pagina, novos, espessura, cor, marcador, forma, seta, rotulo, giro, preenche, emptyList(), grupo)
     }
 
     /** Verdadeiro se o ponto está dentro do retângulo que envolve o traço. */

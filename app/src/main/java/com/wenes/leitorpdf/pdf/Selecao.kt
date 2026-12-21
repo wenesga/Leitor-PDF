@@ -54,5 +54,5 @@ fun pontoDentro(p: Pt, anel: List<Pt>): Boolean {
 /** A mesma forma maior ou menor [k] vezes, em volta de ([cx], [cy]). A grossura do traço não muda. */
 fun TracoPdf.escalado(k: Float, cx: Float, cy: Float): TracoPdf {
     fun e(l: List<android.graphics.PointF>) = l.map { android.graphics.PointF(cx + (it.x - cx) * k, cy + (it.y - cy) * k) }
-    return TracoPdf(pagina, e(pontos), espessura, cor, marcador, forma, seta, rotulo, giro, preenche, outros.map(::e))
+    return TracoPdf(pagina, e(pontos), espessura, cor, marcador, forma, seta, rotulo, giro, preenche, outros.map(::e), grupo)
 }

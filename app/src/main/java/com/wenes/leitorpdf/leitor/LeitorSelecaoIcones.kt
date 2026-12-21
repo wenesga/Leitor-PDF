@@ -60,3 +60,16 @@ internal fun IconeDeOperacao(operacao: OperacaoDeFormas) {
         }
     }
 }
+
+/** O ícone de agrupar (dois quadrados dentro de uma moldura contínua) e de desagrupar (a moldura tracejada e aberta). */
+@Composable
+internal fun IconeDeGrupo(agrupar: Boolean) {
+    Canvas(Modifier.size(24.dp)) {
+        val u = size.width / 24f
+        val traco = Stroke(width = 1.6f * u)
+        val moldura = if (agrupar) traco else Stroke(width = 1.6f * u, pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(3f * u, 3f * u)))
+        drawRect(Color.White, topLeft = Offset(2 * u, 2 * u), size = Size(20 * u, 20 * u), style = moldura)
+        drawRect(Color.White, topLeft = Offset(6 * u, 6 * u), size = Size(5 * u, 5 * u))
+        drawRect(Color.White, topLeft = Offset(13 * u, 13 * u), size = Size(5 * u, 5 * u))
+    }
+}
