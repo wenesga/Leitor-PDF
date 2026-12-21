@@ -104,6 +104,8 @@ internal fun BarraDeMarcacao(
     comBorda: Boolean,
     onComBorda: (Boolean) -> Unit,
     corDe: (Ferramenta) -> Color,
+    /** Com a ferramenta Selecionar: a cor dos escolhidos (nada escolhido, sem cor: as cores ficam apagadas). */
+    corDoConjunto: Color?,
     onLimpar: () -> Unit,
     onRecolher: () -> Unit,
     onFecharPainel: () -> Unit,
@@ -113,6 +115,8 @@ internal fun BarraDeMarcacao(
     // No celular as cores ficam fechadas num quadradinho na linha dos ícones.
     var coresAbertas by remember { mutableStateOf(false) }
     var maisCores by remember { mutableStateOf(false) }
+    var gotejando by remember { mutableStateOf(false) }
+    var corGota by remember { mutableStateOf<Color?>(null) }
     LaunchedEffect(ferramenta) { coresAbertas = false }
     Column(modifier.fillMaxWidth()) {
         val pincel = when (ferramenta) {
@@ -141,8 +145,9 @@ internal fun BarraDeMarcacao(
             )
         }
         val cores = if (ferramenta == Ferramenta.Marcar || ferramenta == Ferramenta.Comentario) coresMarcar else coresDesenho
-        val temCor = ferramenta != null && ferramenta != Ferramenta.Apagar && ferramenta != Ferramenta.Aparar && ferramenta != Ferramenta.Selecionar
-        val escolhida = pincel?.cor ?: ferramenta?.let { corDe(it) }
+        val temCor = ferramenta != null && ferramenta != Ferramenta.Apagar && ferramenta != Ferramenta.Aparar &&
+            (ferramenta != Ferramenta.Selecionar || corDoConjunto != null)
+        val escolhida = pincel?.cor ?: if (ferramenta == Ferramenta.Selecionar) corDoConjunto else ferramenta?.let { corDe(it) }
         // Escolhida a cor, as cores e o ajuste do traço se recolhem sozinhos.
         fun escolher(c: Color) {
             if (pincel != null) onPincel(Pincel(c, pincel.grossura)) else onCor(c)
@@ -150,8 +155,14 @@ internal fun BarraDeMarcacao(
             onFecharPainel()
         }
         if (maisCores && temCor) PaletaDeCores(
-            escolhida, soClaras = ferramenta == Ferramenta.Marcar || ferramenta == Ferramenta.Comentario,
-            onCor = ::escolher, fechar = { maisCores = false },
+            corGota ?: escolhida, soClaras = ferramenta == Ferramenta.Marcar || ferramenta == Ferramenta.Comentario,
+            onCor = ::escolher, onContaGotas = { maisCores = false; gotejando = true },
+            fechar = { maisCores = false; corGota = null },
+        )
+        // A cor pega com o conta-gotas volta para a janela, que reabre já com ela.
+        if (gotejando) ContaGotas(
+            onCor = { corGota = it; gotejando = false; maisCores = true },
+            cancelar = { gotejando = false; maisCores = true },
         )
         // Em tela larga as cores vão na própria linha dos ícones; no celular, o quadradinho abre uma faixa solta.
         val largo = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 690

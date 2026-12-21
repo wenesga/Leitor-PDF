@@ -151,6 +151,7 @@ internal fun EstadoDoLeitor.BarraDeEdicao(entrada: EntradaDoLeitor, modifier: Mo
         comBorda = comBorda,
         onComBorda = { mudarBorda(it) },
         corDe = { corDe(it) },
+        corDoConjunto = if (ferramenta == Ferramenta.Selecionar) corDoConjunto() else null,
         painelPincel = painelPincel,
         onFecharPainel = { painelPincel = false },
         escondido = escondido,

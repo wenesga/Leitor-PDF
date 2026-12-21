@@ -348,6 +348,7 @@ internal fun EstadoDoLeitor.mudarPincel(p: Pincel) {
 
 /** Nova cor nas ferramentas sem grossura (marca-texto, sublinhado, riscado, texto e comentário). */
 internal fun EstadoDoLeitor.mudarCor(c: Color) {
+    if (ferramenta == Ferramenta.Selecionar) { pintarConjunto(c); return }
     ferramenta?.let { coresEscolhidas[it] = c }
     if (ferramenta == Ferramenta.Texto || ferramenta == Ferramenta.Comentario) {
         alterarCaixa { it.copia(cor = c.toArgb()) }

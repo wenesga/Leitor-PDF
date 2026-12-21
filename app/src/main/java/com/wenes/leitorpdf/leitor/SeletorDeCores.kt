@@ -1,6 +1,7 @@
 package com.wenes.leitorpdf.leitor
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.material.icons.rounded.Colorize
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.height
@@ -126,24 +127,49 @@ private fun Modifier.arrastarPonto(aoMudar: (Offset, androidx.compose.ui.unit.In
 
 /** Janela pequena no meio da tela: seletor livre em cima, a grade de atalhos embaixo. */
 @Composable
-internal fun PaletaDeCores(escolhida: Color?, soClaras: Boolean, onCor: (Color) -> Unit, fechar: () -> Unit) {
-    androidx.compose.ui.window.Dialog(onDismissRequest = fechar) {
+internal fun PaletaDeCores(escolhida: Color?, soClaras: Boolean, onCor: (Color) -> Unit, onContaGotas: () -> Unit, fechar: () -> Unit) {
+    val largo = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600
+    androidx.compose.ui.window.Dialog(
+        onDismissRequest = fechar,
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
+    ) {
         var atual by remember { mutableStateOf(escolhida ?: Color.Red) }
         // Sobe quando um atalho é tocado: o seletor refaz o círculo e a barra a partir da cor nova.
         var versao by remember { mutableIntStateOf(0) }
         val contexto = androidx.compose.ui.platform.LocalContext.current
         val recentes = remember { CoresRecentes.ler(contexto) }
         fun sair(depois: () -> Unit) { fechar(); depois() }
+        // Tablet: a caixa fica encostada no lado direito; celular: no meio. Tocar fora fecha.
+        Box(
+            Modifier.fillMaxSize().padding(16.dp).clickable(
+                interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null, onClick = fechar,
+            ),
+            contentAlignment = if (largo) Alignment.CenterEnd else Alignment.Center,
+        ) {
         androidx.compose.material3.Surface(
-            Modifier.widthIn(max = 300.dp).fillMaxWidth(),
+            Modifier.widthIn(max = 300.dp).fillMaxWidth().clickable(
+                interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null, onClick = {},
+            ),
             shape = RoundedCornerShape(16.dp),
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
         ) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(14.dp)) {
-            Text(
-                "Mais cores", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.padding(bottom = 8.dp),
-            )
+            Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "Mais cores", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f),
+                )
+                Box(
+                    Modifier.size(32.dp).clip(RoundedCornerShape(8.dp)).clickable(onClick = onContaGotas)
+                        .semantics { contentDescription = "Conta-gotas"; role = Role.Button },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    androidx.compose.material3.Icon(
+                        androidx.compose.material.icons.Icons.Rounded.Colorize, contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
             androidx.compose.runtime.key(versao) { SeletorLivre(atual) { atual = it } }
             Row(Modifier.padding(top = 10.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Box(
@@ -202,6 +228,7 @@ internal fun PaletaDeCores(escolhida: Color?, soClaras: Boolean, onCor: (Color) 
                     }
                 }
             }
+        }
         }
         }
     }
