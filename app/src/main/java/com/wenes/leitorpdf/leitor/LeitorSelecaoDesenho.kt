@@ -82,4 +82,5 @@ private fun DrawScope.desenharAlcasDoConjunto(tela: EstadoDoLeitor) {
     drawCircle(Color.White, 5.5.dp.toPx(), a.tamanho)
     drawCircle(VerdeDaSelecao, 5.5.dp.toPx(), a.tamanho, style = Stroke(1.5.dp.toPx()))
     desenharBotaoDeGirar(a.giro)
+    desenharLixeira(a.lixeira)
 }

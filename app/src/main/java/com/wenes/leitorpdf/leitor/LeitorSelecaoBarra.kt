@@ -49,7 +49,6 @@ internal fun EstadoDoLeitor.BarraDoConjunto(modifier: Modifier) {
                 color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleSmall,
                 modifier = Modifier.padding(end = 8.dp),
             )
-            BotaoDoConjunto(Icons.Rounded.DeleteOutline, "Apagar") { apagarVarias() }
             BotaoDoConjunto(Icons.Rounded.Close, "Limpar seleção") { selVarias = emptyList() }
         }
         // Pathfinder: só com duas figuras fechadas ou mais.

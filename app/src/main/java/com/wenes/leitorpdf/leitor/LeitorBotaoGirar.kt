@@ -1,4 +1,4 @@
-// O botão de girar, igual para a forma única (LeitorDesenho.kt) e para o conjunto escolhido (LeitorSelecaoDesenho.kt):
+// O botão de girar e a lixeira, iguais para a forma única (LeitorDesenho.kt) e para o conjunto escolhido (LeitorSelecaoDesenho.kt).
 // círculo branco de borda cinza-escuro com uma seta que dá a volta.
 
 package com.wenes.leitorpdf.leitor
@@ -33,4 +33,25 @@ internal fun DrawScope.desenharBotaoDeGirar(g: Offset) {
         close()
     }
     drawPath(seta, cinza)
+}
+
+/** A lixeira, igual para a forma única e para o conjunto escolhido: círculo branco de borda cinza-escuro com o desenho da lixeira. */
+internal fun DrawScope.desenharLixeira(l: Offset) {
+    val cinza = Color(0xFF3A3F47)
+    val tr = Stroke(1.3.dp.toPx(), cap = StrokeCap.Round)
+    val u = 1.dp.toPx()
+    drawCircle(Color.White, 11.dp.toPx(), l)
+    drawCircle(cinza, 11.dp.toPx(), l, style = Stroke(1.5.dp.toPx()))
+    drawLine(cinza, l + Offset(-4.5f * u, -3f * u), l + Offset(4.5f * u, -3f * u), 1.3.dp.toPx(), cap = StrokeCap.Round)
+    drawLine(cinza, l + Offset(-1.5f * u, -3f * u), l + Offset(-1.5f * u, -5f * u), 1.3.dp.toPx(), cap = StrokeCap.Round)
+    drawLine(cinza, l + Offset(1.5f * u, -3f * u), l + Offset(1.5f * u, -5f * u), 1.3.dp.toPx(), cap = StrokeCap.Round)
+    drawLine(cinza, l + Offset(-1.5f * u, -5f * u), l + Offset(1.5f * u, -5f * u), 1.3.dp.toPx(), cap = StrokeCap.Round)
+    val corpo = Path().apply {
+        moveTo(l.x - 3.5f * u, l.y - 1.2f * u)
+        lineTo(l.x + 3.5f * u, l.y - 1.2f * u)
+        lineTo(l.x + 3f * u, l.y + 5f * u)
+        lineTo(l.x - 3f * u, l.y + 5f * u)
+        close()
+    }
+    drawPath(corpo, cinza, style = tr)
 }

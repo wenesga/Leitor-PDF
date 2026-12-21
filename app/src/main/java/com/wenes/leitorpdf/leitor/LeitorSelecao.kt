@@ -49,6 +49,7 @@ internal fun EstadoDoLeitor.selecaoAndar(inicio: PdfPoint, fim: PdfPoint) {
         retanguloSel = inicio to fim
         return
     }
+    if (acaoSel == AcaoDoConjunto.Apagar) return
     val mexido = transformarConjunto(acaoSel, originais, giroSelPartida, inicio, fim) ?: return
     val novos = mexido.marcas
     giroSel = mexido.graus
@@ -64,6 +65,13 @@ internal fun EstadoDoLeitor.selecaoAndar(inicio: PdfPoint, fim: PdfPoint) {
 internal fun EstadoDoLeitor.selecaoSoltar(inicio: PdfPoint?, toque: Boolean, fim: PdfPoint?) {
     val retangulo = retanguloSel
     retanguloSel = null
+    if (acaoSel == AcaoDoConjunto.Apagar && arrastoSel != null) {
+        // A lixeira do conjunto: só um toque apaga.
+        arrastoSel = null
+        acaoSel = AcaoDoConjunto.Mover
+        if (toque) apagarVarias()
+        return
+    }
     val movia = arrastoSel != null
     arrastoSel = null
     if (inicio == null || escondido) return

@@ -23,7 +23,7 @@ import kotlin.math.sin
 // O gesto (LeitorSelecao.kt) e o desenho (LeitorSelecaoDesenho.kt) perguntam aqui, para os dois concordarem.
 
 /** O que o arrasto dos escolhidos está fazendo. */
-internal enum class AcaoDoConjunto { Mover, Esticar, Girar }
+internal enum class AcaoDoConjunto { Mover, Esticar, Girar, Apagar }
 
 /** Folga do quadro em volta dos desenhos, em dp. */
 internal const val FOLGA_DA_CAIXA = 8f
@@ -75,7 +75,7 @@ internal fun EstadoDoLeitor.quadroDoConjunto(folga: Float): List<Offset>? {
 }
 
 /** Onde estão, na tela, a alça de tamanho e a bolinha de girar do conjunto. */
-internal class AlcasDoConjunto(val tamanho: Offset, val giro: Offset)
+internal class AlcasDoConjunto(val tamanho: Offset, val giro: Offset, val lixeira: Offset)
 
 internal fun EstadoDoLeitor.alcasDoConjunto(umDp: Float): AlcasDoConjunto? {
     val q = quadroDoConjunto(FOLGA_DA_CAIXA * umDp) ?: return null
@@ -87,7 +87,11 @@ internal fun EstadoDoLeitor.alcasDoConjunto(umDp: Float): AlcasDoConjunto? {
     val acima = cima + rumo * (DISTANCIA_DA_BOLINHA * umDp)
     // Colado no alto da tela, o botão vai para baixo do quadro.
     val giro = if (acima.y >= 24f * umDp) acima else baixo - rumo * (DISTANCIA_DA_BOLINHA * umDp)
-    return AlcasDoConjunto(q[2], giro)
+    // A lixeira fica ao lado do botão de girar, no rumo do lado de cima do quadro (para a esquerda; para a direita se faltar espaço).
+    val lado = (q[1] - q[0]).let { it / it.getDistance() }
+    val esquerda = giro - lado * (40f * umDp)
+    val lixeira = if (esquerda.x >= 24f * umDp) esquerda else giro + lado * (40f * umDp)
+    return AlcasDoConjunto(q[2], giro, lixeira)
 }
 
 /** Em que alça o dedo desceu em [posicao] (pixels da tela)? Null se em nenhuma. */
@@ -96,6 +100,7 @@ internal fun EstadoDoLeitor.alcaEm(posicao: Offset, umDp: Float): AcaoDoConjunto
     val raio = 26f * umDp
     return when {
         (posicao - a.giro).getDistance() <= raio -> AcaoDoConjunto.Girar
+        (posicao - a.lixeira).getDistance() <= raio -> AcaoDoConjunto.Apagar
         (posicao - a.tamanho).getDistance() <= raio -> AcaoDoConjunto.Esticar
         else -> null
     }
@@ -151,6 +156,7 @@ internal fun transformarConjunto(
                 }
             }, total)
         }
+        AcaoDoConjunto.Apagar -> ConjuntoMexido(originais, graus0)
         AcaoDoConjunto.Mover -> {
             val dx = fim.x - inicio.x
             val dy = fim.y - inicio.y
