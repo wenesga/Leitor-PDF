@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -33,7 +32,7 @@ import com.wenes.leitorpdf.pdf.OperacaoDeFormas
 import com.wenes.tema.relevoBotao
 
 // A faixa de ferramentas da seleção, fixa no alto da página enquanto há desenhos escolhidos (ferramenta Selecionar).
-// À esquerda o X e a contagem; ao lado, as ferramentas do conjunto numa fileira que rola para o lado. Ferramenta nova
+// À esquerda a contagem (tocar fora limpa a seleção); ao lado, as ferramentas do conjunto numa fileira que rola para o lado. Ferramenta nova
 // do conjunto é só mais um item de [ferramentasDoConjunto]: a faixa não muda de forma.
 
 /** Uma ferramenta da faixa: [ativa] false deixa o botão apagado e sem efeito (o lugar dele continua ocupado). */
@@ -61,11 +60,10 @@ internal fun EstadoDoLeitor.BarraDoConjunto(modifier: Modifier) {
             .background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(horizontal = 4.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        BotaoDoConjunto(Icons.Rounded.Close, "Limpar seleção") { selVarias = emptyList() }
         Text(
             if (n == 1) "1 selecionado" else "$n selecionados",
             color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleSmall,
-            modifier = Modifier.padding(start = 2.dp, end = 12.dp),
+            modifier = Modifier.padding(start = 12.dp, end = 12.dp),
             maxLines = 1,
         )
         Box(Modifier.width(1.dp).height(24.dp).background(MaterialTheme.colorScheme.outlineVariant))
@@ -75,12 +73,5 @@ internal fun EstadoDoLeitor.BarraDoConjunto(modifier: Modifier) {
         ) {
             ferramentas.forEach { f -> BotaoDaFaixa(f) }
         }
-    }
-}
-
-@Composable
-private fun BotaoDoConjunto(icone: androidx.compose.ui.graphics.vector.ImageVector, descricao: String, acao: () -> Unit) {
-    Box(Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)).clickable(onClick = acao), contentAlignment = Alignment.Center) {
-        Icon(icone, contentDescription = descricao, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(22.dp))
     }
 }
