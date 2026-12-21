@@ -55,22 +55,11 @@ internal fun EstadoDoLeitor.BarraDoConjunto(modifier: Modifier) {
         // Pathfinder: só com duas figuras fechadas ou mais.
         if (pathfinder) {
             Row(Modifier.padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                BotaoDeOperacao("Unir") { combinarEscolhidas(OperacaoDeFormas.Unir) }
-                BotaoDeOperacao("Subtrair") { combinarEscolhidas(OperacaoDeFormas.Subtrair) }
-                BotaoDeOperacao("Interseção") { combinarEscolhidas(OperacaoDeFormas.Intersecao) }
+                BotaoDeOperacao(OperacaoDeFormas.Unir, "Unir") { combinarEscolhidas(OperacaoDeFormas.Unir) }
+                BotaoDeOperacao(OperacaoDeFormas.Subtrair, "Subtrair") { combinarEscolhidas(OperacaoDeFormas.Subtrair) }
+                BotaoDeOperacao(OperacaoDeFormas.Intersecao, "Interseção") { combinarEscolhidas(OperacaoDeFormas.Intersecao) }
             }
         }
-    }
-}
-
-@Composable
-private fun BotaoDeOperacao(rotulo: String, acao: () -> Unit) {
-    Box(
-        Modifier.height(36.dp).clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.primary)
-            .clickable(onClick = acao).padding(horizontal = 12.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(rotulo, color = Color.White, style = MaterialTheme.typography.labelLarge)
     }
 }
 
