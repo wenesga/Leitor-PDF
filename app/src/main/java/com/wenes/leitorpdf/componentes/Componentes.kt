@@ -81,7 +81,7 @@ fun Segmentado(
     val destaque = MaterialTheme.colorScheme.primary
     Box(
         modifier.fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surfaceContainerLowest, RoundedCornerShape(12.dp))
+            .background(com.wenes.tema.corBaseSeletor(), RoundedCornerShape(12.dp))
             .padding(if (compacto) 3.dp else 6.dp),
     ) {
         // Um indicador só, na posição contínua: nada de pular de uma opção para a outra.
