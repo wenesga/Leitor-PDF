@@ -131,6 +131,7 @@ fun CampoNativo(
     erro: Boolean = false,
     foco: Boolean = true,
     selecionar: Boolean = true,
+    compacto: Boolean = false,
     aoMudar: (String) -> Unit,
 ) {
     val esquema = MaterialTheme.colorScheme
@@ -149,8 +150,9 @@ fun CampoNativo(
                 hint = dica
                 setTextColor(corTexto)
                 setHintTextColor(corDica)
-                textSize = 17f
-                setPadding((16 * d).toInt(), (14 * d).toInt(), (16 * d).toInt(), (14 * d).toInt())
+                textSize = if (compacto) 13f else 17f
+                if (compacto) setPadding((10 * d).toInt(), (6 * d).toInt(), (10 * d).toInt(), (6 * d).toInt())
+                else setPadding((16 * d).toInt(), (14 * d).toInt(), (16 * d).toInt(), (14 * d).toInt())
                 highlightColor = (corDestaque and 0x00FFFFFF) or 0x55000000
                 if (android.os.Build.VERSION.SDK_INT >= 29) {
                     textCursorDrawable = android.graphics.drawable.GradientDrawable().apply {
@@ -212,7 +214,7 @@ fun CampoNativo(
             fun desenhar(focado: Boolean) {
                 v.background = android.graphics.drawable.GradientDrawable().apply {
                     setColor(corFundo)
-                    cornerRadius = 12 * d
+                    cornerRadius = (if (compacto) 8 else 12) * d
                     when {
                         erro -> setStroke((2 * d).toInt(), corErro)
                         focado -> setStroke((2 * d).toInt(), corDestaque)
@@ -222,6 +224,8 @@ fun CampoNativo(
             }
             desenhar(v.hasFocus())
             v.setOnFocusChangeListener { _, f -> desenhar(f) }
+            // Valor mudado por fora (não digitado): o campo acompanha.
+            if (v.text.toString() != valor) { v.setText(valor); v.setSelection(valor.length) }
         },
     )
 }

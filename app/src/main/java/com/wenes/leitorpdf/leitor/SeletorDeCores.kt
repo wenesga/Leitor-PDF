@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -89,7 +90,7 @@ private fun SeletorLivre(cor: Color, onCor: (Color) -> Unit) {
     val borda = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
     Column {
         Box(
-            Modifier.fillMaxWidth().height(150.dp).clip(RoundedCornerShape(12.dp)).border(0.5.dp, borda, RoundedCornerShape(12.dp))
+            Modifier.fillMaxWidth().height(110.dp).clip(RoundedCornerShape(8.dp)).border(0.5.dp, borda, RoundedCornerShape(8.dp))
                 .arrastarPonto { p, t ->
                     sat = (p.x / t.width).coerceIn(0f, 1f); v = 1f - (p.y / t.height).coerceIn(0f, 1f); avisar()
                 },
@@ -101,7 +102,7 @@ private fun SeletorLivre(cor: Color, onCor: (Color) -> Unit) {
             }
         }
         Box(
-            Modifier.padding(top = 14.dp).fillMaxWidth().height(28.dp).clip(RoundedCornerShape(14.dp)).border(0.5.dp, borda, RoundedCornerShape(14.dp))
+            Modifier.padding(top = 10.dp).fillMaxWidth().height(16.dp).clip(RoundedCornerShape(8.dp)).border(0.5.dp, borda, RoundedCornerShape(8.dp))
                 .arrastarPonto { p, t -> h = (p.x / t.width).coerceIn(0f, 1f) * 359.9f; avisar() },
         ) {
             Canvas(Modifier.fillMaxSize()) {
@@ -113,9 +114,9 @@ private fun SeletorLivre(cor: Color, onCor: (Color) -> Unit) {
 }
 
 private fun androidx.compose.ui.graphics.drawscope.DrawScope.bolinha(centro: Offset, preenchimento: Color) {
-    drawCircle(preenchimento, 11.dp.toPx(), centro)
-    drawCircle(Color.White, 11.dp.toPx(), centro, style = androidx.compose.ui.graphics.drawscope.Stroke(3.dp.toPx()))
-    drawCircle(Color.Black.copy(alpha = 0.35f), 12.5.dp.toPx(), centro, style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
+    drawCircle(preenchimento, 7.dp.toPx(), centro)
+    drawCircle(Color.White, 7.dp.toPx(), centro, style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()))
+    drawCircle(Color.Black.copy(alpha = 0.3f), 8.dp.toPx(), centro, style = androidx.compose.ui.graphics.drawscope.Stroke(0.5.dp.toPx()))
 }
 
 /** Toque e arrasto num campo: entrega o ponto e o tamanho do campo. */
@@ -130,32 +131,57 @@ internal fun PaletaDeCores(escolhida: Color?, soClaras: Boolean, onCor: (Color) 
         var atual by remember { mutableStateOf(escolhida ?: Color.Red) }
         // Sobe quando um atalho é tocado: o seletor refaz o círculo e a barra a partir da cor nova.
         var versao by remember { mutableIntStateOf(0) }
+        val contexto = androidx.compose.ui.platform.LocalContext.current
+        val recentes = remember { CoresRecentes.ler(contexto) }
         fun sair(depois: () -> Unit) { fechar(); depois() }
         androidx.compose.material3.Surface(
-            Modifier.widthIn(max = 340.dp).fillMaxWidth(),
-            shape = RoundedCornerShape(24.dp),
+            Modifier.widthIn(max = 300.dp).fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
         ) {
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp)) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(14.dp)) {
             Text(
-                "Mais cores", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.padding(bottom = 12.dp),
+                "Mais cores", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(bottom = 8.dp),
             )
             androidx.compose.runtime.key(versao) { SeletorLivre(atual) { atual = it } }
-            Row(Modifier.padding(top = 14.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.padding(top = 10.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Box(
-                    Modifier.size(44.dp).background(atual, RoundedCornerShape(12.dp))
-                        .border(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f), RoundedCornerShape(12.dp)),
+                    Modifier.size(30.dp).background(atual, RoundedCornerShape(8.dp))
+                        .border(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f), RoundedCornerShape(8.dp)),
                 )
+                Text("#", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 8.dp, end = 3.dp))
+                com.wenes.leitorpdf.componentes.CampoNativo(
+                    valor = atual.paraHex(), modifier = Modifier.width(84.dp), dica = "Código", foco = false, selecionar = false, compacto = true,
+                ) { texto ->
+                    val limpo = texto.uppercase().filter { it in "0123456789ABCDEF" }.take(6)
+                    deHex(limpo)?.let { if (it.toArgb() != atual.toArgb()) { atual = it; versao++ } }
+                }
                 Box(
-                    Modifier.padding(start = 12.dp).weight(1f).height(44.dp).clip(RoundedCornerShape(12.dp))
-                        .background(LocalAcento.current).clickable { sair { onCor(atual) } },
+                    Modifier.padding(start = 8.dp).weight(1f).height(32.dp).clip(RoundedCornerShape(8.dp))
+                        .background(LocalAcento.current)
+                        .clickable { CoresRecentes.guardar(contexto, atual); sair { onCor(atual) } },
                     contentAlignment = Alignment.Center,
-                ) { Text("Selecionar", style = MaterialTheme.typography.titleMedium, color = Color.White) }
+                ) { Text("Selecionar", style = MaterialTheme.typography.labelLarge, color = Color.White) }
+            }
+            if (recentes.isNotEmpty()) {
+                Text(
+                    "Usados recentemente", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 12.dp, bottom = 6.dp),
+                )
+                Row {
+                    recentes.forEach { c ->
+                        Box(
+                            Modifier.padding(end = 4.dp).size(18.dp).clip(RoundedCornerShape(1.dp)).background(c)
+                                .border(0.25.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f), RoundedCornerShape(1.dp))
+                                .clickable { atual = c; versao++ },
+                        )
+                    }
+                }
             }
             Text(
-                "Atalhos", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 20.dp, bottom = 8.dp),
+                "Atalhos", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 12.dp, bottom = 6.dp),
             )
             paletaDeCores(soClaras).forEach { linha ->
                 // Distribuídos por igual na largura da janela (uns 25 dp), alinhados com o seletor.
