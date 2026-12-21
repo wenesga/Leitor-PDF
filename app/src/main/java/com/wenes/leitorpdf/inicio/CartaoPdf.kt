@@ -109,7 +109,8 @@ internal fun CartaoPdf(
         Box(
             Modifier.fillMaxWidth().aspectRatio(0.78f)
                 .clip(RoundedCornerShape(8.dp))
-                .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+                .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                .padding(6.dp),
             contentAlignment = Alignment.Center,
         ) {
             val m = miniatura
