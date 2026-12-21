@@ -95,6 +95,10 @@ private fun DrawScope.desenharLinha(tela: EstadoDoLeitor, l: LinhaPdf) {
 
 /** Desenhos à mão e formas: um caminho só por traço, para o marcador não escurecer nas emendas. */
 private fun DrawScope.desenharTraco(tela: EstadoDoLeitor, t: TracoPdf) {
+    if (t.composta) {
+        desenharComposta(tela, t)
+        return
+    }
     try {
         val pxs = t.pontos.map { tela.naTela(PdfPoint(t.pagina, it.x, it.y)) }
         val a = pxs.firstOrNull() ?: return

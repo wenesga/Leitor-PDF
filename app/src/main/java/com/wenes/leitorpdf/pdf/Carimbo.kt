@@ -32,7 +32,7 @@ internal fun carimbar(doc: PDDocument, item: ItemMarca): COSDictionary? {
     aparencia.bBox = retangulo
     PDPageContentStream(doc, aparencia).use { cs ->
         item.caixa?.let { desenharCaixa(cs, folha, it) }
-        item.traco?.let { desenharTraco(cs, folha, it) }
+        item.traco?.let { if (it.composta) desenharComposta(cs, folha, it) else desenharTraco(cs, folha, it) }
         desenharLinhas(cs, folha, item.linhas)
         item.destaque?.let { desenharDestaque(cs, folha, it) }
     }
@@ -205,6 +205,36 @@ private fun desenharTexto(cs: PDPageContentStream, folha: Folha, c: Caixa) = wit
 /** A fonte padrão do PDF só tem letras do alfabeto latino: o resto vira "?". */
 private fun soComLetrasDa(fonte: PDType1Font, texto: String) = buildString {
     texto.forEach { ch -> try { fonte.encode(ch.toString()); append(ch) } catch (_: Exception) { append('?') } }
+}
+
+/** Figura composta (Pathfinder): todos os contornos num caminho só, o de dentro pintado par ou ímpar e o contorno por cima. */
+private fun desenharComposta(cs: PDPageContentStream, folha: Folha, t: TracoPdf) = with(folha) {
+    fun caminho() {
+        t.contornos().forEach { c ->
+            val p = c.map { ponto(it) }
+            cs.moveTo(p[0].first, p[0].second)
+            p.drop(1).forEach { (x, y) -> cs.lineTo(x, y) }
+            cs.closePath()
+        }
+    }
+    cs.saveGraphicsState()
+    if (t.preenche > 0f) {
+        cs.saveGraphicsState()
+        val gs = PDExtendedGraphicsState()
+        gs.nonStrokingAlphaConstant = t.preenche
+        cs.setGraphicsStateParameters(gs)
+        cs.corDoFundo(t.cor)
+        caminho()
+        cs.fillEvenOdd()
+        cs.restoreGraphicsState()
+    }
+    cs.corDaLinha(t.cor)
+    cs.setLineWidth(t.espessura)
+    cs.setLineCapStyle(1)
+    cs.setLineJoinStyle(1)
+    caminho()
+    cs.stroke()
+    cs.restoreGraphicsState()
 }
 
 /** Desenho à mão, marcador ou forma. */

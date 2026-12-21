@@ -298,7 +298,7 @@ private fun EstadoDoLeitor.aplicarPreenchimento(opacidade: Float) {
     val m = selForma ?: return
     val i = marcas.indexOf(m)
     val t = m.traco ?: return
-    if (i < 0 || !t.fechada || t.preenche == opacidade) return
+    if (i < 0 || !t.preenchivel || t.preenche == opacidade) return
     if (m !== doEstilo) guardar()
     val nova = Marca(m.pagina, emptyList(), 0, traco = t.comPreenchimento(opacidade))
     doEstilo = nova

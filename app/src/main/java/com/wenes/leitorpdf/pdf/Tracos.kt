@@ -39,6 +39,9 @@ const val TRACEJADA = 7
 const val SETA_TRACEJADA = 8
 const val SETA_TRACEJADA_DUPLA = 9
 
+/** Figura composta: o resultado de unir, subtrair ou cruzar formas. Tem um ou mais contornos fechados, preenchidos par ou ímpar. */
+const val POLIGONO = 10
+
 fun ehSetaTracejada(seta: Int) = seta == SETA_TRACEJADA || seta == SETA_TRACEJADA_DUPLA
 
 /** Traço e vão da linha tracejada, em múltiplos da grossura (as pontas redondas somam uma). */
@@ -70,9 +73,23 @@ class TracoPdf(
     val giro: Float = 0f,
     /** Quadrado e círculo: opacidade (de 0 a 1) com que o de dentro é pintado, da mesma cor; 0 é sem preenchimento. */
     val preenche: Float = 0f,
+    /** Só na figura composta: os contornos além do primeiro (furos e peças separadas), cada um fechado (o primeiro ponto repete no fim). */
+    val outros: List<List<PointF>> = emptyList(),
 ) {
     fun movido(dx: Float, dy: Float) =
-        TracoPdf(pagina, pontos.map { PointF(it.x + dx, it.y + dy) }, espessura, cor, marcador, forma, seta, rotulo, giro, preenche)
+        TracoPdf(
+            pagina, pontos.map { PointF(it.x + dx, it.y + dy) }, espessura, cor, marcador, forma, seta, rotulo, giro, preenche,
+            outros.map { c -> c.map { PointF(it.x + dx, it.y + dy) } },
+        )
+
+    /** Figura composta (resultado do Pathfinder). */
+    val composta get() = seta == POLIGONO
+
+    /** Pode ter o de dentro pintado: quadrado, círculo e figura composta. */
+    val preenchivel get() = fechada || composta
+
+    /** Todos os contornos: o de [pontos] e, na figura composta, os [outros]. */
+    fun contornos(): List<List<PointF>> = listOf(pontos) + outros
 
     /** A medida da cota na folha (o PDF usa 72 pontos por polegada). */
     val medida get() = String.format(
@@ -86,13 +103,13 @@ class TracoPdf(
     /** Distância, em pontos, da linha até a base do texto da cota. */
     val folgaDoTexto get() = espessura * 2.25f + 3f
 
-    fun comRotulo(texto: String) = TracoPdf(pagina, pontos, espessura, cor, marcador, forma, seta, texto, giro, preenche)
+    fun comRotulo(texto: String) = TracoPdf(pagina, pontos, espessura, cor, marcador, forma, seta, texto, giro, preenche, outros)
 
     /** O mesmo desenho com outra grossura e outra cor. */
     /** O mesmo desenho com o de dentro pintado ou não. */
-    fun comPreenchimento(opacidade: Float) = TracoPdf(pagina, pontos, espessura, cor, marcador, forma, seta, rotulo, giro, opacidade)
+    fun comPreenchimento(opacidade: Float) = TracoPdf(pagina, pontos, espessura, cor, marcador, forma, seta, rotulo, giro, opacidade, outros)
 
-    fun comEstilo(espessura: Float, cor: Int) = TracoPdf(pagina, pontos, espessura, cor, marcador, forma, seta, rotulo, giro, preenche)
+    fun comEstilo(espessura: Float, cor: Int) = TracoPdf(pagina, pontos, espessura, cor, marcador, forma, seta, rotulo, giro, preenche, outros)
 
     val ehReta get() = forma && pontos.size == 2
 
@@ -122,6 +139,7 @@ class TracoPdf(
 
     /** Onde se puxa para mudar o tamanho: as duas pontas da reta, ou o canto de baixo à direita das outras formas. Inclinada, nenhuma. */
     fun alcas(): List<PointF> = when {
+        composta -> emptyList()
         ehReta || curvavel || seta == ARCO -> pontos
         fechada -> alcasDaMoldura()
         else -> listOf(PointF(pontos.maxOf { it.x }, pontos.maxOf { it.y }))
@@ -210,9 +228,9 @@ class TracoPdf(
         val r = Math.toRadians(graus.toDouble())
         val c = kotlin.math.cos(r).toFloat()
         val s = kotlin.math.sin(r).toFloat()
-        val novos = pontos.map { PointF(cx + (it.x - cx) * c - (it.y - cy) * s, cy + (it.x - cx) * s + (it.y - cy) * c) }
+        fun gira(l: List<PointF>) = l.map { PointF(cx + (it.x - cx) * c - (it.y - cy) * s, cy + (it.x - cx) * s + (it.y - cy) * c) }
         val g = if (fechada) ((giro + graus) % 360f + 360f) % 360f else giro
-        return TracoPdf(pagina, novos, espessura, cor, marcador, forma, seta, rotulo, g, preenche)
+        return TracoPdf(pagina, gira(pontos), espessura, cor, marcador, forma, seta, rotulo, g, preenche, outros.map(::gira))
     }
 
     private fun meio(a: PointF, b: PointF) = PointF((a.x + b.x) / 2f, (a.y + b.y) / 2f)
@@ -223,11 +241,11 @@ class TracoPdf(
         if (ehReta) return pontos + meio(pontos[0], pontos[1])
         if (seta == ARCO || curvavel) return listOf(pontos.first(), pontos.last())
         // O quadrado tem poucos vértices (os quatro primeiros são os cantos); o círculo, 73 pontos (os extremos dos eixos).
-        if (pontos.size <= 5) {
+        if (pontos.size <= 5 && !composta) {
             val c = pontos.take(4)
             return c + (0..3).map { meio(c[it], c[(it + 1) % 4]) } + meio(c[0], c[2])
         }
-        if (pontos.size >= 55) {
+        if (pontos.size >= 55 && !composta) {
             return listOf(pontos[0], pontos[18], pontos[36], pontos[54], meio(pontos[0], pontos[36]))
         }
         val x0 = pontos.minOf { it.x }
@@ -260,6 +278,7 @@ class TracoPdf(
 
     /** A forma com a alça levada até (x, y). [preso]: o ponto já encaixou em outra forma e não se ajusta mais. */
     fun esticado(alca: Int, x: Float, y: Float, preso: Boolean = false): TracoPdf {
+        if (composta) return this
         val novos = if (curvavel) {
             if (alca == 1 || alca == 2) {
                 // Perto do lugar de reta, volta a ficar reto.
@@ -315,6 +334,7 @@ class TracoPdf(
     /** Verdadeiro se o ponto está dentro do retângulo que envolve o traço. */
     fun envolve(x: Float, y: Float): Boolean {
         // Linha, seta, cota e arco: só vale em cima da própria linha, não na caixa vazia em volta (que pode ser enorme na diagonal).
+        if (composta) return toca(x, y, 14f) || contornos().any { c -> pontoDentro(Pt(x, y), c.map { Pt(it.x, it.y) }) }
         if (!fechada) return toca(x, y, 14f)
         // Figura girada: só dentro da moldura inclinada.
         if (girada) {
@@ -334,8 +354,7 @@ class TracoPdf(
     /** Verdadeiro se o ponto está em cima do traço (e não só dentro da área em volta dele). */
     fun toca(x: Float, y: Float, minimo: Float = 8f): Boolean {
         val folga = maxOf(espessura / 2f, minimo)
-        val linha = curva()
-        return linha.indices.any { i ->
+        return (if (composta) contornos() else listOf(curva())).any { linha -> linha.indices.any { i ->
             val a = linha[i]
             val b = linha.getOrElse(i + 1) { a }
             val dx = b.x - a.x
@@ -345,13 +364,14 @@ class TracoPdf(
             val px = x - (a.x + t * dx)
             val py = y - (a.y + t * dy)
             px * px + py * py <= folga * folga
-        }
+        } }
     }
 }
 
 /** A seta é uma figura cheia; os outros traços são linhas. */
 internal fun linhaDoTraco(t: TracoPdf): List<PointF> =
     when {
+        t.composta -> t.contornos().flatten()
         ehSetaTracejada(t.seta) -> partesDaTracejada(t.curva(), t.espessura, t.seta).first
         !t.cheia -> t.curva()
         t.curvavel -> contornoCurvo(t.curva(), t.espessura, t.seta)

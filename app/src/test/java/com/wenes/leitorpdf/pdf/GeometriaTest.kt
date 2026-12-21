@@ -191,4 +191,48 @@ class GeometriaTest {
         assertTrue(!pontoDentro(Pt(15f, 5f), quadrado))
         assertTrue(pontoDentro(Pt(5f, 5f), quadrado + Pt(0f, 0f)))
     }
+
+    private fun quadrado(x: Float, y: Float, lado: Float) =
+        listOf(Pt(x, y), Pt(x + lado, y), Pt(x + lado, y + lado), Pt(x, y + lado), Pt(x, y))
+
+    private fun area(c: List<Pt>): Float {
+        var soma = 0f
+        for (i in 0 until c.size - 1) soma += c[i].x * c[i + 1].y - c[i + 1].x * c[i].y
+        return abs(soma) / 2f
+    }
+
+    @Test
+    fun pathfinder() {
+        val a = listOf(quadrado(0f, 0f, 10f))
+        val b = listOf(quadrado(5f, 5f, 10f))
+        // Unir dois quadrados que se sobrepõem: 100 + 100 - 25.
+        combinarFiguras(OperacaoDeFormas.Unir, listOf(a, b))!!.let {
+            assertEquals(1, it.size)
+            assertEquals(175f, area(it[0]), 0.01f)
+        }
+        // Subtrair: o de baixo menos o de cima.
+        combinarFiguras(OperacaoDeFormas.Subtrair, listOf(a, b))!!.let { assertEquals(75f, area(it[0]), 0.01f) }
+        // Interseção: só o canto em comum.
+        combinarFiguras(OperacaoDeFormas.Intersecao, listOf(a, b))!!.let { assertEquals(25f, area(it[0]), 0.01f) }
+        // Um dentro do outro, subtraído, vira um furo: dois contornos.
+        val miolo = listOf(quadrado(3f, 3f, 4f))
+        combinarFiguras(OperacaoDeFormas.Subtrair, listOf(a, miolo))!!.let {
+            assertEquals(2, it.size)
+            assertEquals(100f, area(it[0]), 0.01f)
+            assertEquals(16f, area(it[1]), 0.01f)
+        }
+        // Lados que coincidem (o encaixe faz isso): dois quadrados lado a lado viram um retângulo.
+        val c = listOf(quadrado(10f, 0f, 10f))
+        combinarFiguras(OperacaoDeFormas.Unir, listOf(a, c))!!.let {
+            assertEquals(1, it.size)
+            assertEquals(200f, area(it[0]), 0.01f)
+        }
+        // Interseção de figuras que não se tocam: nada sobra.
+        assertNull(combinarFiguras(OperacaoDeFormas.Intersecao, listOf(a, listOf(quadrado(50f, 50f, 5f)))))
+        // Uma figura composta (com furo) entra de novo na conta, e o furo vale.
+        val comFuro = listOf(quadrado(0f, 0f, 10f), quadrado(3f, 3f, 4f))
+        combinarFiguras(OperacaoDeFormas.Intersecao, listOf(comFuro, listOf(quadrado(0f, 0f, 10f))))!!.let {
+            assertEquals(2, it.size)
+        }
+    }
 }

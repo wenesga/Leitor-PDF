@@ -74,6 +74,7 @@ dependencies {
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.material.icons.extended)
 
+    implementation(libs.jts)
     implementation(libs.androidx.pdf.compose)
     implementation(libs.androidx.pdf.core)
     implementation(libs.androidx.pdf.document.service)
