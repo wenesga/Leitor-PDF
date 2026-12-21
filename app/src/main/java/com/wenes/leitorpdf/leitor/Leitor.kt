@@ -139,6 +139,7 @@ fun Leitor(
             ) { Icon(Icons.Rounded.FullscreenExit, contentDescription = "Sair", tint = Color.White) }
         }
         if (tela.barra && !tela.recolhida) tela.BarraDeEdicao(entrada, Modifier.align(Alignment.BottomCenter))
+        if (tela.barra && !tela.recolhida) tela.BarraDoConjunto(Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 56.dp))
 
         // Modo slide: cobre a tela toda. Ao sair, o leitor volta na página em que a apresentação parou.
         val docSlide = tela.doc

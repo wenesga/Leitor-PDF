@@ -21,6 +21,7 @@ import android.os.ext.SdkExtensions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Category
 import androidx.compose.material.icons.rounded.ContentCut
+import androidx.compose.material.icons.rounded.HighlightAlt
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.FormatStrikethrough
 import androidx.compose.material.icons.rounded.FormatUnderlined
@@ -110,6 +111,7 @@ enum class Ferramenta(val rotulo: String, val icone: ImageVector) {
     Marcador("Marcador", IconeMarcador),
     Formas("Formas", Icons.Rounded.Category),
     Aparar("Aparar", Icons.Rounded.ContentCut),
+    Selecionar("Selecionar", Icons.Rounded.HighlightAlt),
 }
 
 /** [seta] é o valor gravado no traço. A ordem é a do painel: as linhas e figuras em cima, as setas embaixo. */

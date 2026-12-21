@@ -177,4 +177,18 @@ class GeometriaTest {
             assertEquals(30f, it[0].de.x, 0.01f)
         }
     }
+
+    @Test
+    fun selecaoPorRetangulo() {
+        // Segmento que atravessa o retângulo sem ter ponta dentro.
+        assertTrue(segmentoTocaRetangulo(Pt(-10f, 5f), Pt(30f, 5f), 0f, 0f, 10f, 10f))
+        assertTrue(segmentoTocaRetangulo(Pt(5f, 5f), Pt(6f, 6f), 10f, 10f, 0f, 0f))
+        assertTrue(!segmentoTocaRetangulo(Pt(-10f, 20f), Pt(30f, 20f), 0f, 0f, 10f, 10f))
+        // Diagonal que passa ao lado do canto: caixa envolve, linha não.
+        assertTrue(!segmentoTocaRetangulo(Pt(0f, 30f), Pt(30f, 0f), 0f, 0f, 10f, 10f))
+        val quadrado = listOf(Pt(0f, 0f), Pt(10f, 0f), Pt(10f, 10f), Pt(0f, 10f))
+        assertTrue(pontoDentro(Pt(5f, 5f), quadrado))
+        assertTrue(!pontoDentro(Pt(15f, 5f), quadrado))
+        assertTrue(pontoDentro(Pt(5f, 5f), quadrado + Pt(0f, 0f)))
+    }
 }

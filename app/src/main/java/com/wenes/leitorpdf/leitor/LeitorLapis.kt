@@ -124,10 +124,11 @@ internal fun EstadoDoLeitor.BarraDeEdicao(entrada: EntradaDoLeitor, modifier: Mo
             }
         },
         onFerramenta = { f ->
-            val pincel = f != Ferramenta.Apagar && f != Ferramenta.Aparar
+            val pincel = f != Ferramenta.Apagar && f != Ferramenta.Aparar && f != Ferramenta.Selecionar
             // Tocar de novo só recolhe ou reabre o painel. A ferramenta só desliga ao recolher a barra.
             if (ferramenta != f) {
                 ferramenta = f
+                if (f != Ferramenta.Selecionar) selVarias = emptyList()
                 painelPincel = pincel
             } else if (pincel) {
                 painelPincel = !painelPincel

@@ -61,6 +61,7 @@ internal fun EstadoDoLeitor.MarcacoesNaPagina() {
         desenharNosCampos(tela)
         desenharGuias(tela, acento)
         desenharFormaEscolhida(tela, acento)
+        desenharConjunto(tela)
         desenharCaixas(tela, acento)
     }
 }

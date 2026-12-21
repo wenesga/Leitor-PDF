@@ -216,6 +216,12 @@ internal class EstadoDoLeitor(
     var selCaixa by mutableStateOf<Marca?>(null)
     /** Forma ou traço escolhido para arrastar (o último feito ou o tocado). */
     var selForma by mutableStateOf<Marca?>(null)
+    /** Ferramenta Selecionar: os desenhos escolhidos juntos. */
+    var selVarias by mutableStateOf<List<Marca>>(emptyList())
+    /** O retângulo que o dedo está puxando para escolher vários. */
+    var retanguloSel by mutableStateOf<Pair<PdfPoint, PdfPoint>?>(null)
+    /** Os escolhidos como estavam quando o dedo desceu em cima deles: o arrasto parte sempre daí. */
+    var arrastoSel: List<Marca>? = null
     /** Uma alça da forma escolhida está sendo puxada. */
     var esticando by mutableStateOf(false)
     /** Traço ou forma que ainda está sendo feito. */

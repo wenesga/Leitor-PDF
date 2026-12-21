@@ -202,6 +202,7 @@ private class GestoNaPagina(
     private val ehForma = f == Ferramenta.Formas
     /** Caneta, marcador e formas; as outras marcam texto, colocam caixa ou apagam. */
     val desenho = ehForma || f == Ferramenta.Caneta || f == Ferramenta.Marcador
+    private val ehSelecao = f == Ferramenta.Selecionar
     private val porToque = f == Ferramenta.Texto || f == Ferramenta.Comentario || f == Ferramenta.Apagar || f == Ferramenta.Aparar
     private val pincel = when (f) {
         Ferramenta.Marcador -> tela.marcador
@@ -209,6 +210,10 @@ private class GestoNaPagina(
         else -> tela.caneta
     }
     private val encaixes = Encaixes(tela, densidade, inicio?.pageNum)
+
+    init {
+        if (ehSelecao) tela.selecaoComecar(inicio)
+    }
 
     var modo = Modo.Esperando
     /** O traço continuou o anterior (a caneta falhou por um instante). */
@@ -366,6 +371,10 @@ private class GestoNaPagina(
     fun andar(c: PointerInputChange) {
         if (modo == Modo.Esperando && (c.position - down.position).getDistance() > folgaDoToque) modo = Modo.Marcando
         tela.naFolha(c.position)?.let { fim = it }
+        if (ehSelecao) {
+            if (modo == Modo.Marcando && inicio != null) tela.selecaoAndar(inicio, fim ?: inicio)
+            return
+        }
         if (movendo != null) {
             if (modo == Modo.Marcando) {
                 if (giroDe != null) girar(c.position) else if (lixeiraDe == null) mexerNaForma(c.position)
@@ -494,6 +503,10 @@ private class GestoNaPagina(
 
     /** Soltou: o que estava em andamento vira marcação; um toque sem arrastar escolhe, edita ou coloca. */
     fun soltar() {
+        if (ehSelecao) {
+            tela.selecaoSoltar(inicio, modo == Modo.Esperando, fim)
+            return
+        }
         tela.anguloGiro = null
         tela.esticando = false
         tela.imaAtivo = null
