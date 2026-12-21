@@ -112,6 +112,7 @@ internal fun BarraDeMarcacao(
     val cinza = MaterialTheme.colorScheme.onSurfaceVariant
     // No celular as cores ficam fechadas num quadradinho na linha dos ícones.
     var coresAbertas by remember { mutableStateOf(false) }
+    var maisCores by remember { mutableStateOf(false) }
     LaunchedEffect(ferramenta) { coresAbertas = false }
     Column(modifier.fillMaxWidth()) {
         val pincel = when (ferramenta) {
@@ -148,10 +149,14 @@ internal fun BarraDeMarcacao(
             coresAbertas = false
             onFecharPainel()
         }
+        if (maisCores && temCor) PaletaDeCores(
+            escolhida, soClaras = ferramenta == Ferramenta.Marcar || ferramenta == Ferramenta.Comentario,
+            onCor = ::escolher, fechar = { maisCores = false },
+        )
         // Em tela larga as cores vão na própria linha dos ícones; no celular, o quadradinho abre uma faixa solta.
         val largo = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 690
         androidx.compose.animation.AnimatedVisibility(coresAbertas && temCor && !largo) {
-            FaixaDeCores(cores, escolhida ?: Color.Transparent, ::escolher)
+            FaixaDeCores(cores, escolhida ?: Color.Transparent, ::escolher) { coresAbertas = false; maisCores = true }
         }
         // Barra de ferramentas
         val formaDaBarra = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
@@ -197,10 +202,12 @@ internal fun BarraDeMarcacao(
                             Modifier.padding(horizontal = 8.dp).height(28.dp), color = MaterialTheme.colorScheme.outlineVariant,
                         )
                         // Largura fixa: os ícones não andam de lugar quando muda o número de cores ou na borracha.
-                        Row(Modifier.width((28 * coresDesenho.size).dp), horizontalArrangement = Arrangement.Center) {
+                        Row(Modifier.width((28 * (coresDesenho.size + 1)).dp), horizontalArrangement = Arrangement.Center) {
                             cores.forEach { c ->
                                 QuadradoDeCor(c, temCor && c == escolhida, Modifier.size(28.dp).alpha(if (temCor) 1f else 0.3f), temCor) { escolher(c) }
                             }
+                            if (temCor) BotaoMaisCores(Modifier.size(28.dp)) { onFecharPainel(); maisCores = true }
+                            else Box(Modifier.size(28.dp))
                         }
                         androidx.compose.material3.VerticalDivider(
                             Modifier.padding(horizontal = 8.dp).height(28.dp), color = MaterialTheme.colorScheme.outlineVariant,
@@ -281,16 +288,17 @@ private fun QuadradoDeCor(c: Color, marcado: Boolean, modifier: Modifier, ligado
 
 /** As cores numa linha só, soltas acima da barra. */
 @Composable
-private fun FaixaDeCores(cores: List<Color>, escolhida: Color, onCor: (Color) -> Unit) {
+private fun FaixaDeCores(cores: List<Color>, escolhida: Color, onCor: (Color) -> Unit, onMais: () -> Unit) {
     Box(Modifier.fillMaxWidth().padding(horizontal = 8.dp).padding(bottom = 8.dp), contentAlignment = Alignment.Center) {
         Surface(
             // Quadradinhos de 34 dp no máximo.
-            modifier = Modifier.widthIn(max = (34 * cores.size + 8).dp).fillMaxWidth().relevoCartao(RoundedCornerShape(12.dp)),
+            modifier = Modifier.widthIn(max = (34 * (cores.size + 1) + 8).dp).fillMaxWidth().relevoCartao(RoundedCornerShape(12.dp)),
             shape = RoundedCornerShape(12.dp),
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
         ) {
             Row(Modifier.padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
                 cores.forEach { c -> QuadradoDeCor(c, c == escolhida, Modifier.weight(1f).aspectRatio(1f)) { onCor(c) } }
+                BotaoMaisCores(Modifier.weight(1f).aspectRatio(1f), onMais)
             }
         }
     }
