@@ -155,12 +155,12 @@ internal fun PaletaDeCores(escolhida: Color?, soClaras: Boolean, onCor: (Color) 
                 modifier = Modifier.padding(top = 20.dp, bottom = 8.dp),
             )
             paletaDeCores(soClaras).forEach { linha ->
-                // Quadradinhos de 22 dp, como nos outros aplicativos.
-                Row(Modifier.padding(horizontal = 0.dp)) {
+                // Distribuídos por igual na largura da janela (uns 25 dp), alinhados com o seletor.
+                Row(Modifier.fillMaxWidth()) {
                     linha.forEach { c ->
                         val marcada = c.toArgb() == atual.toArgb()
                         Box(
-                            Modifier.size(22.dp).padding(1.5.dp)
+                            Modifier.weight(1f).aspectRatio(1f).padding(1.5.dp)
                                 .background(c, RoundedCornerShape(3.dp))
                                 .border(
                                     if (marcada) 1.5.dp else 0.5.dp,
