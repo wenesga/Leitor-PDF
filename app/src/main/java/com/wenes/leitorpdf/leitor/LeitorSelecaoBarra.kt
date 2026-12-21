@@ -40,20 +40,21 @@ internal fun EstadoDoLeitor.BarraDoConjunto(modifier: Modifier) {
     val pathfinder = figurasEscolhidas().size >= 2
     Column(
         modifier.padding(top = 8.dp).relevoBotao(forma).clip(forma)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(horizontal = 12.dp, vertical = 4.dp),
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(horizontal = 4.dp, vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        // O X à esquerda (como nas barras de seleção do Android) e o texto à direita, com a mesma folga nas duas pontas.
         Row(Modifier.height(40.dp), verticalAlignment = Alignment.CenterVertically) {
+            BotaoDoConjunto(Icons.Rounded.Close, "Limpar seleção") { selVarias = emptyList() }
             Text(
                 if (n == 1) "1 selecionado" else "$n selecionados",
                 color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleSmall,
-                modifier = Modifier.padding(end = 8.dp),
+                modifier = Modifier.padding(start = 2.dp, end = 16.dp),
             )
-            BotaoDoConjunto(Icons.Rounded.Close, "Limpar seleção") { selVarias = emptyList() }
         }
         // Pathfinder: só com duas figuras fechadas ou mais.
         if (pathfinder) {
-            Row(Modifier.padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(Modifier.padding(start = 8.dp, end = 8.dp, bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 BotaoDeOperacao(OperacaoDeFormas.Unir, "Unir") { combinarEscolhidas(OperacaoDeFormas.Unir) }
                 BotaoDeOperacao(OperacaoDeFormas.Subtrair, "Subtrair") { combinarEscolhidas(OperacaoDeFormas.Subtrair) }
                 BotaoDeOperacao(OperacaoDeFormas.Intersecao, "Interseção") { combinarEscolhidas(OperacaoDeFormas.Intersecao) }
