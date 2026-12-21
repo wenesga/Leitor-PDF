@@ -9,6 +9,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.pdf.ExperimentalPdfApi
 import androidx.pdf.PdfPoint
 import com.wenes.leitorpdf.pdf.Pt
+import com.wenes.leitorpdf.pdf.cantosDaCaixa
+import com.wenes.leitorpdf.pdf.contem
 import com.wenes.leitorpdf.pdf.TracoPdf
 import com.wenes.leitorpdf.pdf.linhaTocaRetangulo
 import com.wenes.leitorpdf.pdf.pontoDentro
@@ -20,9 +22,18 @@ import com.wenes.leitorpdf.pdf.pontoDentro
 private fun TracoPdf.acerta(x: Float, y: Float): Boolean =
     toca(x, y, 10f) || (fechada && pontoDentro(Pt(x, y), curva().map { Pt(it.x, it.y) }))
 
+/** O retângulo de ([x0], [y0]) a ([x1], [y1]) encosta na caixa (que pode estar girada)? */
+private fun caixaToca(c: com.wenes.leitorpdf.pdf.Caixa, x0: Float, y0: Float, x1: Float, y1: Float): Boolean {
+    val q = cantosDaCaixa(c)
+    val r = RectF(minOf(x0, x1), minOf(y0, y1), maxOf(x0, x1), maxOf(y0, y1))
+    val borda = (q + q[0]).map { Pt(it.x, it.y) }
+    return linhaTocaRetangulo(borda, r.left, r.top, r.right, r.bottom) || c.contem(r.centerX(), r.centerY()) ||
+        q.any { r.contains(it.x, it.y) }
+}
+
 /** O toque em ([x], [y]) está em cima desta marcação? Desenho, texto ou comentário (a caixa inteira conta). */
 internal fun Marca.acerta(x: Float, y: Float): Boolean =
-    traco?.acerta(x, y) ?: (caixa != null && formas.any { it.contains(x, y) })
+    traco?.acerta(x, y) ?: (caixa != null && caixa.contem(x, y))
 
 /** O desenho mais de cima na página [pagina] que está em ([x], [y]). */
 private fun EstadoDoLeitor.desenhoEm(pagina: Int, x: Float, y: Float): Marca? =
@@ -91,7 +102,7 @@ internal fun EstadoDoLeitor.selecaoSoltar(inicio: PdfPoint?, toque: Boolean, fim
     selVarias = marcas.filter { m ->
         m.pagina == inicio.pageNum && (
             m.traco?.let { t -> linhaTocaRetangulo(t.curva().map { Pt(it.x, it.y) }, a.x, a.y, b.x, b.y) }
-                ?: m.formas.any { r -> m.caixa != null && RectF.intersects(r, RectF(minOf(a.x, b.x), minOf(a.y, b.y), maxOf(a.x, b.x), maxOf(a.y, b.y))) }
+                ?: (m.caixa?.let { c -> caixaToca(c, a.x, a.y, b.x, b.y) } ?: false)
             )
     }
 }

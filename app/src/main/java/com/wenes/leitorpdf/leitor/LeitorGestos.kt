@@ -10,6 +10,7 @@ import com.wenes.leitorpdf.leitor.UltimoTraco
 import com.wenes.leitorpdf.leitor.pontosDaForma
 import com.wenes.leitorpdf.pdf.ARCO
 import com.wenes.leitorpdf.pdf.anguloEncaixado
+import com.wenes.leitorpdf.pdf.comGiro
 import com.wenes.leitorpdf.pdf.COTA
 import com.wenes.leitorpdf.pdf.LETRA_DA_COTA
 import com.wenes.leitorpdf.pdf.TracoPdf
@@ -81,8 +82,11 @@ private suspend fun AwaitPointerEventScope.moverCaixa(tela: EstadoDoLeitor, down
     var lado = false
     if (sel != null && sel.pagina == inicio.pageNum) {
         val r = sel.formas.first()
-        val canto = tela.naTela(PdfPoint(sel.pagina, r.right, r.bottom))
-        val meioLado = tela.naTela(PdfPoint(sel.pagina, r.right, (r.top + r.bottom) / 2f))
+        val cc = sel.caixa
+        val pc = cc?.comGiro(r.right, r.bottom) ?: android.graphics.PointF(r.right, r.bottom)
+        val pm = cc?.comGiro(r.right, (r.top + r.bottom) / 2f) ?: android.graphics.PointF(r.right, (r.top + r.bottom) / 2f)
+        val canto = tela.naTela(PdfPoint(sel.pagina, pc.x, pc.y))
+        val meioLado = tela.naTela(PdfPoint(sel.pagina, pm.x, pm.y))
         if (canto.isSpecified && (canto - down.position).getDistance() < 28.dp.toPx()) {
             alvo = sel
             redim = true

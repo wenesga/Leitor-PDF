@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
 import androidx.pdf.ExperimentalPdfApi
 import androidx.pdf.PdfPoint
+import com.wenes.leitorpdf.pdf.cantosDaCaixa
 
 // O que a ferramenta Selecionar mostra por cima da página: o contorno de cada desenho escolhido, a caixa em volta de todos
 // e o retângulo que o dedo está puxando.
@@ -27,12 +28,11 @@ internal fun DrawScope.desenharConjunto(tela: EstadoDoLeitor) {
     escolhidos.forEach { m ->
         if (m.traco == null) {
             // Texto ou comentário: o contorno da caixa.
-            m.formas.forEach { r ->
-                val a = tela.naTela(PdfPoint(m.pagina, r.left, r.top))
-                val b = tela.naTela(PdfPoint(m.pagina, r.right, r.bottom))
-                if (a.isSpecified && b.isSpecified) {
-                    drawRect(VerdeDaSelecao, topLeft = a, size = androidx.compose.ui.geometry.Size(b.x - a.x, b.y - a.y), style = fina)
-                }
+            m.caixa?.let { c ->
+                val q = cantosDaCaixa(c).map { tela.naTela(PdfPoint(m.pagina, it.x, it.y)) }
+                if (q.all { it.isSpecified }) drawPath(Path().apply {
+                    moveTo(q[0].x, q[0].y); q.drop(1).forEach { lineTo(it.x, it.y) }; close()
+                }, VerdeDaSelecao, style = fina)
             }
             return@forEach
         }

@@ -14,6 +14,8 @@ import com.wenes.leitorpdf.pdf.TRACO_VAO
 import com.wenes.leitorpdf.pdf.TracoPdf
 import com.wenes.leitorpdf.pdf.contornoSeta
 import com.wenes.leitorpdf.pdf.contornoCurvo
+import com.wenes.leitorpdf.pdf.cantosDaCaixa
+import com.wenes.leitorpdf.pdf.comGiro
 import com.wenes.leitorpdf.pdf.desenharCaixa
 import com.wenes.leitorpdf.pdf.ehSetaTracejada
 import com.wenes.leitorpdf.pdf.partesDaTracejada
@@ -365,15 +367,17 @@ private fun DrawScope.desenharCaixas(tela: EstadoDoLeitor, cor: Color) {
                 // Desenhado em vetor a cada quadro: fica nítido em qualquer zoom.
                 desenharCaixa(drawContext.canvas.nativeCanvas, c, a.x, a.y, (b.x - a.x) / r.width())
                 if (m === tela.selCaixa) {
-                    drawRect(
-                        cor, topLeft = a,
-                        size = androidx.compose.ui.geometry.Size(b.x - a.x, b.y - a.y),
-                        style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()),
+                    val q = cantosDaCaixa(c).map { tela.naTela(PdfPoint(m.pagina, it.x, it.y)) }
+                    if (q.all { it.isSpecified }) drawPath(
+                        androidx.compose.ui.graphics.Path().apply { moveTo(q[0].x, q[0].y); q.drop(1).forEach { lineTo(it.x, it.y) }; close() },
+                        cor, style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()),
                     )
-                    drawCircle(Color.White, 11.dp.toPx(), center = b)
-                    drawCircle(cor, 8.dp.toPx(), center = b)
+                    val bg = q[2]
+                    drawCircle(Color.White, 11.dp.toPx(), center = bg)
+                    drawCircle(cor, 8.dp.toPx(), center = bg)
                     // Alça do meio do lado direito: só a largura.
-                    val lado = tela.naTela(PdfPoint(m.pagina, r.right, (r.top + r.bottom) / 2f))
+                    val pm = c.comGiro(r.right, (r.top + r.bottom) / 2f)
+                    val lado = tela.naTela(PdfPoint(m.pagina, pm.x, pm.y))
                     if (lado.isSpecified) {
                         drawCircle(Color.White, 9.dp.toPx(), center = lado)
                         drawCircle(cor, 6.dp.toPx(), center = lado)

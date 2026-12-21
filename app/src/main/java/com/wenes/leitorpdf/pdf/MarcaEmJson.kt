@@ -17,7 +17,7 @@ internal fun jsonDoItem(item: ItemMarca): JSONObject {
     item.caixa?.let { c ->
         o.put("t", "c").put("x", c.x.toDouble()).put("y", c.y.toDouble()).put("s", c.texto).put("co", c.comentario)
             .put("cor", c.cor).put("e", c.escala.toDouble()).put("l", c.larg.toDouble()).put("tam", c.tam.toDouble())
-            .put("est", c.estilo).put("neg", c.negrito).put("al", c.alinhar)
+            .put("est", c.estilo).put("neg", c.negrito).put("al", c.alinhar).put("g", c.giro.toDouble())
     }
     if (item.linhas.isNotEmpty()) {
         o.put("t", "l").put("v", numeros(item.linhas.flatMap { listOf(it.x1, it.x2, it.y, it.espessura) })).put("cor", item.linhas[0].cor)
@@ -41,7 +41,7 @@ internal fun itemDoJson(pagina: Int, o: JSONObject): ItemMarca = when (o.getStri
         caixa = Caixa(
             pagina, o.getDouble("x").toFloat(), o.getDouble("y").toFloat(), o.getString("s"), o.getBoolean("co"), o.getInt("cor"),
             o.getDouble("e").toFloat(), o.getDouble("l").toFloat(), o.getDouble("tam").toFloat(), o.getInt("est"),
-            o.getBoolean("neg"), o.getInt("al"),
+            o.getBoolean("neg"), o.getInt("al"), o.optDouble("g", 0.0).toFloat(),
         ),
     )
     "l" -> {

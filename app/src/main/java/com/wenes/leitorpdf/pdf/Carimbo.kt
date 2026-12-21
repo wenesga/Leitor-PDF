@@ -78,9 +78,7 @@ private fun areaDoCarimbo(folha: Folha, item: ItemMarca): PDRectangle? {
             baixo = minOf(baixo, p.second - folga); cima = maxOf(cima, p.second + folga)
         }
         item.caixa?.let { c ->
-            val (w, h) = medirCaixa(c)
-            caber(ponto(c.x, c.y), 4f)
-            caber(ponto(c.x + w, c.y + h), 4f)
+            cantosDaCaixa(c).forEach { caber(ponto(it), 4f) }
         }
         item.linhas.forEach { caber(ponto(it.x1, it.y), it.espessura); caber(ponto(it.x2, it.y2), it.espessura) }
         item.traco?.let { t ->
@@ -111,6 +109,15 @@ private fun desenharCaixa(cs: PDPageContentStream, folha: Folha, c: Caixa) {
         90 -> cs.transform(Matrix(0f, 1f, -1f, 0f, area.lowerLeftX + area.upperRightY, area.lowerLeftY - area.lowerLeftX))
         180 -> cs.transform(Matrix(-1f, 0f, 0f, -1f, area.upperRightX + area.lowerLeftX, area.lowerLeftY + area.upperRightY))
         270 -> cs.transform(Matrix(0f, -1f, 1f, 0f, area.upperRightX - area.upperRightY, area.upperRightY + area.lowerLeftX))
+    }
+    if (c.giro != 0f) {
+        // Gira em volta do centro da caixa (o PDF conta o ângulo ao contrário do da tela).
+        val (w, h) = medirCaixa(c)
+        val mx = folha.px(c.x + w / 2f)
+        val my = folha.py(c.y + h / 2f)
+        cs.transform(Matrix.getTranslateInstance(mx, my))
+        cs.transform(Matrix.getRotateInstance(-Math.toRadians(c.giro.toDouble()), 0f, 0f))
+        cs.transform(Matrix.getTranslateInstance(-mx, -my))
     }
     if (c.comentario) desenharBalao(cs, folha, c)
     desenharTexto(cs, folha, c)

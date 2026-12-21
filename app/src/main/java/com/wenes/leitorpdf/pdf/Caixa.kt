@@ -31,12 +31,14 @@ class Caixa(
     val negrito: Boolean = false,
     /** 0 esquerda, 1 centro, 2 direita. */
     val alinhar: Int = 0,
+    /** Giro em graus (sentido horário na tela), em volta do centro da caixa sem giro. */
+    val giro: Float = 0f,
 ) {
     fun copia(
         x: Float = this.x, y: Float = this.y, texto: String = this.texto, cor: Int = this.cor, escala: Float = this.escala,
         larg: Float = this.larg, tam: Float = this.tam, estilo: Int = this.estilo,
-        negrito: Boolean = this.negrito, alinhar: Int = this.alinhar,
-    ) = Caixa(pagina, x, y, texto, comentario, cor, escala, larg, tam, estilo, negrito, alinhar)
+        negrito: Boolean = this.negrito, alinhar: Int = this.alinhar, giro: Float = this.giro,
+    ) = Caixa(pagina, x, y, texto, comentario, cor, escala, larg, tam, estilo, negrito, alinhar, giro)
 
     /** O texto é medido uma vez por caixa (e não a cada quadro desenhado): sem tremer ao mexer nas alças. */
     val layoutPronto: Pair<StaticLayout, TextPaint> by lazy(LazyThreadSafetyMode.NONE) { layoutDaCaixa(this) }
@@ -103,6 +105,7 @@ fun desenharCaixa(tela: Canvas, c: Caixa, esq: Float, topo: Float, pxPorPonto: F
     val w = if (c.larg > 0f) c.larg * K * e else kotlin.math.ceil(larguraDoTexto(layout) + 2 * margem)
     val corpo = layout.height + 2 * margem
     tela.save()
+    if (c.giro != 0f) tela.rotate(c.giro, esq + w / K * pxPorPonto / 2f, topo + (corpo + rabo) / K * pxPorPonto / 2f)
     tela.translate(esq, topo)
     tela.scale(pxPorPonto / K, pxPorPonto / K)
     if (c.comentario) {
@@ -150,4 +153,46 @@ fun desenharCaixa(tela: Canvas, c: Caixa, esq: Float, topo: Float, pxPorPonto: F
     tela.translate(margem, margem)
     layout.draw(tela)
     tela.restore()
+}
+
+/** Os quatro cantos da caixa (cima esquerda, cima direita, baixo direita, baixo esquerda), já com o giro, em pontos da página. */
+fun cantosDaCaixa(c: Caixa): List<android.graphics.PointF> {
+    val (w, h) = medirCaixa(c)
+    val mx = c.x + w / 2f
+    val my = c.y + h / 2f
+    val r = Math.toRadians(c.giro.toDouble())
+    val co = kotlin.math.cos(r).toFloat()
+    val si = kotlin.math.sin(r).toFloat()
+    return listOf(-1f to -1f, 1f to -1f, 1f to 1f, -1f to 1f).map { (a, b) ->
+        val dx = a * w / 2f
+        val dy = b * h / 2f
+        android.graphics.PointF(mx + dx * co - dy * si, my + dx * si + dy * co)
+    }
+}
+
+/** O ponto ([x], [y]) está dentro da caixa (com [folga] em volta), levando o giro em conta? */
+fun Caixa.contem(x: Float, y: Float, folga: Float = 0f): Boolean {
+    val (w, h) = medirCaixa(this)
+    val mx = this.x + w / 2f
+    val my = this.y + h / 2f
+    val r = Math.toRadians(-giro.toDouble())
+    val dx = x - mx
+    val dy = y - my
+    val lx = dx * kotlin.math.cos(r).toFloat() - dy * kotlin.math.sin(r).toFloat()
+    val ly = dx * kotlin.math.sin(r).toFloat() + dy * kotlin.math.cos(r).toFloat()
+    return kotlin.math.abs(lx) <= w / 2f + folga && kotlin.math.abs(ly) <= h / 2f + folga
+}
+
+/** O ponto ([x], [y]) da caixa sem giro, levado para onde ele fica com o giro (em volta do centro). */
+fun Caixa.comGiro(x: Float, y: Float): android.graphics.PointF {
+    if (giro == 0f) return android.graphics.PointF(x, y)
+    val (w, h) = medirCaixa(this)
+    val mx = this.x + w / 2f
+    val my = this.y + h / 2f
+    val r = Math.toRadians(giro.toDouble())
+    val co = kotlin.math.cos(r).toFloat()
+    val si = kotlin.math.sin(r).toFloat()
+    val dx = x - mx
+    val dy = y - my
+    return android.graphics.PointF(mx + dx * co - dy * si, my + dx * si + dy * co)
 }

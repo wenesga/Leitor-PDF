@@ -10,6 +10,7 @@ import com.wenes.leitorpdf.leitor.areaDaLinha
 import com.wenes.leitorpdf.leitor.retangulosDoTexto
 import com.wenes.leitorpdf.pdf.Caixa
 import com.wenes.leitorpdf.pdf.LinhaPdf
+import com.wenes.leitorpdf.pdf.contem
 import com.wenes.leitorpdf.pdf.medirCaixa
 import android.annotation.SuppressLint
 import android.graphics.RectF
@@ -223,9 +224,7 @@ internal fun EstadoDoLeitor.trocarCaixa(antiga: Marca, nova: Caixa): Marca? {
 
 /** Caixa de texto sob o ponto (a de cima primeiro). */
 internal fun EstadoDoLeitor.caixaEm(p: PdfPoint): Marca? = marcas.lastOrNull { m ->
-    m.caixa != null && m.pagina == p.pageNum && m.formas.first().let { r ->
-        p.x in (r.left - 6f)..(r.right + 6f) && p.y in (r.top - 6f)..(r.bottom + 6f)
-    }
+    m.caixa != null && m.pagina == p.pageNum && m.caixa.contem(p.x, p.y, 6f)
 }
 
 /** Volta o arquivo a como estava ao começar a edição. */

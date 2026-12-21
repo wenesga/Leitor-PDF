@@ -12,6 +12,7 @@ import androidx.pdf.PdfPoint
 import com.wenes.leitorpdf.pdf.Caixa
 import com.wenes.leitorpdf.pdf.TracoPdf
 import com.wenes.leitorpdf.pdf.anguloEncaixado
+import com.wenes.leitorpdf.pdf.cantosDaCaixa
 import com.wenes.leitorpdf.pdf.escalado
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -36,7 +37,7 @@ private fun pontosDe(t: TracoPdf): List<PointF> = if (t.composta) t.contornos().
 
 /** Os pontos que definem a marcação: o contorno do desenho ou os quatro cantos da caixa de texto ou comentário. */
 private fun pontosDaMarca(m: Marca): List<PointF> = m.traco?.let { pontosDe(it) }
-    ?: m.formas.flatMap { r -> listOf(PointF(r.left, r.top), PointF(r.right, r.top), PointF(r.right, r.bottom), PointF(r.left, r.bottom)) }
+    ?: (m.caixa?.let { cantosDaCaixa(it) } ?: emptyList())
 
 /**
  * O menor retângulo inclinado [graus] que cerca os [escolhidos], em pontos da página: cima à esquerda, cima à direita,
@@ -111,7 +112,7 @@ internal class ConjuntoMexido(val marcas: List<Marca>, val graus: Float)
 
 /**
  * Leva uma marcação pela [conta] dos desenhos. Texto e comentário acompanham: mudam de lugar e, ao esticar, de tamanho.
- * Ao girar, a caixa vai para onde o giro leva o centro dela, mas fica em pé (a caixa não gira).
+ * Ao girar, o centro da caixa vai para onde o giro o leva e a caixa gira junto.
  */
 private fun mexida(m: Marca, desenho: (TracoPdf) -> TracoPdf, caixa: (Caixa, Float, Float) -> Caixa): Marca {
     m.traco?.let { return Marca(m.pagina, emptyList(), 0, traco = desenho(it)) }
@@ -152,7 +153,7 @@ internal fun transformarConjunto(
                 mexida(o, { it.girado(total - graus0, cx, cy) }) { c, w, h ->
                     val mx = c.x + w / 2f - cx
                     val my = c.y + h / 2f - cy
-                    c.copia(x = cx + mx * co - my * si - w / 2f, y = cy + mx * si + my * co - h / 2f)
+                    c.copia(x = cx + mx * co - my * si - w / 2f, y = cy + mx * si + my * co - h / 2f, giro = c.giro + (total - graus0))
                 }
             }, total)
         }
