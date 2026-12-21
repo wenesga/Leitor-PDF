@@ -74,5 +74,24 @@ internal fun EstadoDoLeitor.meiaGrossura(t: TracoPdf): Float {
 internal fun EstadoDoLeitor.lixeiraDaForma(t: TracoPdf, umDp: Float): Offset? {
     val g = bolinhaDoGiro(t, umDp) ?: return null
     val passo = 40f * umDp
-    return if (g.x - passo >= 20f * umDp) Offset(g.x - passo, g.y) else Offset(g.x + passo, g.y)
+    // "Para o lado" segue a inclinação da forma: assim a lixeira nunca cai na forma nem nas alças quando ela está girada.
+    var lado = Offset(-1f, 0f)
+    if (t.fechada) {
+        val m = molduraNaTela(t, 0f)
+        if (m != null) {
+            val u = m[1] - m[0]
+            if (u.getDistance() >= 1f) lado = -(u / u.getDistance())
+        }
+    } else if (t.ehReta || t.curvavel) {
+        val a = naTela(PdfPoint(t.pagina, t.pontos.first().x, t.pontos.first().y))
+        val b = naTela(PdfPoint(t.pagina, t.pontos.last().x, t.pontos.last().y))
+        if (a.isSpecified && b.isSpecified && (b - a).getDistance() >= 1f) {
+            val rumo = (b - a) / (b - a).getDistance()
+            lado = Offset(rumo.y, -rumo.x) // perpendicular ao rumo da linha
+        }
+    }
+    val minimo = 20f * umDp
+    val um = g + lado * passo
+    if (um.x >= minimo && um.y >= minimo) return um
+    return g - lado * passo
 }
