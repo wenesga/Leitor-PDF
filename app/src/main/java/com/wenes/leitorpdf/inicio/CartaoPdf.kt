@@ -106,70 +106,62 @@ internal fun CartaoPdf(
             .combinedClickable(onClick = onAbrir, onLongClick = onSelecionar)
             .padding(8.dp),
     ) {
+        // Moldura cinza colada na página, igual nos quatro lados; a altura do cartão acompanha o formato do PDF.
+        val m = miniatura
+        val proporcao = (if (m != null) m.width.toFloat() / m.height else 0.707f).coerceIn(0.5f, 2f)
         Box(
-            Modifier.fillMaxWidth().aspectRatio(0.78f)
+            Modifier.fillMaxWidth()
                 .clip(RoundedCornerShape(8.dp))
                 .background(MaterialTheme.colorScheme.surfaceContainerHighest)
                 .padding(6.dp),
-            contentAlignment = Alignment.Center,
         ) {
-            val m = miniatura
-            val proporcao = if (m != null) m.width.toFloat() / m.height else 0.78f
-            // Caixa do tamanho exato da página: coração e menu ficam dentro dela, não na área cinza.
-            Box(Modifier.fillMaxSize().wrapContentSize(Alignment.Center).aspectRatio(proporcao), contentAlignment = Alignment.Center) {
-            if (m != null) {
-                Image(
-                    bitmap = m.asImageBitmap(),
-                    contentDescription = null,
-                    contentScale = ContentScale.FillBounds,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            } else {
-                Icon(
-                    painterResource(R.drawable.ic_launcher_monochrome), contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f), modifier = Modifier.size(96.dp),
-                )
-            }
-            }
-            // Menu: sempre na posição de uma folha A4 (canto de cima à direita), qualquer que seja o formato.
-            // Se a miniatura cobre esse canto (retrato), a cor segue o fundo dela; senão (slide), segue o tema.
-            val corPontos = remember(m) {
-                if (m != null && m.width.toFloat() / m.height <= 0.8f) corSobre(m) else null
-            } ?: MaterialTheme.colorScheme.onSurfaceVariant
-            Box(Modifier.fillMaxSize().wrapContentSize(Alignment.Center).aspectRatio(0.707f)) {
-            Box(Modifier.align(Alignment.TopEnd).offset(x = 9.dp, y = (-5).dp)) {
-                IconButton(onClick = { menu = true }, modifier = Modifier.size(28.dp)) {
-                    Icon(Icons.Rounded.MoreVert, contentDescription = "Menu", tint = corPontos.copy(alpha = 0.55f), modifier = Modifier.size(20.dp))
+            Box(Modifier.fillMaxWidth().aspectRatio(proporcao), contentAlignment = Alignment.Center) {
+                if (m != null) {
+                    Image(
+                        bitmap = m.asImageBitmap(),
+                        contentDescription = null,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                } else {
+                    Icon(
+                        painterResource(R.drawable.ic_launcher_monochrome), contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f), modifier = Modifier.size(96.dp),
+                    )
                 }
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, shape = RoundedCornerShape(16.dp), containerColor = MaterialTheme.colorScheme.surfaceContainerHigh) {
-                    DropdownMenuItem(text = { Text("Compartilhar") }, onClick = { menu = false; onCompartilhar() })
-                    if (remember(item.uri) { descreverLocal(ctx, Uri.parse(item.uri)) } != "Download") {
-                        DropdownMenuItem(text = { Text("Download") }, onClick = { menu = false; onSalvarDownload() })
+                // Menu no canto de cima à direita da página; a cor dos pontos segue o fundo da miniatura.
+                val corPontos = remember(m) { if (m != null) corSobre(m) else null } ?: MaterialTheme.colorScheme.onSurfaceVariant
+                Box(Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-2).dp)) {
+                    IconButton(onClick = { menu = true }, modifier = Modifier.size(28.dp)) {
+                        Icon(Icons.Rounded.MoreVert, contentDescription = "Menu", tint = corPontos.copy(alpha = 0.55f), modifier = Modifier.size(20.dp))
                     }
-                    DropdownMenuItem(text = { Text("Renomear") }, onClick = { menu = false; onRenomear() })
-                    DropdownMenuItem(text = { Text("Propriedades") }, onClick = { menu = false; onPropriedades() })
-                    DropdownMenuItem(text = { Text("Remover") }, onClick = { menu = false; onRemover() })
+                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, shape = RoundedCornerShape(16.dp), containerColor = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                        DropdownMenuItem(text = { Text("Compartilhar") }, onClick = { menu = false; onCompartilhar() })
+                        if (remember(item.uri) { descreverLocal(ctx, Uri.parse(item.uri)) } != "Download") {
+                            DropdownMenuItem(text = { Text("Download") }, onClick = { menu = false; onSalvarDownload() })
+                        }
+                        DropdownMenuItem(text = { Text("Renomear") }, onClick = { menu = false; onRenomear() })
+                        DropdownMenuItem(text = { Text("Propriedades") }, onClick = { menu = false; onPropriedades() })
+                        DropdownMenuItem(text = { Text("Remover") }, onClick = { menu = false; onRemover() })
+                    }
                 }
-            }
-            }
-            // Bolinha de seleção: sempre no mesmo canto do cartão, qualquer que seja o formato da página (A4 como base).
-            if (selecionado) {
-                Icon(
-                    Icons.Rounded.CheckCircle,
-                    contentDescription = "Selecionado",
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.align(Alignment.TopStart).padding(start = 12.dp, top = 4.dp).size(28.dp)
-                        .background(Color.White, RoundedCornerShape(50)),
-                )
-            }
-            // Canto do cartão: cadeado à esquerda e menu à direita, sem mudar o tamanho.
-            if (protegido && !selecionado) {
-                Icon(
-                    Icons.Rounded.Lock,
-                    contentDescription = "Protegido por senha",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.align(Alignment.TopStart).padding(2.dp).size(18.dp),
-                )
+                if (selecionado) {
+                    Icon(
+                        Icons.Rounded.CheckCircle,
+                        contentDescription = "Selecionado",
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.align(Alignment.TopStart).padding(start = 6.dp, top = 6.dp).size(28.dp)
+                            .background(Color.White, RoundedCornerShape(50)),
+                    )
+                }
+                if (protegido && !selecionado) {
+                    Icon(
+                        Icons.Rounded.Lock,
+                        contentDescription = "Protegido por senha",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.align(Alignment.TopStart).padding(4.dp).size(18.dp),
+                    )
+                }
             }
         }
         Row(
