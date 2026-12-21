@@ -56,14 +56,9 @@ fun apararReta(a: Pt, b: Pt, toque: Pt, outras: List<List<Pt>>, folga: Float = 0
     return saida.filter { distancia(it.de, it.ate) >= TRECHO_MINIMO }
 }
 
-/**
- * Apara a linha quebrada [linha] (traço à mão) no ponto [toque]: tira o pedaço entre os dois cruzamentos que o cercam (ou
- * entre o cruzamento e a ponta). Devolve os pedaços que sobram, cada um com pelo menos dois pontos, ou null se nada cruza.
- */
-fun apararLinha(linha: List<Pt>, toque: Pt, outras: List<List<Pt>>, folga: Float = 0f): List<List<Pt>>? {
-    if (linha.size < 2) return null
+/** Onde a linha [linha] é cruzada pelas [outras] (ou tocada, a até [folga] pontos): a posição contínua é o número do segmento mais a fração dele. */
+private fun cortesDaLinha(linha: List<Pt>, outras: List<List<Pt>>, folga: Float): List<Float> {
     val ultimo = linha.size - 1
-    // Posição contínua na linha: o número do segmento mais a fração dele.
     val cortes = ArrayList<Float>()
     for (i in 0 until ultimo) {
         outras.forEach { o ->
@@ -82,6 +77,17 @@ fun apararLinha(linha: List<Pt>, toque: Pt, outras: List<List<Pt>>, folga: Float
             }
         }
     }
+    return cortes
+}
+
+/**
+ * Apara a linha quebrada [linha] (traço à mão) no ponto [toque]: tira o pedaço entre os dois cruzamentos que o cercam (ou
+ * entre o cruzamento e a ponta). Devolve os pedaços que sobram, cada um com pelo menos dois pontos, ou null se nada cruza.
+ */
+fun apararLinha(linha: List<Pt>, toque: Pt, outras: List<List<Pt>>, folga: Float = 0f): List<List<Pt>>? {
+    if (linha.size < 2) return null
+    val ultimo = linha.size - 1
+    val cortes = cortesDaLinha(linha, outras, folga)
     val uteis = cortes.filter { it > FOLGA_DA_PONTA && it < ultimo - FOLGA_DA_PONTA }
     if (uteis.isEmpty()) return null
     // Onde o toque cai na linha: o ponto mais perto.
@@ -111,4 +117,49 @@ fun apararLinha(linha: List<Pt>, toque: Pt, outras: List<List<Pt>>, folga: Float
         saida.add(listOf(em(depois)) + linha.subList(primeiro.coerceAtMost(linha.size), linha.size))
     }
     return saida.filter { p -> p.size >= 2 && p.zipWithNext().sumOf { (a, b) -> distancia(a, b).toDouble() } >= TRECHO_MINIMO }
+}
+
+/** A linha [linha] com um ponto a cada [passo] pontos, mantendo os cantos: o traço à mão desenha curva por pontos médios, e assim os cantos ficam vivos. */
+fun adensada(linha: List<Pt>, passo: Float = 1.2f): List<Pt> {
+    if (linha.size < 2) return linha
+    val saida = ArrayList<Pt>()
+    saida.add(linha[0])
+    for (i in 0 until linha.size - 1) {
+        val a = linha[i]
+        val b = linha[i + 1]
+        val n = (distancia(a, b) / passo).toInt().coerceAtLeast(1)
+        for (k in 1..n) saida.add(Pt(a.x + (b.x - a.x) * k / n, a.y + (b.y - a.y) * k / n))
+    }
+    return saida
+}
+
+/**
+ * Apara uma figura fechada (quadrado, círculo): [anel] é o contorno, com o primeiro ponto repetido no fim. Tira o pedaço entre os dois
+ * cruzamentos que cercam o [toque] e devolve o que sobra, numa linha só (aberta), ou null se menos de dois pontos a cortam.
+ */
+fun apararFigura(anel: List<Pt>, toque: Pt, outras: List<List<Pt>>, folga: Float = 0f): List<Pt>? {
+    if (anel.size < 3) return null
+    val fechado = if (anel.first() == anel.last()) anel else anel + anel.first()
+    val cortes = cortesDaLinha(fechado, outras, folga).sorted()
+    if (cortes.size < 2) return null
+    // Gira o anel para começar no primeiro cruzamento: assim o pedaço que cobre a emenda não se parte em dois.
+    val ultimo = fechado.size - 1
+    val s0 = cortes.first()
+    val i0 = s0.toInt().coerceIn(0, ultimo - 1)
+    val u0 = s0 - i0
+    val inicio = Pt(
+        fechado[i0].x + (fechado[i0 + 1].x - fechado[i0].x) * u0,
+        fechado[i0].y + (fechado[i0 + 1].y - fechado[i0].y) * u0,
+    )
+    val volta = ArrayList<Pt>()
+    volta.add(inicio)
+    for (k in i0 + 1..ultimo) volta.add(fechado[k])
+    for (k in 1..i0) volta.add(fechado[k])
+    volta.add(inicio)
+    val pedacos = apararLinha(volta, toque, outras, folga) ?: return null
+    return when (pedacos.size) {
+        1 -> pedacos[0]
+        // Os dois lados do pedaço tirado se encontram no ponto onde o anel foi aberto: viram uma linha só.
+        else -> pedacos[1] + pedacos[0].drop(1)
+    }
 }

@@ -235,4 +235,25 @@ class GeometriaTest {
             assertEquals(2, it.size)
         }
     }
+
+    @Test
+    fun apararFigura() {
+        // Quadrado de 0 a 10, com uma reta vertical em x = 5 que o atravessa de ponta a ponta.
+        val anel = listOf(Pt(0f, 0f), Pt(10f, 0f), Pt(10f, 10f), Pt(0f, 10f), Pt(0f, 0f))
+        val reta = listOf(Pt(5f, -5f), Pt(5f, 15f))
+        // Tocando o lado de cima à direita da reta: some a metade da direita; sobra um "C" de 0 a 5.
+        val sobra = apararFigura(anel, Pt(8f, 0f), listOf(reta))!!
+        assertTrue(sobra.all { it.x <= 5.01f })
+        assertEquals(Pt(5f, 0f).x, sobra.first().x, 0.01f)
+        assertEquals(Pt(5f, 10f).x, sobra.last().x, 0.01f)
+        // O que sobra é meio lado de cima, o lado esquerdo e meio lado de baixo: 5 + 10 + 5 = 20.
+        val comprimento = sobra.zipWithNext().sumOf { (a, b) -> hypot(b.x - a.x, b.y - a.y).toDouble() }
+        assertEquals(20.0, comprimento, 0.1)
+        // Tocando a emenda do anel (o canto de cima à esquerda): sobra a metade da direita.
+        val direita = apararFigura(anel, Pt(1f, 0f), listOf(reta))!!
+        assertTrue(direita.all { it.x >= 4.99f })
+        // Sem cruzamento, nada a aparar; com um cruzamento só também não.
+        assertNull(apararFigura(anel, Pt(8f, 0f), emptyList()))
+        assertNull(apararFigura(anel, Pt(8f, 0f), listOf(listOf(Pt(5f, -5f), Pt(5f, 5f)))))
+    }
 }

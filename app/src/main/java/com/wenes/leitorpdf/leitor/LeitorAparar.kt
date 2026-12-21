@@ -7,6 +7,7 @@ import android.annotation.SuppressLint
 import android.graphics.PointF
 import androidx.pdf.ExperimentalPdfApi
 import androidx.pdf.PdfPoint
+import com.wenes.leitorpdf.pdf.ARCO
 import com.wenes.leitorpdf.pdf.COTA
 import com.wenes.leitorpdf.pdf.Pt
 import com.wenes.leitorpdf.pdf.SETA_TRACEJADA
@@ -14,6 +15,8 @@ import com.wenes.leitorpdf.pdf.SETA_TRACEJADA_DUPLA
 import com.wenes.leitorpdf.pdf.TRACEJADA
 import com.wenes.leitorpdf.pdf.Trecho
 import com.wenes.leitorpdf.pdf.TracoPdf
+import com.wenes.leitorpdf.pdf.adensada
+import com.wenes.leitorpdf.pdf.apararFigura
 import com.wenes.leitorpdf.pdf.apararLinha
 import com.wenes.leitorpdf.pdf.apararReta
 import com.wenes.leitorpdf.pdf.ehSetaTracejada
@@ -25,23 +28,36 @@ import com.wenes.leitorpdf.pdf.tercos
 /** Até que distância, em pontos da página, a ponta de um traço que encosta em outro conta como cruzamento. */
 private const val ENCOSTA = 5f
 
-/** Reta, seta reta (tracejada inclusive) e traço à mão podem ser aparados. Cota, arco, seta curva e figuras fechadas, não. */
-private val TracoPdf.apara get() = !forma || (seta != COTA && (ehReta || semCurva))
+/** Reta, seta reta (tracejada inclusive), traço à mão, quadrado, círculo e arco podem ser aparados. Cota, seta curva e figura composta, não. */
+private val TracoPdf.apara get() = !forma || seta == ARCO || (fechada && !composta) || (seta != COTA && (ehReta || semCurva))
+
+/** As linhas que o traço desenha, para servirem de limite a outro: a figura fechada inclui o lado que fecha. */
+private fun TracoPdf.linhas(): List<List<Pt>> =
+    if (composta) contornos().map { c -> c.map { Pt(it.x, it.y) } }
+    else listOf(curva().map { Pt(it.x, it.y) }.let { l -> if (fechada && l.first() != l.last()) l + l.first() else l })
 
 /** Apara a reta ou seta que está em [p], até o cruzamento mais perto de cada lado. Não faz nada se nada a cruza. */
 internal fun EstadoDoLeitor.apararEm(p: PdfPoint) {
     if (escondido) return
     val alvo = marcas.lastOrNull { it.pagina == p.pageNum && it.traco?.let { t -> t.apara && t.toca(p.x, p.y) } == true } ?: return
     val t = alvo.traco ?: return
-    val outras = marcas.filter { it !== alvo && it.pagina == p.pageNum }
-        .mapNotNull { it.traco?.curva()?.map { q -> Pt(q.x, q.y) } }
+    val outras = marcas.filter { it !== alvo && it.pagina == p.pageNum }.flatMap { it.traco?.linhas() ?: emptyList() }
     val i = marcas.indexOf(alvo)
     if (i < 0) return
+    if (t.fechada) {
+        // Quadrado e círculo: o que sobra é uma linha aberta só, que passa a ser traço à mão (sem o de dentro pintado).
+        val anel = apararFigura(t.linhas()[0], Pt(p.x, p.y), outras, ENCOSTA) ?: return
+        trocar(i, alvo, listOf(comoTracoAMao(t, adensada(anel))))
+        return
+    }
+    if (t.seta == ARCO) {
+        val pedacos = apararLinha(t.curva().map { Pt(it.x, it.y) }, Pt(p.x, p.y), outras, ENCOSTA) ?: return
+        trocar(i, alvo, pedacos.map { comoTracoAMao(t, it) })
+        return
+    }
     if (!t.forma) {
         val pedacos = apararLinha(t.pontos.map { Pt(it.x, it.y) }, Pt(p.x, p.y), outras, ENCOSTA) ?: return
-        trocar(i, alvo, pedacos.map { l ->
-            TracoPdf(t.pagina, l.map { PointF(it.x, it.y) }, t.espessura, t.cor, t.marcador, false, 0, "", 0f, 0f)
-        })
+        trocar(i, alvo, pedacos.map { comoTracoAMao(t, it) })
         return
     }
     val a = t.pontos.first()
@@ -49,6 +65,10 @@ internal fun EstadoDoLeitor.apararEm(p: PdfPoint) {
     val sobras = apararReta(Pt(a.x, a.y), Pt(b.x, b.y), Pt(p.x, p.y), outras, ENCOSTA) ?: return
     trocar(i, alvo, sobras.map { trechoDe(t, it) })
 }
+
+/** A linha [l] como traço à mão, com a cor e a grossura de [t]. */
+private fun comoTracoAMao(t: TracoPdf, l: List<Pt>) =
+    TracoPdf(t.pagina, l.map { PointF(it.x, it.y) }, t.espessura, t.cor, t.marcador, false, 0, "", 0f, 0f)
 
 /** Troca [alvo], que está em [i], pelos traços que sobraram. */
 private fun EstadoDoLeitor.trocar(i: Int, alvo: Marca, novos: List<TracoPdf>) {
