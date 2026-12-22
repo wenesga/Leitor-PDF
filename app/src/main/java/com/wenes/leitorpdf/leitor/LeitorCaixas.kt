@@ -100,9 +100,10 @@ private fun EstadoDoLeitor.CaixaPedirSenha() {
     var enviou by remember { mutableStateOf(false) }
     CaixaDialogo(
         "Senha",
-        onFechar = { pedirSenha = false; if (!enviou) erro = "PDF protegido por senha." },
+        onFechar = { pedirSenha = false; if (!enviou) erro = ERRO_SENHA },
         textoAcao = "Abrir",
-        onAcao = { if (texto.isNotEmpty()) { enviou = true; senha = texto } },
+        // A recarga abre de novo mesmo quando a senha digitada é igual à anterior.
+        onAcao = { if (texto.isNotEmpty()) { enviou = true; senha = texto; recarga++ } },
     ) {
         CampoNativo(texto, dica = "Senha", senha = true, erro = senhaErrada, selecionar = false) { texto = it }
         if (senhaErrada) Text("Senha incorreta", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.fillMaxWidth().padding(start = 4.dp, top = 6.dp))

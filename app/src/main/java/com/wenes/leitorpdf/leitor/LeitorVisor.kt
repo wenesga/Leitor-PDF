@@ -166,7 +166,9 @@ internal fun Mensagem(texto: String, modifier: Modifier) {
     }
 }
 
-/** O arquivo não abriu: o motivo, Tentar de novo e Remover. */
+internal const val ERRO_SENHA = "PDF protegido por senha."
+
+/** O arquivo não abriu: o motivo, Tentar de novo e Remover. Com senha, só Tentar de novo. */
 @Composable
 internal fun EstadoDoLeitor.AvisoDeErro(entrada: EntradaDoLeitor, modifier: Modifier) {
     Box(modifier, contentAlignment = Alignment.Center) {
@@ -183,7 +185,7 @@ internal fun EstadoDoLeitor.AvisoDeErro(entrada: EntradaDoLeitor, modifier: Modi
                         Text("Tentar de novo", color = Color.White, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                     }
                 }
-                Surface(
+                if (erro != ERRO_SENHA) Surface(
                     onClick = entrada.onRemover,
                     shape = RoundedCornerShape(8.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerHighest,
