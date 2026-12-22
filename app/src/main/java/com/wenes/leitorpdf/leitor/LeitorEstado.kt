@@ -113,6 +113,10 @@ internal class EstadoDoLeitor(
     var doc by mutableStateOf<PdfDocument?>(null)
     var erro by mutableStateOf<String?>(null)
     var recarga by mutableIntStateOf(0)
+    /** A camada do corpo do leitor, a foto dela e o documento que estava na tela (ver LeitorCongelar.kt). */
+    var camada: androidx.compose.ui.graphics.layer.GraphicsLayer? = null
+    var congelada by mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null)
+    var docCongelado: PdfDocument? = null
     /** Já voltou para a página guardada (ou para o ponto em que estava) depois de abrir. */
     var restaurou by mutableStateOf(false)
     /** Se o documento aberto tem campo de formulário; nulo enquanto se procura. */

@@ -120,7 +120,7 @@ internal fun EstadoDoLeitor.FolhaNaTela(entrada: EntradaDoLeitor, doc: PdfDocume
 
     // Os recortes nítidos: pedidos quando o gesto dá uma parada.
     LaunchedEffect(doc) {
-        snapshotFlow { Triple(folha.zoom, folha.desloc, folha.tela) to folha.mudancas }.collectLatest { (estadoDaTela, _) ->
+        snapshotFlow { Triple(folha.zoom, folha.desloc, folha.tela) to (folha.mudancas to restaurou) }.collectLatest { (estadoDaTela, _) ->
             val (zoom, _, tela) = estadoDaTela
             if (!folha.pronta) return@collectLatest
             delay(80)
@@ -154,6 +154,7 @@ internal fun EstadoDoLeitor.FolhaNaTela(entrada: EntradaDoLeitor, doc: PdfDocume
                     nitidas[i] = Recorte(it, RectF(r.left / sx, r.top / sy, r.right / sx, r.bottom / sy), zoom, versao)
                 }
             }
+            if (restaurou) soltarFolha(doc)
         }
     }
 

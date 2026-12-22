@@ -121,14 +121,19 @@ fun Leitor(
         if (!tela.cheia) tela.BarraDoTopo(entrada)
 
         val corpo = if (tela.cheia) Modifier.fillMaxSize() else Modifier.fillMaxSize().statusBarsPadding().padding(top = 56.dp)
-        when {
-            !tela.suportado -> Mensagem("Este aparelho não tem o componente de PDF do Android (extensão 13).", corpo)
-            tela.erro != null && tela.doc == null -> tela.AvisoDeErro(entrada, corpo)
-            tela.doc == null -> Mensagem("Abrindo…", corpo)
-            else -> tela.Visor(entrada, corpo)
+        Box(corpo.then(tela.corpoCongelavel())) {
+            val cheio = Modifier.fillMaxSize()
+            when {
+              !tela.suportado -> Mensagem("Este aparelho não tem o componente de PDF do Android (extensão 13).", cheio)
+              tela.erro != null && tela.doc == null -> tela.AvisoDeErro(entrada, cheio)
+              tela.doc == null -> Mensagem("Abrindo…", cheio)
+              else -> tela.Visor(entrada, cheio)
+            }
         }
 
-        val semBarra = (!tela.barra || tela.recolhida) && !tela.buscando && tela.doc != null
+        // Com a foto na tela o contador e o lápis continuam: sumir e voltar também é piscar.
+        val aberto = tela.doc != null || (tela.congelada != null && tela.erro == null && !tela.pedirSenha)
+        val semBarra = (!tela.barra || tela.recolhida) && !tela.buscando && aberto
         if (semBarra && !(tela.cheia && tela.ocultar)) tela.ContadorDePaginas(Modifier.align(Alignment.BottomCenter))
         if (semBarra && !tela.cheia) tela.BotaoDoLapis(Modifier.align(Alignment.BottomEnd))
         if (tela.cheia && !tela.ocultar) {

@@ -56,7 +56,7 @@ internal fun EstadoDoLeitor.ContadorDePaginas(modifier: Modifier) {
     ) {
         Icon(Icons.Rounded.MenuBook, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
         Text(
-            "${paginaAtual + 1} / ${doc?.pageCount ?: 0}",
+            "${paginaAtual + 1} / ${(doc ?: docCongelado)?.pageCount ?: 0}",
             color = Color.White,
             style = MaterialTheme.typography.titleSmall,
             modifier = Modifier.padding(start = 8.dp),
@@ -84,6 +84,8 @@ internal fun EstadoDoLeitor.BotaoDoLapis(modifier: Modifier) {
 
 /** Liga a edição na última faixa usada, e traz de volta as marcações do app que já estavam no arquivo. */
 private fun EstadoDoLeitor.ligarLapis() {
+    // Documento ainda abrindo (foto na tela): as marcações salvas não voltariam editáveis.
+    if (doc == null) return
     if (editorOk) {
         selTexto = null
         barra = true

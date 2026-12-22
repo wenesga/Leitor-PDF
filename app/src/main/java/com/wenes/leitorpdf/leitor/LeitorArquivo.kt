@@ -181,6 +181,7 @@ internal fun EstadoDoLeitor.reabrirMarcas() {
                 }
             } ?: return@launch
             if (!barra || base != null) return@launch
+            congelarFolha()
             val antigas = achadas.second.map { item ->
                 val c = item.caixa
                 val t = item.traco
@@ -214,6 +215,7 @@ internal fun EstadoDoLeitor.reabrirMarcas() {
 internal fun EstadoDoLeitor.fecharBarra() {
     // O ponto do meio tem que ser lido antes de sair da tela própria.
     val meio = meioDaTela()
+    congelarFolha()
     barra = false
     recolhida = false
     ferramenta = null
@@ -304,6 +306,7 @@ internal fun EstadoDoLeitor.gravar(nomeEscolhido: String) {
             }
             tempo("arquivo")
             aviso(if (noOriginal) "Salvo" else "Salvo em Documentos/Leitor PDF")
+            congelarFolha()
             formMudou = false
             recolhida = false
             ferramenta = null
