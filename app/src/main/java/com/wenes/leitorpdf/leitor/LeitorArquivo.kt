@@ -78,12 +78,12 @@ internal fun EstadoDoLeitor.AbrirArquivo(entrada: EntradaDoLeitor) {
             } catch (e: androidx.pdf.PdfPasswordException) {
                 // Pede a senha numa janela; se já havia uma senha, ela estava errada.
                 senhaErrada = senha != null
-                pedirSenha = true
                 // O documento que estava aberto antes não pode ficar na tela com o nome deste.
                 doc = null
+                erro = null
+                pedirSenha = true
                 // Na nuvem não há miniatura que descubra a senha: o cartão fica sabendo por aqui.
                 withContext(Dispatchers.IO) { Miniaturas.marcarSenha(ctx, uri) }
-                erro = null
                 return@LaunchedEffect
             } catch (e: SecurityException) {
                 android.util.Log.e("LeitorPdf", "sem permissão", e)

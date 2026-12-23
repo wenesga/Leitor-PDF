@@ -176,7 +176,7 @@ internal fun EstadoDoLeitor.AvisoDeErro(entrada: EntradaDoLeitor, modifier: Modi
             Text(erro!!, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(horizontal = 32.dp, vertical = 12.dp))
             Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Surface(
-                    onClick = { erro = null; recarga++ },
+                    onClick = { if (erro == ERRO_SENHA) senha = null; erro = null; recarga++ },
                     shape = RoundedCornerShape(8.dp),
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.height(48.dp).relevoBotao(RoundedCornerShape(8.dp)),

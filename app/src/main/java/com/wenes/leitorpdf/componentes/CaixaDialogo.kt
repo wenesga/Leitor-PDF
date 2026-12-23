@@ -155,6 +155,9 @@ fun CaixaDialogo(
     // Botão da esquerda com outro nome e outra ação (ex.: "Descartar"); sem isso é "Cancelar".
     textoRecusa: String? = null,
     onRecusa: (() -> Unit)? = null,
+    // Falso: o botão de ação só chama [onAcao] e a caixa fica aberta até [encerrar].
+    acaoFecha: Boolean = true,
+    encerrar: Boolean = false,
     conteudo: @Composable () -> Unit = {},
 ) {
     var visivel by remember { mutableStateOf(false) }
@@ -168,6 +171,7 @@ fun CaixaDialogo(
             onFechar()
         }
     }
+    LaunchedEffect(encerrar) { if (encerrar) fechar() }
     Dialog(
         onDismissRequest = { fechar() },
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
@@ -206,7 +210,7 @@ fun CaixaDialogo(
                                 Modifier.weight(1f), cheio = onAcao == null,
                             ) { fechar(onRecusa) }
                             if (onAcao != null && textoAcao != null) {
-                                BotaoDaCaixa(textoAcao, MaterialTheme.colorScheme.primary, Modifier.weight(1f), cheio = true) { if (podeConfirmar) fechar(onAcao) }
+                                BotaoDaCaixa(textoAcao, MaterialTheme.colorScheme.primary, Modifier.weight(1f), cheio = true) { if (podeConfirmar) { if (acaoFecha) fechar(onAcao) else onAcao() } }
                             }
                         }
                     }
